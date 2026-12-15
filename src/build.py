@@ -565,7 +565,7 @@ pers = f"""<section class="page-head dark"><div class="container split"><div>{cr
 write('/personal/', page('/personal/', 'Print for You and Your Family', 'Personal printing in Ontario: invitations, holiday and thank you cards, calendars, posters, yard signs and more, with prices online and free Ontario shipping.', pers, crumbs=[('For you', None)], og_image='/assets/og/personal.png'), priority='0.8')
 
 # ---------- Help me choose ----------
-wiz_data = json.dumps({g: {'label': l, 'recs': [{'name': n, 'cat': c, 'why': w, 'img': ph(CAT_BY[c][4]), 'shop': CAT_BY[c][5]} for n, c, w in recs]} for g, l, recs in WIZARD_GOALS})
+wiz_data = json.dumps({g: {'label': l, 'recs': [{'name': n, 'cat': c, 'why': w, 'img': ph(CAT_BY[c][4]), 'shopurl': '/shop/?c=' + CAT_BY[c][5].replace(' ', '%20')} for n, c, w in recs]} for g, l, recs in WIZARD_GOALS})
 wiz = f"""{head_block('Help me choose', 'Three quick questions and we will point you to the right product, stock and quantity.', [('Help me choose', None)])}
 <section class="section"><div class="container"><div class="chooser" id="wiz">
 <div class="wiz-progress" aria-hidden="true"><i id="wiz-bar"></i></div>
@@ -578,10 +578,9 @@ wiz = f"""{head_block('Help me choose', 'Three quick questions and we will point
 (function(){{var D={wiz_data};var st={{}},box=document.getElementById('wiz'),bar=document.getElementById('wiz-bar');
 function show(n){{box.querySelectorAll('.wiz-step').forEach(function(s){{s.classList.toggle('hidden',s.dataset.step!=String(n));}});bar.style.width=(Math.min(n,3)/3*100)+'%';var h=box.querySelector('[data-step="'+n+'"] h2');if(h){{h.setAttribute('tabindex','-1');h.focus();}}st.step=n;}}
 function esc(t){{var d=document.createElement('div');d.textContent=t;return d.innerHTML;}}
-var base=location.pathname.indexOf('/everyprint/')===0?'/everyprint':'';
 function results(){{var g=D[st.goal];var tips={{few:'Small runs cost more per piece, so start with signs or a short run and reorder when you know what works.',some:'This is the sweet spot for most businesses. 250 to 500 keeps the price per piece low without a big stack in the closet.',lots:'Big runs bring the price per piece way down. Check the 1,000 and 2,500 prices on each product.',unsure:'Start smaller the first time. You can reorder the same file in a couple of clicks.'}};var when={{soon:'Need it fast? Pick the shortest turnaround shown on the product, and call us if you have a hard deadline.',week:'Two weeks is plenty for standard turnaround plus free Ontario shipping.',later:'Planning ahead means you can choose any stock or finish without paying for speed.'}};
 document.getElementById('w-title').textContent='Best for: '+g.label.toLowerCase();document.getElementById('w-tip').textContent=tips[st.qty]+' '+when[st.when];
-document.getElementById('w-results').innerHTML=g.recs.map(function(r){{return '<div class="wiz-rec"><img src="'+base+r.img+'" alt="" loading="lazy" width="120" height="90"><div><h3>'+esc(r.name)+'</h3><p>'+esc(r.why)+'</p></div><a class="btn small" href="'+base+'/shop/?c='+encodeURIComponent(r.shop)+'">See prices</a></div>';}}).join('');show(4);}}
+document.getElementById('w-results').innerHTML=g.recs.map(function(r){{return '<div class="wiz-rec"><img src="'+r.img+'" alt="" loading="lazy" width="120" height="90"><div><h3>'+esc(r.name)+'</h3><p>'+esc(r.why)+'</p></div><a class="btn small" href="'+r.shopurl+'">See prices</a></div>';}}).join('');show(4);}}
 box.addEventListener('click',function(e){{var b=e.target.closest('button');if(!b)return;
 if(b.dataset.goal){{st.goal=b.dataset.goal;mark(b);show(2);}}else if(b.dataset.qty){{st.qty=b.dataset.qty;mark(b);show(3);}}else if(b.dataset.when){{st.when=b.dataset.when;mark(b);results();}}else if(b.hasAttribute('data-back')){{show(st.step-1);}}else if(b.hasAttribute('data-restart')){{st={{}};box.querySelectorAll('[aria-pressed]').forEach(function(x){{x.setAttribute('aria-pressed','false')}});show(1);}}}});
 function mark(b){{b.parentNode.querySelectorAll('button').forEach(function(x){{x.setAttribute('aria-pressed',String(x===b))}});}}
@@ -597,6 +596,13 @@ simple('/accessibility/', 'Accessibility', 'EveryPrint is committed to an access
 <p>EveryPrint is committed to meeting the Web Content Accessibility Guidelines (WCAG) 2.1 at level AA and the requirements of the Accessibility for Ontarians with Disabilities Act (AODA).</p>
 <h2>What we have built in</h2><ul><li>Keyboard navigation throughout, with visible focus outlines and a skip to content link</li><li>Text alternatives for meaningful images</li><li>Colour contrast that meets AA</li><li>Forms with labels and clear error messages</li><li>A background video that respects reduced motion settings and can be paused</li><li>An accessibility panel (the round button at the bottom left) for larger text, higher contrast, underlined links, a readable font, extra spacing, a bigger cursor and stopping motion</li></ul>
 <h2>Need help or found a barrier?</h2><p>Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, or email <a href="mailto:{EMAIL}">{EMAIL}</a>. We will help you place your order and fix the problem. Alternate formats of any page are available on request.</p></div></section>""", [('Accessibility', None)], cta=False)
+
+# ---------- Redirects for moved pages ----------
+REDIRECTS = {'/industries/real-estate/': '/real-estate/', '/print/real-estate-signs/': '/print/signs/', '/print/real-estate-postcards/': '/print/postcards/',
+             '/print/feature-sheets-brochures/': '/print/flyers-brochures/', '/print/brokerage-team-printing/': '/print/stationery/', '/print/magnets-calendars/': '/print/magnets/',
+             '/brokerage-pricing/': '/business-pricing/'}
+for old, new in REDIRECTS.items():
+    write(old, f'<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><title>Moved</title><link rel="canonical" href="{BASE}{new}"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url={new}"><script>location.replace("{new}")</script></head><body><a href="{new}">This page has moved.</a></body></html>', sitemap=False)
 
 # ---------- App pages (shop, account, admin) ----------
 APP = [

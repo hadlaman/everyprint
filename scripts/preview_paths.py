@@ -2,7 +2,9 @@
 prefix root-relative links with /everyprint so pages, scripts and images resolve. Not used once public/CNAME exists."""
 import os, re, sys
 ROOT, BASE = sys.argv[1], sys.argv[2].rstrip('/')
-TOP = r'(?:assets|css|js|shop|print|cart|checkout|account|login|register|reset|admin|rep|blog|free-tools|freebies|real-estate|business-pricing|cashback|how-it-works|about|faq|contact|thanks|terms|privacy|refunds|resources|sitemap\.xml)'
+# Every top level folder and file in the built site, so new pages are covered automatically
+names = sorted((x for x in os.listdir(ROOT) if not x.startswith('.') and x not in ('index.html', 'CNAME')), key=len, reverse=True)
+TOP = '(?:' + '|'.join(re.escape(x) for x in names) + ')'
 pat = re.compile(r'''(["'`(=]\s*)/(''' + TOP + r'''(?=[/?#"'`)\s]))''')
 # the bare home link "/" only where it is clearly a link, so strings like join('/') are left alone
 home = re.compile(r'''((?:href|action)\s*=\s*["'`]|location\.href\s*=\s*["'`])/(?=["'`#?])''')

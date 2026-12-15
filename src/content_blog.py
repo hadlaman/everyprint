@@ -60,7 +60,7 @@ Track what happens. Use a unique QR code or a dedicated landing page for each ca
 - Mail panel clear on the back
 - Proof checked for bleed, safe zone and spelling
 
-Ready to print? Browse our [real estate postcards](/print/real-estate-postcards/) or grab the free [12 month farming calendar](/freebies/farming-calendar/) to plan the rest of your year.
+Ready to print? Browse our [real estate postcards](/print/postcards/) or grab the free [12 month farming calendar](/freebies/farming-calendar/) to plan the rest of your year.
 '''),
 
 dict(slug='geographic-farming-guide-canada', cat='Farming', art='door-hangers', date='2026-11-18',
@@ -123,7 +123,7 @@ Give every campaign its own QR code or landing page. After six months you will k
 - **Months 4 to 9:** alternate listings, sold results and useful seasonal content.
 - **Months 10 to 12:** a client appreciation event invitation, a market review and a calendar magnet.
 
-When you are ready to start, browse [postcards](/print/real-estate-postcards/), [door hangers](/print/door-hangers/) and [calendar magnets](/print/magnets-calendars/). Every order earns 2% back toward your next mailing.
+When you are ready to start, browse [postcards](/print/postcards/), [door hangers](/print/door-hangers/) and [calendar magnets](/print/magnets/). Every order earns 2% back toward your next mailing.
 '''),
 
 dict(slug='reco-advertising-rules-checklist', cat='Compliance', art='signs', date='2026-11-12',
@@ -170,7 +170,7 @@ More than you might think. Signs, postcards, door hangers, feature sheets, socia
 
 Our online proof tool checks the technical side of your file: size, bleed, resolution and whether text sits too close to the trim. It can't judge compliance, so run this checklist on every new design, then upload with confidence.
 
-Ready to update your materials? Start with [business cards](/print/business-cards/) and [signs](/print/real-estate-signs/), the two pieces most likely to need a refresh when you change brokerages.
+Ready to update your materials? Start with [business cards](/print/business-cards/) and [signs](/print/signs/), the two pieces most likely to need a refresh when you change brokerages.
 '''),
 
 dict(slug='open-house-marketing-checklist', cat='Open houses', art='banners', date='2026-11-06',
@@ -219,7 +219,7 @@ Most open house leads go cold because nobody follows up within a day. Plan it no
 - Business cards and magnetic cards
 - A retractable banner for the entry
 
-Browse [signs and riders](/print/real-estate-signs/), [door hangers](/print/door-hangers/) and [feature sheets](/print/feature-sheets-brochures/). Every order earns 2% back.
+Browse [signs and riders](/print/signs/), [door hangers](/print/door-hangers/) and [feature sheets](/print/flyers-brochures/). Every order earns 2% back.
 '''),
 
 dict(slug='real-estate-business-card-guide', cat='Branding', art='business-cards', date='2026-10-29',
@@ -382,7 +382,7 @@ Bring a past feature sheet to your next listing appointment. Sellers can see exa
 
 > The feature sheet you print this weekend is the sample that wins next month's listing.
 
-See our [feature sheets and brochures](/print/feature-sheets-brochures/) and download the [listing launch checklist](/freebies/listing-launch-checklist/).
+See our [feature sheets and brochures](/print/flyers-brochures/) and download the [listing launch checklist](/freebies/listing-launch-checklist/).
 '''),
 
 dict(slug='door-hangers-vs-postcards', cat='Farming', art='door-hangers', date='2026-10-08',
@@ -430,7 +430,7 @@ The most effective agents combine them around key moments:
 
 Respect "no flyers" signs, close gates behind you and keep hangers off mailboxes. It protects your reputation in the exact neighbourhood you want to work in.
 
-Order [door hangers](/print/door-hangers/) or [postcards](/print/real-estate-postcards/), and plan your year with the free [farming calendar](/freebies/farming-calendar/).
+Order [door hangers](/print/door-hangers/) or [postcards](/print/postcards/), and plan your year with the free [farming calendar](/freebies/farming-calendar/).
 '''),
 
 dict(slug='real-estate-sign-tips', cat='Listings', art='signs', date='2026-09-30',
@@ -471,7 +471,7 @@ Coroplast is light, waterproof and handles Canadian winters well. Keep spares of
 
 > A sign nobody can read is just a very expensive lawn ornament.
 
-Browse [signs and riders](/print/real-estate-signs/).
+Browse [signs and riders](/print/signs/).
 '''),
 
 dict(slug='real-estate-marketing-budget-plan', cat='Business', art='brokerage', date='2026-09-22',
@@ -521,7 +521,7 @@ Many agents also set aside a percentage of each commission for marketing, so the
 
 > A planned budget turns marketing from a monthly expense into a system that brings listings.
 
-Ready to plan? See [brokerage and team pricing](/print/brokerage-team-printing/) or browse [all products](/shop/).
+Ready to plan? See [brokerage and team pricing](/print/stationery/) or browse [all products](/shop/).
 '''),
 
 dict(slug='canva-hacks-for-real-estate-agents', cat='Canva', art='postcards', date='2026-11-27',

@@ -197,7 +197,7 @@
     draw();
 
     // The help me choose tool lives on its own page now
-    const toWizard = () => { location.href = BASE + '/help-me-choose/'; };
+    const toWizard = () => { location.href = '/help-me-choose/'; };
     window.openWizard = toWizard;
     const wo = $('#wiz-open'); if (wo) wo.addEventListener('click', toWizard);
     if (qs('wizard')) toWizard();
