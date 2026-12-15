@@ -21,6 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Until everyprint.ca is connected (no public/CNAME), serve a preview under /everyprint
+      - name: Preview paths
+        if: ${{ hashFiles('public/CNAME') == '' }}
+        run: python3 scripts/preview_paths.py public /everyprint
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

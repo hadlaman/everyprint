@@ -201,7 +201,7 @@ try {
     input.value = '';
     msgs.push({ role: 'user', content: text });
     root.classList.add('busy'); save(); draw();
-    fetch(API + '/chat', { method: 'POST', headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + ANON }, body: JSON.stringify({ messages: msgs.slice(-12), page: location.pathname }) })
+    fetch([API, 'chat'].join('/'), { method: 'POST', headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + ANON }, body: JSON.stringify({ messages: msgs.slice(-12), page: location.pathname }) })
       .then(function (r) { return r.json(); })
       .then(function (d) { msgs.push({ role: 'assistant', content: d.reply || d.error || 'Sorry, something went wrong. Please email hello@everyprint.ca.' }); })
       .catch(function () { msgs.push({ role: 'assistant', content: 'Sorry, I could not connect. Please email hello@everyprint.ca.' }); })
@@ -221,7 +221,7 @@ try {
       var data = { form: f.getAttribute('data-form'), page: location.pathname };
       new FormData(f).forEach(function (v, k) { data[k] = String(v); });
       if (btn) { btn.disabled = true; btn.setAttribute('data-label', btn.textContent); btn.textContent = 'Sending…'; }
-      fetch(window.EP_API + '/contact', { method: 'POST', headers: { 'content-type': 'application/json', apikey: window.EP_ANON, authorization: 'Bearer ' + window.EP_ANON }, body: JSON.stringify(data) })
+      fetch([window.EP_API, 'contact'].join('/'), { method: 'POST', headers: { 'content-type': 'application/json', apikey: window.EP_ANON, authorization: 'Bearer ' + window.EP_ANON }, body: JSON.stringify(data) })
         .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Could not send'); }); })
         .then(function () { location.href = '/thanks/'; })
         .catch(function (err) {
