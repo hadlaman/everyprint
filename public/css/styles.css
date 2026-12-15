@@ -755,3 +755,19 @@ html.mw-lock { overflow: hidden; }
 .vhero h1.rot-h { max-width: 16ch; }
 @media (max-width: 900px) { .rotator { min-height: 3.2em; } }
 html.a11y-motion .rotator .rot { transition: none; }
+
+/* Payments accepted: clean white panel */
+.pay-row ul { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; background: #fff; border-radius: 14px; padding: 10px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); margin: 0 auto 12px; }
+.pay-row li { display: flex; align-items: center; }
+.pay-row img { height: 30px; border-radius: 4px; }
+.pay-row p { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pay-row p::before { content: ''; width: 14px; height: 14px; flex: none; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237DDBA9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+.pay-row.light ul { box-shadow: none; border: 1px solid var(--line); margin: 0 0 10px; }
+.pay-row.light p { justify-content: flex-start; }
+.pay-row.light p::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E7A4F' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+.popular-q { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.popular-q button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; color: var(--deep); cursor: pointer; }
+.popular-q button:hover { border-color: var(--deep); }
+.post-card .snip { font-size: 14px; color: var(--body); background: var(--mist); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+.post-card mark { background: #FFE58A; color: inherit; padding: 0 2px; border-radius: 3px; }
+.article-wrap .answer { margin: 0 0 28px; }

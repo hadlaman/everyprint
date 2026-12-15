@@ -624,3 +624,183 @@ Standard stands suit occasional events. Premium stands are sturdier for frequent
 See sizes and prices on our [banners and displays page](/print/banners-displays/).
 '''),
 ]
+
+GENERAL += [
+dict(slug='how-much-do-business-cards-cost-canada', cat='Print guides', art='business-cards', date='2026-12-13',
+title='How much do business cards cost in Canada?',
+desc='What drives the price of business cards: quantity, stock, finish, corners and shipping, plus how to get a premium card without overpaying.',
+body='''
+**Short answer:** the price of business cards depends mostly on **quantity, paper thickness and finish**. The price per card drops sharply as quantity goes up, so 500 or 1,000 cards usually cost only a little more than 250. Every option on EveryPrint shows its exact price up front, with free shipping anywhere in Ontario.
+
+## What changes the price?
+
+| Factor | Effect on price |
+|---|---|
+| Quantity | Biggest factor. Setup costs spread over more cards |
+| Stock | 14pt is the most affordable, 16pt and 18pt cost a bit more |
+| Finish | Matte and gloss are standard. Soft touch, foil, spot UV and painted edges are premium |
+| Rounded corners | Adds a cutting step |
+| Printing both sides | Often the same or close to one side, so use the back |
+| Shipping | Free anywhere in Ontario with EveryPrint |
+
+## How do I get premium cards on a budget?
+
+1. Order 500 instead of 250. The price per card is much lower.
+2. Pick 16pt matte. It feels premium without premium finishes.
+3. Use both sides. It rarely costs much more.
+4. Order for the whole team at once.
+
+## Are cheap cards worth it?
+
+Thin, flimsy cards quietly tell people you cut corners. A thicker card with a clean design is one of the cheapest ways to look established.
+
+See every stock, finish and quantity with live prices on our [business cards page](/print/business-cards/).
+'''),
+
+dict(slug='how-long-does-printing-take-ontario', cat='Print guides', art='postcards', date='2026-12-13',
+title='How long does printing take? Turnaround and shipping in Ontario',
+desc='How print turnaround works, how long delivery takes across Ontario and how to plan so your print arrives before your deadline.',
+body='''
+**Short answer:** most print orders take **a few business days to produce**, plus **one to three business days to ship** within Ontario. The exact production time is shown on every option before you order, and the clock starts once your proof is approved and payment is complete.
+
+## What is turnaround time?
+
+Turnaround is how long production takes after your file is approved. It does not include shipping. Business cards and postcards are usually the fastest. Booklets, large signs and specialty finishes take longer.
+
+## How long does shipping take in Ontario?
+
+Most addresses in southern Ontario receive orders one to two business days after shipping. Northern and remote areas can take a little longer. Shipping is free anywhere in Ontario.
+
+## How do I make sure my print arrives on time?
+
+1. **Order early.** Give yourself a few extra days before an event.
+2. **Get your file right the first time.** Our proof tool checks size, bleed and resolution instantly so there are no delays.
+3. **Approve your proof quickly.** Production starts after approval.
+4. **Count business days.** Weekends and holidays do not count.
+
+## What if I have a hard deadline?
+
+Call (548) 325-8998 any time, or [send us a message](/contact/) with your date. We will tell you honestly whether it can be done.
+'''),
+
+dict(slug='best-paper-for-flyers', cat='Print guides', art='feature-sheets', date='2026-12-13',
+title='What is the best paper for flyers?',
+desc='Gloss vs matte vs uncoated, 80lb vs 100lb: how to choose flyer paper for photos, menus, handouts and eco friendly brands.',
+body='''
+**Short answer:** for most flyers, **100lb gloss text** is the best choice because photos and colours pop. Choose **100lb matte** for text heavy flyers and menus, and **uncoated enviro** paper for an eco friendly, natural look.
+
+## Gloss or matte?
+
+| Paper | Looks | Best for |
+|---|---|---|
+| 100lb gloss | Shiny, vivid colour | Promotions, photos, events |
+| 100lb matte | Smooth, no glare | Menus, price lists, sell sheets |
+| High gloss UV | Extra shine | Photo heavy promos |
+| 80lb enviro uncoated | Natural, writable | Eco brands, forms |
+| 70lb linen | Textured, classic | Formal events, professional services |
+
+## What does 100lb mean?
+
+It describes the paper weight. 100lb text feels noticeably more substantial than office paper but still folds easily, which makes it ideal for flyers and brochures.
+
+## Can I write on flyers?
+
+Uncoated papers take pen easily. Gloss and UV coatings smudge.
+
+## Which size should I choose?
+
+8.5 x 11 is the classic. 8.5 x 5.5 is great for handouts and counters. 11 x 17 works as a small poster.
+
+Compare every paper with live prices on our [flyers and brochures page](/print/flyers-brochures/), or read [how to design a flyer](/blog/how-to-design-a-flyer/).
+'''),
+
+dict(slug='what-size-yard-sign', cat='Signs', art='signs', date='2026-12-12',
+title='What size should a yard sign be?',
+desc='The most common yard sign sizes, how big the letters need to be to read from the road, and which material to choose.',
+body='''
+**Short answer:** **18 x 24 inches** is the standard yard sign size and works for most homes, job sites and events. Choose **24 x 36 inches** when the sign needs to be read from a busy road, and make the main letters at least 3 to 4 inches tall.
+
+## Common sizes
+
+| Size | Best for |
+|---|---|
+| 12 x 18 in | Directional arrows, small lawns |
+| 18 x 24 in | Real estate, contractors, elections, events |
+| 24 x 36 in | Roadside, large lots, grand openings |
+
+## How big should the text be?
+
+A good rule is about 1 inch of letter height for every 10 feet of reading distance. For a car driving by, aim for 3 to 4 inch letters and no more than seven words.
+
+## Which material?
+
+4mm coroplast is light, waterproof and perfect for most yard signs. Step up to 6mm or 10mm for larger or windier spots, or aluminum for signs that stay up for years. Add H stakes so the sign pushes straight into the lawn.
+
+## Can I order a custom size?
+
+Yes. Many of our signs take custom sizes. Open "Need a custom size or quantity?" on the product page and the price appears in seconds.
+
+See every size on our [signs page](/print/signs/) or read [coroplast vs aluminum vs foam board](/blog/coroplast-vs-aluminum-signs/).
+'''),
+
+dict(slug='digital-vs-offset-printing', cat='Print guides', art='brokerage', date='2026-12-12',
+title='Digital vs offset printing: what is the difference?',
+desc='How digital and offset printing work, which is better for short and long runs, and why most customers never need to choose.',
+body='''
+**Short answer:** **digital printing** prints straight from your file, which makes it fast and affordable for short runs. **Offset printing** uses plates and ink rollers, which makes it very economical for large runs with excellent colour. A good print partner picks the right method for each order, so you do not have to.
+
+## How does digital printing work?
+
+Toner or ink is applied directly to the paper from the digital file. There are no plates, so setup is quick and small quantities are affordable.
+
+## How does offset printing work?
+
+The image is transferred from metal plates to rubber blankets and then to paper, one ink colour at a time. Setup takes longer, but once running, each extra piece costs very little.
+
+## Which is better?
+
+| | Digital | Offset |
+|---|---|---|
+| Small runs | Best value | Expensive setup |
+| Large runs | Costs more per piece | Best value |
+| Turnaround | Fast | Longer setup |
+| Colour | Excellent | Excellent, very consistent |
+| Personalisation | Easy (names, numbers) | Not practical |
+
+## Do I need to choose?
+
+No. When you order from EveryPrint you choose the product, stock and quantity, and production uses the best method for that job.
+
+Start with [business cards](/print/business-cards/) or [postcards](/print/postcards/).
+'''),
+
+dict(slug='print-ready-file-checklist', cat='Print guides', art='feature-sheets', date='2026-12-11',
+title='Print ready file checklist: 10 things to check before you upload',
+desc='A simple checklist for print ready files: size, bleed, safe zone, resolution, colour, fonts, black, PDF export, sides and proofreading.',
+body='''
+**Short answer:** a print ready file is the **right size with 0.125 inch bleed**, keeps text **inside the safe zone**, uses images at **300 DPI**, is saved as a **PDF in CMYK** with fonts embedded, and has been **proofread**. Our proof tool checks the technical parts the moment you upload.
+
+## The checklist
+
+1. **Size:** the finished size plus 0.125 inch bleed on every side.
+2. **Bleed:** backgrounds and photos extend to the edge of the bleed.
+3. **Safe zone:** text and logos at least 0.125 inch inside the trim.
+4. **Resolution:** photos at 300 DPI at the printed size.
+5. **Colour:** CMYK if you can. See [CMYK vs RGB](/blog/cmyk-vs-rgb-for-print/).
+6. **Black:** 100% K for small text, rich black for large areas.
+7. **Fonts:** embedded or outlined.
+8. **Format:** PDF is best. High resolution JPG and PNG also work.
+9. **Sides:** a 2 page PDF for front and back.
+10. **Proofread:** names, phone numbers, prices, dates and web addresses.
+
+## Why does this matter?
+
+Most reprints come from small file issues like a missing bleed or a typo in a phone number. Checking these ten things saves time and money.
+
+## Does EveryPrint check my file?
+
+Yes, twice. The proof tool checks size, bleed, resolution and safe zone instantly, and our team reviews every order before it prints. We cannot check spelling for you, so read it out loud before you approve.
+
+More detail in our [file setup guide](/blog/print-file-setup-bleed-safe-zone-resolution/).
+'''),
+]

@@ -100,10 +100,10 @@ og_png('freebies', 'Free printables for real estate agents', 'feature-sheets', '
 # Logo, favicon and app icon files are made by src/brand/overprint.py
 
 def post_card(p, h='h3'):
-    return f'''<a class="post-card" href="/blog/{p['slug']}/" data-cat="{esc(p['cat'])}" data-text="{esc((p['title'] + ' ' + p['desc'] + ' ' + p['cat']).lower())}">
+    return f'''<a class="post-card" href="/blog/{p['slug']}/" data-slug="{p['slug']}" data-cat="{esc(p['cat'])}" data-text="{esc((p['title'] + ' ' + p['desc'] + ' ' + p['cat']).lower())}">
 <div class="cover"><img src="/assets/covers/{p['slug']}.svg" alt="" width="800" height="450" loading="lazy"></div>
 <div class="meta"><span class="tag">{esc(p['cat'])}</span> · {p['mins']} min read</div>
-<{h}>{esc(p['title'])}</{h}><p>{esc(p['desc'])}</p></a>'''
+<{h}>{esc(p['title'])}</{h}><p>{esc(p['desc'])}</p><p class="snip hidden"></p></a>'''
 
 def cat_card(c, h='h3'):
     s, m, pname, short, art, shop = c
@@ -263,7 +263,7 @@ home = f'''
 {cta_band()}
 '''
 write('/', page('/', NAME, 'EveryPrint prints business cards, postcards, flyers, signs and banners for every business in Ontario. See prices online, order as a guest, every file checked twice and free shipping in Ontario.', home,
-     schema=[faq_schema(HOME_FAQ)], full_title='EveryPrint | Business Cards, Flyers, Signs and Banners Printed in Ontario', head_extra='<link rel="preload" as="image" href="/assets/video/everyprint-hero-poster.jpg">'), priority='1.0')
+     schema=[faq_schema(HOME_FAQ)], full_title='EveryPrint | Business Cards, Flyers, Signs and Banners Printed in Ontario', og_image='/assets/og/og-home.png', head_extra='<link rel="preload" as="image" href="/assets/video/everyprint-hero-poster.jpg">\n<meta property="og:video" content="https://everyprint.ca/assets/video/everyprint-hero.mp4">\n<meta property="og:video:secure_url" content="https://everyprint.ca/assets/video/everyprint-hero.mp4">\n<meta property="og:video:type" content="video/mp4">\n<meta property="og:video:width" content="1280">\n<meta property="og:video:height" content="720">'), priority='1.0')
 
 # ---------- Category pages ----------
 for c in CATS:
@@ -297,26 +297,50 @@ cats_list = sorted(set(p['cat'] for p in POSTS))
 blog_body = f'''{head_block('Print and marketing guides', 'Plain English guides to sizes, paper, file setup, direct mail, signs and local marketing for Canadian businesses, plus our real estate playbooks. Search or pick a topic.', [('Blog', None)])}
 <section class="section tight"><div class="container">
   <div class="search-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-  <label class="sr-only" for="q">Search articles</label><input id="q" type="search" placeholder="Search guides, for example business card size, banners or CMYK" autocomplete="off"></div>
+  <label class="sr-only" for="q">Search articles</label><input id="q" type="search" placeholder="Search every guide, for example: what size is a business card?" autocomplete="off"></div>
   <div class="chips" role="group" aria-label="Topics"><button class="active" data-cat="">All topics</button>{''.join(f'<button data-cat="{esc(c)}">{esc(c)}</button>' for c in cats_list)}</div>
+  <div class="popular-q"><span>Popular questions:</span>{''.join(f'<button type="button" data-q="{esc(x)}">{esc(x)}</button>' for x in ['business card size', 'how much do business cards cost', 'best paper for flyers', 'yard sign size', 'CMYK', 'bleed', 'banner', 'neighbourhood mail'])}</div>
   <p class="muted small" id="count" role="status" style="margin:16px 0 0"></p>
   <div class="grid cols-3" id="posts" style="margin-top:24px">{''.join(post_card(p, 'h2') for p in POSTS)}</div>
   <div class="card flat hidden" id="empty" style="margin-top:24px"><p style="margin:0">No articles match that search yet. Try another word, or <a href="/contact/">suggest a topic</a>.</p></div>
 </div></section>
 {cta_band('Put these ideas to work.', 'Prices up front on every product, free shipping in Ontario and 2% back with a free account.', ('Shop all products', '/shop/'))}
 <script>
-(function(){{var q=document.getElementById('q'),cards=[].slice.call(document.querySelectorAll('#posts .post-card')),cat='',count=document.getElementById('count'),empty=document.getElementById('empty');
-var p=new URLSearchParams(location.search);if(p.get('q'))q.value=p.get('q');
-function run(){{var t=q.value.trim().toLowerCase().split(/\\s+/).filter(Boolean),n=0;cards.forEach(function(c){{var ok=(!cat||c.dataset.cat===cat)&&t.every(function(w){{return c.dataset.text.indexOf(w)>-1}});c.classList.toggle('hidden',!ok);if(ok)n++;}});count.textContent=n+' article'+(n===1?'':'s');empty.classList.toggle('hidden',n>0);}}
-q.addEventListener('input',run);document.querySelectorAll('.chips button').forEach(function(b){{b.addEventListener('click',function(){{document.querySelectorAll('.chips button').forEach(function(x){{x.classList.toggle('active',x===b)}});cat=b.dataset.cat;run();}});}});run();}})();
+(function(){{var q=document.getElementById('q'),grid=document.getElementById('posts'),cards=[].slice.call(grid.querySelectorAll('.post-card')),cat='',count=document.getElementById('count'),empty=document.getElementById('empty'),idx=null,order=cards.slice();
+var bySlug={{}};cards.forEach(function(c){{bySlug[c.dataset.slug]=c;}});
+fetch('/blog/search-index.json').then(function(r){{return r.json()}}).then(function(d){{idx=d;run();}}).catch(function(){{}});
+var p=new URLSearchParams(location.search);if(p.get('q'))q.value=p.get('q');if(p.get('topic'))cat=p.get('topic');
+function esc(t){{return String(t).replace(/[&<>"]/g,function(c){{return{{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}}[c]}});}}
+function snippet(text,words){{var low=text.toLowerCase(),i=-1;for(var k=0;k<words.length&&i<0;k++)i=low.indexOf(words[k]);if(i<0)return'';var st=Math.max(0,i-70),en=Math.min(text.length,i+130);var out=(st?'…':'')+text.slice(st,en)+(en<text.length?'…':'');out=esc(out);words.forEach(function(w){{w=w.replace(/[^a-z0-9]/gi,'');if(w.length>2)out=out.replace(new RegExp('('+w+')','ig'),'<mark>$1</mark>')}});return out;}}
+function run(){{var t=q.value.trim().toLowerCase().split(/[\\s?,.!]+/).filter(function(w){{return w.length>1||/[0-9]/.test(w)}}),n=0,scored=[];
+cards.forEach(function(c){{var s=c.querySelector('.snip');var ok=!cat||c.dataset.cat===cat,score=0,doc=idx&&idx[c.dataset.slug];
+if(ok&&t.length){{t.forEach(function(w){{var inHead=c.dataset.text.indexOf(w)>-1,inBody=doc&&doc.text.toLowerCase().indexOf(w)>-1;if(inHead)score+=3;else if(inBody)score+=1;else ok=false;}});}}
+c.classList.toggle('hidden',!ok);if(ok){{n++;scored.push([score,c]);}}
+if(s){{var sn=ok&&t.length&&doc?snippet(doc.text,t):'';s.innerHTML=sn;s.classList.toggle('hidden',!sn);}}}});
+if(t.length){{scored.sort(function(a,b){{return b[0]-a[0]}});scored.forEach(function(x){{grid.appendChild(x[1])}});}}else{{order.forEach(function(c){{grid.appendChild(c)}});}}
+count.textContent=n+' guide'+(n===1?'':'s')+(t.length?' for “'+q.value.trim()+'”':'');empty.classList.toggle('hidden',n>0);
+document.querySelectorAll('.chips button').forEach(function(x){{x.classList.toggle('active',x.dataset.cat===cat)}});}}
+q.addEventListener('input',function(){{clearTimeout(run.t);run.t=setTimeout(run,120)}});
+document.querySelectorAll('.chips button').forEach(function(b){{b.addEventListener('click',function(){{cat=b.dataset.cat;run();}});}});
+document.querySelectorAll('[data-q]').forEach(function(b){{b.addEventListener('click',function(){{q.value=b.dataset.q;run();q.scrollIntoView({{block:'center'}});}});}});run();}})();
 </script>'''
 write('/blog/', page('/blog/', 'Print and Marketing Blog', 'Print guides and marketing ideas for Canadian businesses: business card sizes, paper stocks, CMYK, flyer design, direct mail, signs, banners, labels and real estate marketing.', blog_body, crumbs=[('Blog', None)],
-     schema=[{'@type': 'Blog', 'name': 'EveryPrint Print and Marketing Blog', 'url': BASE + '/blog/', 'publisher': {'@id': BASE + '/#org'}}]), priority='0.8')
+     schema=[{'@type': 'Blog', 'name': 'EveryPrint Print and Marketing Blog', 'url': BASE + '/blog/', 'publisher': {'@id': BASE + '/#org'}, 'inLanguage': 'en-CA',
+              'blogPost': [{'@type': 'BlogPosting', 'headline': p['title'], 'url': BASE + f"/blog/{p['slug']}/", 'datePublished': p['date']} for p in POSTS]}]), priority='0.8')
 
 md = markdown.Markdown(extensions=['tables', 'toc', 'sane_lists'])
 for p in POSTS:
     md.reset()
     html_body = md.convert(textwrap.dedent(p['body']).strip())
+    # The opening "Short answer" becomes a highlighted answer box (what AI answers and featured snippets quote)
+    html_body = re.sub(r'^<p><strong>Short answer:</strong>(.*?)</p>', r'<div class="answer" id="short-answer"><p><strong>Short answer:</strong>\1</p></div>', html_body, count=1, flags=re.S)
+    p['text'] = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', html_body)).strip()
+    p['short'] = (re.search(r'id="short-answer"><p><strong>Short answer:</strong>(.*?)</p>', html_body, re.S) or [None, ''])[1]
+    qa = []
+    for qid, q, ans in re.findall(r'<h2 id="([^"]+)">([^<]*\?)</h2>\s*<p>(.*?)</p>', html_body, re.S):
+        qa.append((q, ans))
+    if p['short']: qa.insert(0, (p['title'] if p['title'].endswith('?') else 'In short: ' + p['title'], p['short']))
+    p['qa'] = qa
     toc = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', html_body)
     related = [x for x in POSTS if x['slug'] != p['slug'] and x['cat'] == p['cat']][:2]
     related += [x for x in POSTS if x['slug'] != p['slug'] and x not in related][:3 - len(related)]
@@ -330,9 +354,14 @@ for p in POSTS:
 </div></div>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Keep reading</p><h2>More guides.</h2></div><a class="textlink" href="/blog/">All articles</a></div><div class="grid cols-3">{''.join(post_card(x) for x in related)}</div></div></section>'''
     schema = [{'@type': 'BlogPosting', 'headline': p['title'], 'description': p['desc'], 'datePublished': p['date'], 'dateModified': p['date'], 'image': BASE + p['og'],
-               'author': {'@type': 'Organization', 'name': NAME, 'url': BASE + '/'}, 'publisher': {'@id': BASE + '/#org'}, 'mainEntityOfPage': BASE + f"/blog/{p['slug']}/", 'articleSection': p['cat']}]
+               'author': {'@type': 'Organization', 'name': NAME, 'url': BASE + '/'}, 'publisher': {'@id': BASE + '/#org'}, 'mainEntityOfPage': BASE + f"/blog/{p['slug']}/", 'articleSection': p['cat'],
+               'wordCount': len(p['text'].split()), 'inLanguage': 'en-CA',
+               'speakable': {'@type': 'SpeakableSpecification', 'cssSelector': ['h1', '#short-answer']}}]
+    if len(p['qa']) >= 2: schema.append(faq_schema(p['qa'][:8]))
     write(f"/blog/{p['slug']}/", page(f"/blog/{p['slug']}/", p['title'], p['desc'], body, schema=schema, crumbs=[('Blog', '/blog/'), (p['title'], None)], og_image=p['og'], og_type='article'), priority='0.7')
 
+open(os.path.join(ROOT, 'blog', 'search-index.json'), 'w').write(json.dumps({p['slug']: {'t': p['title'], 'c': p['cat'], 'text': p['text'][:6000]} for p in POSTS}, ensure_ascii=False))
+# ItemList of every guide on the blog hub (helps search engines and answer engines find them all)
 # ---------- Free tools ----------
 tools_hub = f'''{head_block('Free calculators for Canadian real estate agents', 'Use them in buyer meetings, share them with clients or embed the links in your newsletters. Built for Canadian rules and free to use.', [('Free tools', None)], True)}
 <section class="section"><div class="container"><div class="grid cols-3">{''.join(f'<a class="card" style="text-decoration:none;color:inherit" href="/free-tools/{s}/"><h2 style="font-size:22px">{esc(n)}</h2><p class="muted">{esc(d)}</p><span class="textlink">Open the calculator</span></a>' for s, n, d in TOOLS)}

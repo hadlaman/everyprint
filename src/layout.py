@@ -170,8 +170,8 @@ def footer_html():
       <div><h4>Company</h4><ul><li><a href="/about/">About us</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/help-me-choose/">Help me choose</a></li><li><a href="/blog/">Blog</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/contact/">Contact</a></li><li><a href="/account/">My account</a></li></ul></div>
     </div>
     <div class="pay-row" aria-label="Payment methods we accept">
-      <ul>{''.join(f'<li><img src="/assets/pay/{k}.svg" alt="{a}" width="60" height="38" loading="lazy"></li>' for k, a in [('visa','Visa'),('mastercard','Mastercard'),('amex','American Express'),('discover','Discover'),('apple-pay','Apple Pay'),('google-pay','Google Pay')])}<li><img src="/assets/pay/stripe.svg" alt="Powered by Stripe" width="120" height="38" loading="lazy"></li></ul>
-      <p>Secure checkout by Stripe. Your card details are encrypted and never touch our servers.</p>
+      <ul>{''.join(f'<li><img src="/assets/pay/{k}.svg" alt="{a}" width="60" height="38" loading="lazy"></li>' for k, a in [('visa','Visa'),('mastercard','Mastercard'),('amex','American Express'),('discover','Discover'),('apple-pay','Apple Pay'),('google-pay','Google Pay')])}</ul>
+      <p>Secure checkout. Your card details are encrypted and never touch our servers.</p>
     </div>
     <div class="legal"><span>© {YEAR} EveryPrint Inc. · All prices in Canadian dollars.</span><nav aria-label="Legal"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/accessibility/">Accessibility</a><a href="/refunds/">Refunds and reprints</a><a href="/sitemap.xml">Sitemap</a></nav></div>
     <div class="powered"><a href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=footer" rel="noopener" target="_blank"><span>Website powered by</span><img src="/assets/hadlaman-logo-white.svg" alt="HADLAMAN" width="120" height="18" loading="lazy"></a></div>
@@ -200,7 +200,7 @@ def crumbs_schema(crumbs, path):
         items.append({'@type': 'ListItem', 'position': i, 'name': n, 'item': BASE + (u or path)})
     return {'@type': 'BreadcrumbList', 'itemListElement': items}
 
-def page(path, title, desc, body, *, schema=None, og_image='/assets/og/og-default.png', crumbs=None, noindex=False,
+def page(path, title, desc, body, *, schema=None, og_image='/assets/og/og-home.png', crumbs=None, noindex=False,
          scripts='', head_extra='', og_type='website', full_title=None):
     t = full_title or (f'{title} | {NAME}' if title != NAME else NAME)
     graph = [ORG, {'@type': 'WebSite', '@id': BASE + '/#site', 'url': BASE + '/', 'name': NAME, 'publisher': {'@id': BASE + '/#org'},
@@ -226,6 +226,8 @@ def page(path, title, desc, body, *, schema=None, og_image='/assets/og/og-defaul
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{BASE}{og_image}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="EveryPrint, a new kind of online print company in Ontario">
+<meta name="twitter:image" content="{BASE}{og_image}">
 <meta property="og:locale" content="en_CA">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1220">
