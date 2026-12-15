@@ -111,7 +111,7 @@ def nav_html():
           </div>
           <div class="mega-col mega-list"><h4>Printing near you</h4><ul class="mega-ul">{cities}<li><a class="textlink" href="/printing/">All Ontario cities</a></li></ul></div>
           <div class="mega-col mega-list"><h4>Company</h4><ul class="mega-ul"><li><a href="/how-it-works/">How it works</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/real-estate/">Real estate print</a></li><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li></ul></div>
-          <div class="mega-feature"><h3>Talk to a real person</h3><p>Questions about a file, a deadline or a big order? Call any time, day or night. Our AI receptionist, powered by Hellolyn, picks up 24/7.</p><a class="btn light small" href="tel:{PHONE_TEL}">{PHONE}</a><a class="textlink light" href="/contact/" data-message-wizard>Send a message</a></div>
+          <div class="mega-feature"><h3>Call us 24/7</h3><p>Questions about a file, a deadline or a big order? Call any time, day or night. Lyn, our AI receptionist powered by Hellolyn, answers every call and passes your request straight to our team.</p><a class="btn light small" href="tel:{PHONE_TEL}">{PHONE}</a><a class="textlink light" href="/contact/" data-message-wizard>Send a message</a></div>
         </div></div>
       </div>
       <a href="/shop/" data-nav="shop">Shop</a>

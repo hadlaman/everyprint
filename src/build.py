@@ -121,7 +121,7 @@ HOME_FAQ = [
     ('Is shipping really free?', 'Yes, anywhere in Ontario, on every order with no minimum. Outside Ontario we charge one flat shipping fee per order, shown at checkout before you pay.'),
     ('How do I pay?', 'By credit or debit card, Apple Pay or Google Pay, through Stripe\'s secure checkout. We never see your card number.'),
     ('Where do you ship?', 'Everywhere in Canada. Shipping is free anywhere in Ontario, and one flat fee per order applies outside Ontario.'),
-    ('Can I talk to someone?', f'Yes. Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, day or night, or <a href="/contact/">send us a message</a>.'),
+    ('How do I reach you?', f'Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, day or night. Lyn, our AI receptionist powered by Hellolyn, answers 24/7 and passes your request to our team. You can also <a href="/contact/">send us a message</a> and our team replies within one business day.'),
 ]
 home = f'''
 <section class="vhero" aria-labelledby="hero-h">
@@ -257,7 +257,7 @@ home = f'''
 </div></section>
 
 <section class="section"><div class="container split" style="align-items:start">
-  <div><p class="kicker">Questions</p><h2>Good to know.</h2><p class="muted">Can't find your answer? <a href="/contact/">Talk to us</a>, a real person will reply.</p></div>
+  <div><p class="kicker">Questions</p><h2>Good to know.</h2><p class="muted">Can't find your answer? <a href="/contact/">Send us a message</a> and our team will reply.</p></div>
   <div>{faq_html(HOME_FAQ)}</div>
 </div></section>
 {cta_band()}
@@ -422,7 +422,7 @@ simple('/about/', 'About Us', 'EveryPrint Inc. is an Ontario print company for e
 <blockquote>Every business deserves print that makes it look established.</blockquote>
 <h2>What we believe</h2><ul><li><strong>People over profit.</strong> Fair pricing and honest advice, even when it means a smaller order.</li><li><strong>Get it right the first time.</strong> Every file is checked by software and by a person.</li><li><strong>Make marketing easier.</strong> That is why our guides, templates and tools are free.</li></ul>
 <p>EveryPrint Inc. · Call <a href="tel:{PHONE_TEL}">{PHONE}</a> · <a href="mailto:{EMAIL}">{EMAIL}</a></p></div>
-<div><img src="{ph('sample-kit')}" alt="An EveryPrint sample kit of paper stocks and finishes" width="1000" height="750" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
+<div><img src="{ph('flat-lay')}" alt="EveryPrint business cards, flyers and stickers laid out on a blue table" width="1000" height="750" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
 </div></section>''', [('About', None)])
 
 RE_LINKS = [('real-estate-signs', 'Lawn signs and A frames', '/shop/?c=Signs', 're-signs', 'Coroplast lawn signs, H stands, open house A frames and aluminum signs.'),
@@ -536,7 +536,7 @@ for slug, city, region, nearby, note in CITIES:
         (f'Do you deliver printing to {city}?', f'Yes. Every order ships free to {city} and anywhere else in Ontario, straight to your home or business.'),
         (f'How fast can I get print in {city}?', 'Turnaround is shown on every product before you order, usually a few business days, plus one to three business days for delivery in Ontario.'),
         (f'Do you print for {city} businesses?', f'Yes. We print for shops, restaurants, trades, clinics, churches and real estate agents in {city}, {", ".join(nearby[:3])} and across {region}.'),
-        ('Can I talk to someone about my order?', f'Call {PHONE} any time, or send a message from our contact page. A real person checks every file before it prints.'),
+        ('How do I reach you about my order?', f'Call {PHONE} any time and Lyn, our AI receptionist, takes your request 24/7, or send a message from our contact page and our team replies within one business day. Every file is checked by our team before it prints.'),
     ]
     tops = ['business-cards', 'postcards', 'signs', 'banners-displays', 'flyers-brochures', 'door-hangers']
     body = f"""<section class="page-head dark"><div class="container">{crumbs_html([('Printing near you', '/printing/'), (city, None)], True)}<h1>Printing in {esc(city)}</h1><p class="lead">Business cards, flyers, postcards, signs and banners for {esc(city)} businesses and families, with prices online and free delivery anywhere in Ontario.</p>

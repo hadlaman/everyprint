@@ -117,8 +117,8 @@ MAP = {
  # Labels
  'packaging/square-cut-labels/60lb-slit-back-label': ('labels-square-cut', 'Labels Square Cut', C_LB, 'roll-labels-square-label', 'Paper labels with an easy peel slit back.', ['retail-shops', 'restaurants-cafes', 'events-weddings']),
  # Promotional products
- 'promotional-products/bottles/17oz-stainless-steel-bottle': ('water-bottles-17oz-stainless', 'Water Bottles 17oz Stainless', C_PR, 'sample-kit', 'Stainless steel bottles printed with your logo or photo.', ['fitness-sports', 'schools-education', 'events-weddings']),
- 'promotional-products/mouse-pads/mouse-pad': ('mouse-pads', 'Mouse Pads', C_PR, 'sample-kit', 'Full colour mouse pads that sit on desks for years.', ['professional-services', 'schools-education']),
- 'promotional-products/coasters/coaster': ('coasters', 'Coasters', C_PR, 'sample-kit', 'Branded coasters for bars, restaurants and gifts.', ['restaurants-cafes', 'events-weddings']),
- 'promotional-products/keychains/keychain': ('keychains', 'Keychains', C_PR, 'sample-kit', 'Small, full colour keychains for giveaways.', ['real-estate', 'automotive', 'events-weddings']),
+ 'promotional-products/bottles/17oz-stainless-steel-bottle': ('water-bottles-17oz-stainless', 'Water Bottles 17oz Stainless', C_PR, 'flat-lay', 'Stainless steel bottles printed with your logo or photo.', ['fitness-sports', 'schools-education', 'events-weddings']),
+ 'promotional-products/mouse-pads/mouse-pad': ('mouse-pads', 'Mouse Pads', C_PR, 'flat-lay', 'Full colour mouse pads that sit on desks for years.', ['professional-services', 'schools-education']),
+ 'promotional-products/coasters/coaster': ('coasters', 'Coasters', C_PR, 'flat-lay', 'Branded coasters for bars, restaurants and gifts.', ['restaurants-cafes', 'events-weddings']),
+ 'promotional-products/keychains/keychain': ('keychains', 'Keychains', C_PR, 'flat-lay', 'Small, full colour keychains for giveaways.', ['real-estate', 'automotive', 'events-weddings']),
 }

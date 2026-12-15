@@ -58,7 +58,7 @@ Rules:
 export default async (req: Request): Promise<Response> => {
   const pre = preflight(req); if (pre) return pre;
   const key = Deno.env.get('ANTHROPIC_API_KEY');
-  if (!key) return json({ reply: `Our chat assistant is being set up. In the meantime, call (548) 325-8998 or email ${CONTACT_EMAIL} and a real person will help you right away.` });
+  if (!key) return json({ reply: `Our chat assistant is being set up. In the meantime, call (548) 325-8998 or email ${CONTACT_EMAIL} and our team will get back to you quickly.` });
 
   const body = await req.json().catch(() => ({}));
   const raw = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
