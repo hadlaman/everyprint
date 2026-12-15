@@ -26,6 +26,10 @@ try {
   document.title = `${product.name} | EveryPrint`;
   $('#name').textContent = product.name;
   $('#short').textContent = product.short_description || '';
+  if (product.image_url) {
+    const base = location.pathname.indexOf('/everyprint/') === 0 ? '/everyprint' : '';
+    const im = $('#pimg'); im.src = product.image_url.charAt(0) === '/' ? base + product.image_url : product.image_url; im.alt = product.name; im.style.display = 'block';
+  }
   $('#desc').innerHTML = product.description ? esc(product.description).replace(/\n/g, '<br>') : '';
 
   const [{ data: variants, error }, { data: settings }] = await Promise.all([

@@ -144,7 +144,7 @@ ${cta ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margi
 ${after ? `<p style="margin:24px 0 0;font-size:15px;line-height:1.55;color:#5B6475">${after}</p>` : ''}
 </td></tr>
 <tr><td style="padding:28px 32px 32px"><hr style="border:0;border-top:1px solid #E3E1DA;margin:0 0 20px">
-<p style="margin:0;font-size:13px;line-height:1.6;color:#5B6475">EveryPrint Inc. · 42 Carden Street, Guelph, ON N1H 3A2<br>Print for every business. Free shipping in Ontario, and 2% back on every order for account holders.<br>Questions? Reply to this email or write to <a href="mailto:${CONTACT_EMAIL}" style="color:#1446F5">${CONTACT_EMAIL}</a></p>
+<p style="margin:0;font-size:13px;line-height:1.6;color:#5B6475">EveryPrint Inc. · (548) 325-8998 · everyprint.ca<br>Print for every business. Free shipping in Ontario, and 2% back on every order for account holders.<br>Questions? Reply to this email or write to <a href="mailto:${CONTACT_EMAIL}" style="color:#1446F5">${CONTACT_EMAIL}</a></p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 

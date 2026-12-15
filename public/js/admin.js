@@ -237,7 +237,7 @@ function agentTable(list, compact = false) {
     <tbody>${list.map((a) => `<tr>
       <td><b>${esc(a.full_name || '')}</b>${a.is_rep ? ' <span class="pill ok">Rep</span>' : ''}<br><span class="small muted">${esc(a.brokerage || '')} · ${esc(a.email || '')}</span>${a.referred_by ? `<br><span class="small" style="color:var(--deep)">Rep: ${esc(repName(a.referred_by))}</span>` : ''}</td>
       ${compact ? '' : `<td>${esc(a.city || '')}</td><td>${esc(tierName(a.tier_id))}${a.custom_discount_pct != null ? `<br><span class="small" style="color:var(--deep)">Special ${+a.custom_discount_pct}% off</span>` : ''}</td><td class="num">${money(S.balance[a.id] || 0)}</td>`}
-      <td>${a.is_admin ? '<span class="pill">Admin</span>' : `<span class="pill ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'bad' : 'warn'}">${esc(a.status)}</span>`}</td>
+      <td>${a.is_super_admin ? '<span class="pill">Super admin</span>' : a.is_admin ? '<span class="pill">Admin</span>' : `<span class="pill ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'bad' : 'warn'}">${esc(a.status)}</span>`}</td>
       <td style="white-space:nowrap">${a.status === 'pending' ? `<button class="btn small" data-approve="${a.id}">Approve</button> ` : ''}<button class="btn secondary small" data-agent="${a.id}">Edit</button></td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -305,10 +305,17 @@ async function openAgent(id) {
           <div><label><input type="checkbox" id="a-isrep" ${a.is_rep ? 'checked' : ''}> This person is a sales rep</label><div class="help">Reps can approve agents and see their own commission on /rep/.</div></div>
         </div>
         <div class="row" id="a-repfields" style="${a.is_rep ? '' : 'display:none'}">
-          <div><label for="a-code">Referral code</label><input id="a-code" type="text" value="${esc(a.rep_code || '')}" placeholder="e.g. CHRISTINA"><div class="help">Their link: ${esc(location.origin)}/register/?ref=CODE</div></div>
+          <div><label for="a-code">Referral code</label><input id="a-code" type="text" value="${esc(a.rep_code || '')}" placeholder="e.g. CHRISTINA"><div class="help">Their link: ${esc(location.origin)}/?ref=CODE (works on any page, guests included)</div></div>
           <div><label for="a-pct">Commission (% of your profit)</label><input id="a-pct" type="number" min="0" max="100" step="0.5" value="${a.rep_commission_pct ?? 25}"></div>
         </div>
       </div>
+      ${m.profile?.is_super_admin ? `<div class="card flat">
+        <p style="margin:0 0 8px"><b>Team access</b> <span class="pill">Super admin only</span></p>
+        <div class="row">
+          <div><label><input type="checkbox" id="a-isadmin" ${a.is_admin ? 'checked' : ''} ${a.id === m.session.user.id ? 'disabled' : ''}> Admin</label><div class="help">Can manage orders, products, prices, customers and reps.</div></div>
+          <div><label><input type="checkbox" id="a-issuper" ${a.is_super_admin ? 'checked' : ''} ${a.id === m.session.user.id ? 'disabled' : ''}> Super admin</label><div class="help">Everything an admin can do, plus give or remove admin access.</div></div>
+        </div>
+      </div>` : ''}
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center"><button class="btn" id="a-save">Save</button>${a.is_admin || a.id === m.session.user.id ? '' : '<button class="btn secondary small" id="a-delete" style="color:var(--bad, #b42318);border-color:var(--bad, #b42318)">Delete account</button>'}</div>
     </div>`, true);
 
@@ -334,6 +341,7 @@ async function openAgent(id) {
     const { error } = await db.from('profiles').update({
       status: $('#a-status').value, tier_id: $('#a-tier').value || null, custom_discount_pct: disc, admin_note: $('#a-note').value.trim() || null,
       referred_by: $('#a-rep').value || null, is_rep: isRep, rep_code: isRep ? code : a.rep_code, rep_commission_pct: Number($('#a-pct').value || 25),
+      ...(m.profile?.is_super_admin && id !== m.session.user.id ? { is_admin: $('#a-isadmin').checked || $('#a-issuper').checked, is_super_admin: $('#a-issuper').checked } : {}),
     }).eq('id', id);
     if (error) return toast(error.message, true);
     for (const inp of $$('[data-sp]')) {

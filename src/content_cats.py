@@ -1,6 +1,6 @@
 """Product category landing pages (SEO pages that lead into the shop). Written for every kind of business."""
 
-GENERAL_POSTS = ['print-file-setup-bleed-safe-zone-resolution', 'canva-hacks-for-real-estate-agents', 'door-hangers-vs-postcards']
+GENERAL_POSTS = ['print-file-setup-bleed-safe-zone-resolution', 'business-card-paper-stocks-and-finishes', 'cmyk-vs-rgb-for-print']
 
 CAT_CONTENT = {
 'business-cards': dict(
@@ -81,9 +81,9 @@ CAT_CONTENT = {
     faqs=[('What size are door hangers?', 'Ours are 4.25 x 11 inches with a pre cut hole and slit so they hang on any handle.'), ('Matte or gloss?', 'Gloss makes photos pop. Matte is easier to read in sunlight and to write on.'), ('Are door hangers better than postcards?', 'They skip postage and the mailbox clutter, but you need someone to walk the route. Many businesses use both.')],
     posts=['door-hangers-vs-postcards', 'print-file-setup-bleed-safe-zone-resolution', 'canva-hacks-for-real-estate-agents'],
 ),
-'magnets-calendars': dict(
-    title='Fridge Magnets, Car Magnets and Wall Calendars',
-    desc='Promotional fridge magnets, thick magnets, car door magnets and wall calendars that keep your business in sight all year. Free Ontario shipping.',
+'magnets': dict(
+    title='Fridge Magnets and Car Magnets',
+    desc='Promotional fridge magnets, cut to shape magnets and 30mil car door magnets that keep your business in sight all year. Prices online, free Ontario shipping.',
     h1='Stay on the fridge, and top of mind, all year',
     lead='Magnets and calendars are the marketing that never gets thrown out. Your number is right there the day someone needs you.',
     body='''<p>A fridge magnet costs less than a coffee and can stay up for years. That is why plumbers, pizza shops, clinics and agents all use them. Calendars do the same job on the wall, twelve months at a time.</p>
@@ -108,3 +108,72 @@ CAT_CONTENT = {
     posts=GENERAL_POSTS,
 ),
 }
+
+CAT_CONTENT.update({
+'booklets-calendars': dict(
+    title='Booklets, Catalogues and Wall Calendars',
+    desc='Saddle stitched booklets, catalogues, programs and wall calendars on gloss or silk text. See prices online, order as a guest and get free shipping in Ontario.',
+    h1='Booklets and calendars people keep on the table',
+    lead='Catalogues, programs, menus, guides and wall calendars, printed full colour and saddle stitched so they lie flat and last.',
+    body="""<p>A booklet is where you get to tell the whole story. Product catalogues, event programs, church bulletins, course guides and lookbooks all work best when someone can flip through them at their own pace.</p>
+<p>Wall calendars do a different job: they sit on a wall for twelve months with your name on every page. Hand them out in November and they go up on January 1.</p>""",
+    popular=['8.5 x 11 product catalogues', '8.5 x 5.5 event programs and menus', 'Church bulletins and annual reports', 'Training manuals and course guides', 'Wall calendars for clients', 'Lookbooks and portfolios'],
+    specs=[('Sizes', '8.5 x 11 and 8.5 x 5.5 in'), ('Pages', 'From 8 pages, in multiples of 4'), ('Paper', '80lb and 100lb gloss or silk text, 60lb offset'), ('Binding', 'Saddle stitched (stapled on the spine)'), ('Calendars', '80lb and 100lb gloss text')],
+    tips=[('Count in fours', 'Saddle stitched booklets are built from folded sheets, so the page count is always a multiple of 4, cover included.'), ('Keep a safe margin', 'Keep text at least 0.25 in from the trim and further from the spine so nothing disappears into the fold.'), ('Order calendars early', 'Calendars handed out in late fall go up on the wall and stay there all year.')],
+    faqs=[('How many pages can a booklet have?', 'Saddle stitched booklets start at 8 pages and go up in multiples of 4. Your options and prices show every page count we offer.'), ('Should I use gloss or silk?', 'Gloss makes photos pop and suits catalogues. Silk is easier to read under bright light and feels more premium for programs and reports.'), ('Can I send one PDF?', 'Yes. Send a single PDF with the pages in reading order, cover first. Our team checks the order before printing.')],
+    posts=GENERAL_POSTS,
+),
+'posters-wall-graphics': dict(
+    title='Posters, Window Graphics, Wall Decals and Canvas',
+    desc='Large format posters, perforated window vinyl, removable wall decals, floor graphics, adhesive vinyl and stretched canvas prints. Prices online, free Ontario shipping.',
+    h1='Posters and graphics that turn walls and windows into marketing',
+    lead='Your storefront window and your walls are the biggest ads you already own. We print the graphics that put them to work.',
+    body="""<p>Large format print changes how a space feels. A window graphic tells people walking by exactly what you do. A wall decal turns a blank office into a branded one. A canvas print makes a waiting room feel finished.</p>
+<p>Perforated window vinyl lets you see out while people outside see your message. Removable wall decals come off cleanly when the season changes.</p>""",
+    popular=['Perforated window vinyl for storefronts', 'Large posters for promos and events', 'Removable wall decals for offices', 'Floor graphics for queues and wayfinding', 'Stretched canvas for decor and gifts', 'Adhesive vinyl for signs and displays'],
+    specs=[('Posters', '8pt C2S and 100lb gloss, up to 24 x 36 in and larger'), ('Window graphics', 'Perforated vinyl, see through from inside'), ('Wall decals', '7mil removable vinyl'), ('Floor graphics', 'Vinyl with anti slip laminate'), ('Canvas', 'Stretched on a wooden frame, ready to hang')],
+    tips=[('Design for distance', 'Window and wall graphics are read from metres away. Use big type and only one message.'), ('Measure twice', 'Measure the glass or wall and leave a small margin. We print to the size you choose.'), ('Mind the light', 'Perforated vinyl reads best from the brighter side, usually outside during the day.')],
+    faqs=[('Can you see through window graphics?', 'Yes, perforated window vinyl shows your design on the outside while people inside can still see out.'), ('Will wall decals damage paint?', 'Our 7mil removable vinyl is made to come off cleanly from most painted walls. Test a corner on fresh or textured paint.'), ('What resolution do I need for a large poster?', 'Around 150 DPI at full size is plenty for posters viewed from a few feet away. Our proof tool checks it when you upload.')],
+    posts=GENERAL_POSTS,
+),
+'labels-stickers': dict(
+    title='Custom Labels and Stickers',
+    desc='Custom roll labels on paper, BOPP and poly, square cut labels and cut to shape vinyl decals for products, packaging and promos. Prices online, free Ontario shipping.',
+    h1='Labels and stickers that make your product look store ready',
+    lead='Jars, bottles, boxes, bags and laptops. Custom labels and stickers that look like they came from a much bigger brand.',
+    body="""<p>A good label is often the first thing a customer touches. Roll labels make packing orders fast, waterproof BOPP holds up in the fridge and the shower, and cut to shape decals turn your logo into something people actually want to stick on things.</p>
+<p>Square cut labels are ready to order online. For roll labels and cut to shape decals, <a href="/contact/">send us your size and quantity</a> or call (548) 325-8998 and we will quote you the same day.</p>
+<p>Use stickers to seal bags, brand plain boxes, add a thank you to every order or hand out at events.</p>""",
+    popular=['Product labels for jars and bottles', 'Waterproof BOPP labels for beverages and cosmetics', 'Packaging seals and thank you stickers', 'Cut to shape logo decals', 'Address and shipping labels', 'Event and giveaway stickers'],
+    specs=[('Square cut labels', '60lb paper with slit back, order online'), ('Roll labels', 'Paper, white BOPP and poly, quoted on request'), ('Decals', 'White vinyl cut to shape, quoted on request'), ('Shapes', 'Circles, squares, rectangles and custom'), ('Quantities', 'From small runs to thousands')],
+    tips=[('Pick the right material', 'Paper is great for dry goods. Choose BOPP or poly for anything that gets wet, cold or handled a lot.'), ('Check your container', 'Measure the flat area of your jar or bottle and leave room for the curve.'), ('Use rolls for speed', 'If you apply labels by hand or machine, roll labels are much faster than sheets.')],
+    faqs=[('Are your labels waterproof?', 'BOPP and poly labels resist water and oil, which makes them a good fit for drinks, cosmetics and anything kept in the fridge.'), ('What is the difference between labels and decals?', 'Labels are made for products and packaging. Vinyl decals are thicker and tougher, made for laptops, windows, vehicles and gear.'), ('Can I order different designs?', 'Each design is ordered as its own item. Add as many as you need to your cart.')],
+    posts=GENERAL_POSTS,
+),
+'cards-invitations': dict(
+    title='Greeting Cards, Invitations and Bookmarks',
+    desc='Custom greeting cards, holiday cards, invitations, thank you cards and bookmarks on premium, pearl and kraft papers. Prices online, free Ontario shipping.',
+    h1='Cards and invitations worth keeping',
+    lead='Holiday cards for clients, thank you cards for customers and invitations for the big day, on papers that feel special.',
+    body="""<p>A card in the mail still means more than an email. Businesses use them to thank clients, celebrate the holidays and welcome new customers. Families use them for weddings, birthdays, showers and graduations.</p>
+<p>Choose pearl, kraft or foil for something extra, and print a different message inside and out.</p>""",
+    popular=['Holiday cards for clients', 'Thank you cards for customers', 'Wedding invitations and save the dates', 'Birthday and shower invitations', 'Bookmarks for authors, libraries and churches', 'Event invitations'],
+    specs=[('Greeting cards', 'Folded, 14pt matte, UV, pearl, kraft and foil'), ('Invitations', '14pt flat cards, matte, UV, pearl, kraft and foil'), ('Bookmarks', '14pt and 16pt, many finishes'), ('Sizes', 'Standard card and invitation sizes'), ('Writable', 'Uncoated inside options for a handwritten note')],
+    tips=[('Leave room to write', 'If you want to sign every card, choose a writable or uncoated inside.'), ('Order holiday cards early', 'Plan to have cards in hand by the first week of December.'), ('Match the envelope', 'Standard sizes fit envelopes you can find anywhere.')],
+    faqs=[('Can I write on the cards?', 'Yes. Choose a writable or uncoated stock so pen ink dries without smudging.'), ('Do you print invitations for personal events?', 'Absolutely. Weddings, birthdays, showers and graduations are all welcome, no business needed.'), ('When should I order holiday cards?', 'Order by mid November to have them in hand with time to sign and mail.')],
+    posts=GENERAL_POSTS,
+),
+'promo-products': dict(
+    title='Custom Mugs, Tumblers, Bottles and Promotional Products',
+    desc='Custom printed mugs, tumblers, stainless steel bottles, coasters, mouse pads and keychains with your logo or photo. Prices online, free Ontario shipping.',
+    h1='Branded products people use every day',
+    lead='A mug on a desk or a bottle at the gym is seen hundreds of times. Promotional products keep working long after the event.',
+    body="""<p>Swag works when it is useful. Mugs, tumblers and bottles get used daily, coasters and mouse pads sit on desks for years and keychains go everywhere.</p>
+<p>Use them as client gifts, staff welcome kits, event giveaways or merch for your fans. They also make great personal gifts with a family photo.</p>""",
+    popular=['Ceramic mugs for clients and staff', 'Stainless tumblers and bottles', 'Coasters for restaurants and bars', 'Mouse pads for offices', 'Keychains for giveaways', 'Photo gifts for family'],
+    specs=[('Mugs', '11oz and 15oz ceramic'), ('Drinkware', '20oz tumblers and 17oz stainless bottles'), ('Desk', 'Mouse pads and coasters'), ('Small items', 'Keychains'), ('Print', 'Full colour sublimation')],
+    tips=[('Keep the logo bold', 'Simple, high contrast logos look best on curved surfaces.'), ('Think about the user', 'Pick the product your customer will actually use, not the cheapest one.'), ('Bundle a kit', 'A mug, notepad and card in a box makes a memorable welcome gift.')],
+    faqs=[('Are the mugs dishwasher safe?', 'Sublimated ceramic mugs hold up well. For the longest life we suggest hand washing.'), ('Can I print a photo?', 'Yes. Full colour printing is perfect for photos and detailed artwork.'), ('Can I order just one?', 'Many promotional products can be ordered in small quantities. You will see every quantity and price on the product.')],
+    posts=GENERAL_POSTS,
+),
+})

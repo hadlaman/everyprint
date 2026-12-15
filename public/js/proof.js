@@ -537,7 +537,7 @@ export class ProofTool {
     if (a.rot) [w, h] = [h, w];
     const page = pdf.addPage([w * 72, h * 72]);
     page.drawImage(img, { x: 0, y: 0, width: w * 72, height: h * 72 });
-    pdf.setTitle(a.name); pdf.setProducer('Realty Print Group'); pdf.setCreator('Realty Print Group proof tool');
+    pdf.setTitle(a.name); pdf.setProducer('EveryPrint'); pdf.setCreator('EveryPrint proof tool');
     const out = await pdf.save();
     const base = a.name.replace(/\.[^.]+$/, '');
     return new File([out], `${base}-print.pdf`, { type: 'application/pdf' });
@@ -565,7 +565,7 @@ export class ProofTool {
     const bytes = await pdf.save();
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a');
-    link.href = url; link.download = `RPG-template-${this.trimW}x${this.trimH}in.pdf`;
+    link.href = url; link.download = `EveryPrint-template-${this.trimW}x${this.trimH}in.pdf`;
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }

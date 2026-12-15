@@ -119,7 +119,9 @@ export default async (req: Request): Promise<Response> => {
 
   const origin = (() => {
     const o = req.headers.get('origin') || '';
-    return /^https:\/\/([a-z0-9-]+\.)*(everyprint\.ca|github\.io)$/i.test(o) || /^http:\/\/localhost(:\d+)?$/.test(o) ? o : SITE_URL;
+    if (!(/^https:\/\/([a-z0-9-]+\.)*(everyprint\.ca|github\.io)$/i.test(o) || /^http:\/\/localhost(:\d+)?$/.test(o))) return SITE_URL;
+    // The GitHub Pages preview lives under /everyprint until the domain is connected
+    return /github\.io$/i.test(o) ? `${o}/everyprint` : o;
   })();
   const summary = lines.map((l) => `${l.product_name} x ${Number(l.quantity).toLocaleString('en-CA')}`).join(', ').slice(0, 480);
 

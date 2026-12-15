@@ -25,7 +25,8 @@ export async function ensureSession() {
   const db = await sb();
   const { data: { session } } = await db.auth.getSession();
   if (session) return session;
-  const { data, error } = await db.auth.signInAnonymously();
+  let ref = null; try { const r = JSON.parse(localStorage.getItem('ep_ref') || 'null'); if (r && Date.now() - r.t < 60 * 864e5) ref = r.code; } catch (e) {}
+  const { data, error } = await db.auth.signInAnonymously(ref ? { options: { data: { ref } } } : undefined);
   if (error) throw new Error('We could not start your order session. Please refresh the page and try again.');
   profilePromise = null;
   return data.session;

@@ -1,6 +1,8 @@
 """Builds the static site into /public. Run: python3 src/build.py"""
 import os, re, json, html, subprocess, textwrap, datetime, markdown
-from layout import page, esc, BASE, NAME, EMAIL, CATS, TOOLS, FREEBIES, faq_html, faq_schema, cta_band, head_block, crumbs_html, TODAY
+from layout import page, esc, BASE, NAME, EMAIL, CATS, TOOLS, FREEBIES, faq_html, faq_schema, cta_band, head_block, crumbs_html, TODAY, PHONE, PHONE_TEL, ph
+from site_data import INDUSTRIES, CITIES, CONSUMER, WIZARD_GOALS
+from content_blog_general import GENERAL
 from content_cats import CAT_CONTENT
 from content_blog import POSTS
 from content_tools import TOOL_PAGES
@@ -39,7 +41,11 @@ def pic(key, fallback, alt=''):
     if key in PHOTO and os.path.exists(os.path.join(PHOTOS, PHOTO[key][0] + '.webp')):
         return f'/assets/photos/{PHOTO[key][0]}.webp', PHOTO[key][1]
     return fallback, alt
+POSTS.extend(GENERAL)
 POSTS.sort(key=lambda p: p['date'], reverse=True)
+CAT_BY = {c[0]: c for c in CATS}
+PP = os.path.join(ROOT, 'assets', 'photos', 'products')
+def pjpg(name): return os.path.join(PP, f'everyprint-{name}.jpg')
 POST_BY = {p['slug']: p for p in POSTS}
 for p in POSTS:
     words = len(re.sub(r'<[^>]+>', ' ', p['body']).split())
@@ -82,9 +88,12 @@ for i, p in enumerate(POSTS):
     open(os.path.join(ROOT, 'assets', 'covers', f"{p['slug']}.svg"), 'w').write(cover_svg(p['art'], i))
     p['og'] = og_png('post-' + p['slug'], p['title'].split(':')[0], p['art'], p['cat'])
 for c in CATS:
-    ph = os.path.join(PHOTOS, PHOTO[('cat-' + c[0])][0] + '.jpg') if ('cat-' + c[0]) in PHOTO and os.path.exists(os.path.join(PHOTOS, PHOTO['cat-' + c[0]][0] + '.jpg')) else None
-    og_png('cat-' + c[0], c[2], c[4], 'Print for every business', None)
-og_png('og-default', 'Print for every business', 'business-cards', 'Prices online, free shipping in Ontario', None)
+    og_png('cat-' + c[0], c[2], None, 'Print for every business', pjpg(c[4]))
+og_png('og-default', 'Print for every business', None, 'Prices online, free shipping in Ontario', pjpg('business-card-matte-lamination-plus-spot-uv'))
+og_png('industries', 'Print for your industry', None, 'Shop by industry', pjpg('pull-up-banner-premium'))
+og_png('local', 'Printing across Ontario', None, 'Free shipping anywhere in Ontario', pjpg('coroplast-rev'))
+og_png('personal', 'Print for you and your family', None, 'Invitations, cards and more', pjpg('bookmarks-specialty'))
+og_png('help-me-choose', 'Not sure what to print?', None, 'Help me choose', pjpg('brochure-glosstext2'))
 og_png('real-estate', 'Real estate print, made easy', 'signs', 'For agents, teams and brokerages', os.path.join(PHOTOS, PHOTO['hero'][0] + '.jpg'))
 og_png('tools', 'Free calculators for Canadian agents', 'brokerage', 'Free tools')
 og_png('freebies', 'Free printables for real estate agents', 'feature-sheets', 'Freebies')
@@ -98,7 +107,7 @@ def post_card(p, h='h3'):
 
 def cat_card(c, h='h3'):
     s, m, pname, short, art, shop = c
-    return f'''<a class="cat-card" href="/print/{s}/"><div class="art"><img src="{pic('cat-' + s, f'/assets/art/{art}.svg')[0]}" alt="{esc(pic('cat-' + s, '', '')[1])}" width="400" height="300" loading="lazy"></div>
+    return f'''<a class="cat-card" href="/print/{s}/"><div class="art"><img src="{ph(art)}" alt="{esc(pname)} printed by EveryPrint" width="400" height="300" loading="lazy"></div>
 <div class="body"><{h}>{esc(m.capitalize() if m[0].islower() else m)}</{h}><p>{esc(short)}</p><span class="textlink">Explore {esc(m.lower())}</span></div></a>'''
 
 CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
@@ -111,19 +120,35 @@ HOME_FAQ = [
     ('Do you offer business or bulk pricing?', 'Yes. For teams, franchises and regular large orders we set up business pricing on one account. See <a href="/business-pricing/">business pricing</a>.'),
     ('Is shipping really free?', 'Yes, anywhere in Ontario, on every order with no minimum. Outside Ontario we charge one flat shipping fee per order, shown at checkout before you pay.'),
     ('How do I pay?', 'By credit or debit card, Apple Pay or Google Pay, through Stripe\'s secure checkout. We never see your card number.'),
-    ('Where are you based?', 'EveryPrint Inc. is based in Guelph, Ontario, and ships across Canada.'),
+    ('Where do you ship?', 'Everywhere in Canada. Shipping is free anywhere in Ontario, and one flat fee per order applies outside Ontario.'),
+    ('Can I talk to someone?', f'Yes. Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, day or night, or <a href="/contact/">send us a message</a>.'),
 ]
 home = f'''
-<section class="hero"><div class="container">
-  <div>
-    <p class="kicker">Print for every business</p>
-    <h1>Print that makes your business look <em>established</em>.</h1>
-    <p class="lead">Business cards, flyers, postcards, signs and banners on premium stocks. See your price on every option, check your file instantly and order in minutes, no account needed.</p>
-    <div class="actions"><a class="btn" href="/shop/">Shop all products</a><a class="btn secondary" href="/shop/?wizard=1">Help me choose</a></div>
-    <div class="proof-points"><span>{CHECK}Prices for everyone</span><span>{CHECK}Every file checked twice</span><span>{CHECK}Free shipping in Ontario</span><span>{CHECK}2% back with a free account</span></div>
+<section class="vhero" aria-labelledby="hero-h">
+  <video autoplay muted loop playsinline preload="none" poster="/assets/video/everyprint-hero-poster.jpg" aria-hidden="true" tabindex="-1">
+    <source data-src="/assets/video/everyprint-hero.mp4" data-mobile="/assets/video/everyprint-hero-mobile.mp4" type="video/mp4">
+  </video>
+  <div class="container">
+    <div>
+      <p class="kicker">Print for every business in Ontario</p>
+      <h1 id="hero-h">Print that makes your business look <em>established</em>.</h1>
+      <p class="lead">Business cards, flyers, postcards, signs and banners on premium stocks. See your price on every option, check your file instantly and order in minutes, no account needed.</p>
+      <div class="actions"><a class="btn light" href="/shop/">Shop all products</a><a class="btn ghost-light" href="/help-me-choose/">Help me choose</a></div>
+      <div class="proof-points"><span>{CHECK}Prices for everyone</span><span>{CHECK}Every file checked twice</span><span>{CHECK}Free shipping in Ontario</span><span>{CHECK}2% back with a free account</span></div>
+    </div>
+    <div class="vhero-card">
+      <h2>What are you printing today?</h2>
+      <p>Jump straight to the most popular products.</p>
+      <div class="quick">
+        <a href="/print/business-cards/">Business cards</a><a href="/print/postcards/">Postcards</a>
+        <a href="/print/flyers-brochures/">Flyers</a><a href="/print/signs/">Yard signs</a>
+        <a href="/print/banners-displays/">Banners</a><a href="/print/door-hangers/">Door hangers</a>
+      </div>
+      <p style="margin:16px 0 0;font-size:14px">Questions? Call or text <a href="tel:{PHONE_TEL}" style="color:#fff;font-weight:700">{PHONE}</a>, we answer 24/7.</p>
+    </div>
   </div>
-  <div class="hero-art"><img class="photo" src="{pic('hero', '/assets/art/hero.svg')[0]}" alt="{esc(pic('hero', '', 'Printed business cards and flyers')[1])}" width="1500" height="1001" fetchpriority="high"></div>
-</div></section>
+  <button class="vhero-pause" type="button" aria-label="Pause background video">&#10074;&#10074;</button>
+</section>
 
 <section class="strip" aria-label="Why businesses choose EveryPrint"><div class="container">
   <div class="item"><b>Prices up front</b><span>On every size, stock and quantity</span></div>
@@ -133,11 +158,16 @@ home = f'''
 </div></section>
 
 <section class="section"><div class="container">
-  <div class="section-head"><div><p class="kicker">Products</p><h2>Everything your business prints, in one place.</h2></div><div style="display:flex;gap:18px;flex-wrap:wrap"><a class="textlink" href="/shop/?wizard=1">Not sure what to order? Take the quiz</a><a class="textlink" href="/shop/">Shop all products</a></div></div>
+  <div class="section-head"><div><p class="kicker">Products</p><h2>Everything your business prints, in one place.</h2></div><div style="display:flex;gap:18px;flex-wrap:wrap"><a class="textlink" href="/help-me-choose/">Not sure what to order? Take the quiz</a><a class="textlink" href="/shop/">Shop all products</a></div></div>
   <div class="grid cols-4">{''.join(cat_card(c) for c in CATS)}</div>
 </div></section>
 
-<section class="section bg-mist"><div class="container split">
+<section class="section bg-mist"><div class="container">
+  <div class="section-head"><div><p class="kicker">Shop by industry</p><h2>Print that fits how your business works.</h2></div><a class="textlink" href="/industries/">All industries</a></div>
+  <div class="ind-grid">{''.join(f'<a class="ind-tile" href="/industries/{s}/"><b>{esc(n)}</b><span>{esc(b)}</span></a>' for s, n, b, *_ in INDUSTRIES)}</div>
+</div></section>
+
+<section class="section"><div class="container split">
   <div>
     <p class="kicker">Built by marketers</p>
     <h2>We know what print has to do for you.</h2>
@@ -146,7 +176,7 @@ home = f'''
     <ul class="ticks"><li>Prices on every option, for everyone</li><li>Every order proofed by software when you upload, then by a person before press</li><li>2% back as credit on every order with a free account</li><li>Business pricing for teams, franchises and repeat orders</li></ul>
     <a class="btn" href="/about/">Our story</a>
   </div>
-  <div><img src="{pic('home-team', '/assets/art/brokerage.svg')[0]}" alt="{esc(pic('home-team', '', 'Boxed print order with business cards')[1])}" width="1200" height="900" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
+  <div><img src="{ph('business-card-boxes-printed-boxes-with-sleeves')}" alt="Printed business card boxes with sleeves and stacks of cards" width="1000" height="750" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
 </div></section>
 
 <section class="section"><div class="container">
@@ -215,14 +245,19 @@ home = f'''
   </div>
 </div></section>
 
+<section class="section bg-mist"><div class="container split" style="align-items:start">
+  <div><p class="kicker">Printing near you</p><h2>Local print, delivered free across Ontario.</h2><p>From Guelph, Cambridge, Kitchener and Waterloo to Hamilton, the GTA, London and Ottawa, we ship every order free anywhere in Ontario. No driving to a print shop, no waiting in line.</p><a class="btn" href="/printing/">Find your city</a></div>
+  <div><ul class="city-list">{''.join(f'<li><a href="/printing/{s}/">Printing in {esc(n)}</a></li>' for s, n, *_ in CITIES)}</ul></div>
+</div></section>
+
 <section class="section"><div class="container split" style="align-items:start">
   <div><p class="kicker">Questions</p><h2>Good to know.</h2><p class="muted">Can't find your answer? <a href="/contact/">Talk to us</a>, a real person will reply.</p></div>
   <div>{faq_html(HOME_FAQ)}</div>
 </div></section>
 {cta_band()}
 '''
-write('/', page('/', NAME, 'EveryPrint prints business cards, postcards, flyers, signs and banners for every business. See prices online, order as a guest, every file checked twice and free shipping in Ontario.', home,
-     schema=[faq_schema(HOME_FAQ)], full_title='EveryPrint | Business Cards, Flyers, Signs and Banners Printed in Canada'), priority='1.0')
+write('/', page('/', NAME, 'EveryPrint prints business cards, postcards, flyers, signs and banners for every business in Ontario. See prices online, order as a guest, every file checked twice and free shipping in Ontario.', home,
+     schema=[faq_schema(HOME_FAQ)], full_title='EveryPrint | Business Cards, Flyers, Signs and Banners Printed in Ontario', head_extra='<link rel="preload" as="image" href="/assets/video/everyprint-hero-poster.jpg">'), priority='1.0')
 
 # ---------- Category pages ----------
 for c in CATS:
@@ -235,41 +270,42 @@ for c in CATS:
     body = f'''
 <section class="page-head dark"><div class="container split">
   <div>{crumbs_html([('Print products', '/shop/'), (m.capitalize(), None)], True)}<h1>{esc(d['h1'])}</h1><p class="lead">{esc(d['lead'])}</p>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?c={esc(shop)}">Shop {esc(m.lower())}</a><a class="btn ghost-light" href="/shop/?wizard=1">Help me choose</a></div></div>
-  <div><img src="{pic('cat-' + s, f'/assets/art/{art}.svg')[0]}" alt="{esc(pic('cat-' + s, '', pname)[1])}" width="1200" height="900" fetchpriority="high" style="width:100%;height:auto;border-radius:6px"></div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?c={esc(shop)}">Shop {esc(m.lower())}</a><a class="btn ghost-light" href="/help-me-choose/">Help me choose</a></div></div>
+  <div><img src="{ph(art)}" alt="{esc(pname)} printed by EveryPrint" width="1000" height="750" fetchpriority="high" style="width:100%;height:auto;border-radius:12px"></div>
 </div></section>
 <section class="section"><div class="container split" style="align-items:start">
-  <div class="prose">{d['body']}<h2>What businesses order most</h2><ul class="ticks">{''.join(f'<li>{esc(x)}</li>' for x in d['popular'])}</ul></div>
+  <div class="prose"><div class="answer"><p><strong>{esc(d['faqs'][0][0])}</strong> {d['faqs'][0][1]}</p></div>{d['body']}<h2>What businesses order most</h2><ul class="ticks">{''.join(f'<li>{esc(x)}</li>' for x in d['popular'])}</ul></div>
   <div><div class="table-wrap"><table><caption class="sr-only">Specifications</caption><tbody>{specs}</tbody></table></div>
   <div class="card flat" style="margin-top:20px"><h3>Prices up front, free shipping</h3><p class="muted small">See your price on every option and order as a guest. Shipping is free anywhere in Ontario, and free account holders earn 2% back.</p><a class="btn block" href="/shop/?c={esc(shop)}">See options and prices</a></div></div>
 </div></section>
+<section class="section tight"><div class="container"><p class="kicker">Popular with</p><div class="chip-row">{''.join(f'<a href="/industries/{x[0]}/">{esc(x[1])}</a>' for x in INDUSTRIES if s in x[3])}</div></div></section>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Pro tips</p><h2>Get more from your {esc(m.lower())}.</h2></div></div><div class="steps-row" style="grid-template-columns:repeat(3,minmax(0,1fr))">{tips}</div></div></section>
 <section class="section"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>{esc(m.capitalize())} FAQ</h2></div><div>{faq_html(d['faqs'])}</div></div></section>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Learn more</p><h2>Guides and tips.</h2></div><a class="textlink" href="/blog/">All articles</a></div><div class="grid cols-3">{related}</div></div></section>
 {cta_band()}'''
-    schema = [faq_schema(d['faqs']), {'@type': 'Service', 'name': pname, 'serviceType': 'Commercial printing', 'provider': {'@id': BASE + '/#org'}, 'areaServed': {'@type': 'Country', 'name': 'Canada'}, 'description': d['desc']}]
+    schema = [faq_schema(d['faqs']), {'@type': 'Service', 'name': pname, 'serviceType': 'Commercial printing', 'provider': {'@id': BASE + '/#org'}, 'areaServed': [{'@type': 'State', 'name': 'Ontario'}, {'@type': 'Country', 'name': 'Canada'}], 'description': d['desc'], 'image': BASE + ph(art)}]
     write(f'/print/{s}/', page(f'/print/{s}/', d['title'], d['desc'], body, schema=schema, crumbs=[('Print products', '/shop/'), (m.capitalize(), None)], og_image=f'/assets/og/cat-{s}.png'), priority='0.9')
 
 # ---------- Blog ----------
 cats_list = sorted(set(p['cat'] for p in POSTS))
-blog_body = f'''{head_block('Real estate marketing tips for agents', 'Practical, Canadian focused guides on farming, listings, open houses, branding and print. Search or pick a topic.', [('Blog', None)])}
+blog_body = f'''{head_block('Print and marketing guides', 'Plain English guides to sizes, paper, file setup, direct mail, signs and local marketing for Canadian businesses, plus our real estate playbooks. Search or pick a topic.', [('Blog', None)])}
 <section class="section tight"><div class="container">
   <div class="search-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-  <label class="sr-only" for="q">Search articles</label><input id="q" type="search" placeholder="Search tips, for example postcards, Canva or open house" autocomplete="off"></div>
+  <label class="sr-only" for="q">Search articles</label><input id="q" type="search" placeholder="Search guides, for example business card size, banners or CMYK" autocomplete="off"></div>
   <div class="chips" role="group" aria-label="Topics"><button class="active" data-cat="">All topics</button>{''.join(f'<button data-cat="{esc(c)}">{esc(c)}</button>' for c in cats_list)}</div>
   <p class="muted small" id="count" role="status" style="margin:16px 0 0"></p>
   <div class="grid cols-3" id="posts" style="margin-top:24px">{''.join(post_card(p, 'h2') for p in POSTS)}</div>
   <div class="card flat hidden" id="empty" style="margin-top:24px"><p style="margin:0">No articles match that search yet. Try another word, or <a href="/contact/">suggest a topic</a>.</p></div>
 </div></section>
-{cta_band('Put these ideas to work.', 'Real estate print with prices up front, free shipping in Ontario and 2% back with a free account.', ('Real estate print', '/real-estate/'))}
+{cta_band('Put these ideas to work.', 'Prices up front on every product, free shipping in Ontario and 2% back with a free account.', ('Shop all products', '/shop/'))}
 <script>
 (function(){{var q=document.getElementById('q'),cards=[].slice.call(document.querySelectorAll('#posts .post-card')),cat='',count=document.getElementById('count'),empty=document.getElementById('empty');
 var p=new URLSearchParams(location.search);if(p.get('q'))q.value=p.get('q');
 function run(){{var t=q.value.trim().toLowerCase().split(/\\s+/).filter(Boolean),n=0;cards.forEach(function(c){{var ok=(!cat||c.dataset.cat===cat)&&t.every(function(w){{return c.dataset.text.indexOf(w)>-1}});c.classList.toggle('hidden',!ok);if(ok)n++;}});count.textContent=n+' article'+(n===1?'':'s');empty.classList.toggle('hidden',n>0);}}
 q.addEventListener('input',run);document.querySelectorAll('.chips button').forEach(function(b){{b.addEventListener('click',function(){{document.querySelectorAll('.chips button').forEach(function(x){{x.classList.toggle('active',x===b)}});cat=b.dataset.cat;run();}});}});run();}})();
 </script>'''
-write('/blog/', page('/blog/', 'Real Estate Marketing Blog for Agents', 'Searchable real estate marketing tips for Canadian agents: farming, Just Listed postcards, open houses, signs, Canva hacks and print file setup.', blog_body, crumbs=[('Blog', None)],
-     schema=[{'@type': 'Blog', 'name': 'EveryPrint Real Estate Marketing Blog', 'url': BASE + '/blog/', 'publisher': {'@id': BASE + '/#org'}}]), priority='0.8')
+write('/blog/', page('/blog/', 'Print and Marketing Blog', 'Print guides and marketing ideas for Canadian businesses: business card sizes, paper stocks, CMYK, flyer design, direct mail, signs, banners, labels and real estate marketing.', blog_body, crumbs=[('Blog', None)],
+     schema=[{'@type': 'Blog', 'name': 'EveryPrint Print and Marketing Blog', 'url': BASE + '/blog/', 'publisher': {'@id': BASE + '/#org'}}]), priority='0.8')
 
 md = markdown.Markdown(extensions=['tables', 'toc', 'sane_lists'])
 for p in POSTS:
@@ -282,11 +318,11 @@ for p in POSTS:
 <h1>{esc(p['title'])}</h1><div class="meta"><span class="tag">{esc(p['cat'])}</span><span>{p['nice_date']}</span><span>{p['mins']} min read</span><span>By the EveryPrint team</span></div></div></header>
 <div class="container"><div class="article-wrap">
 <article class="prose"><img src="/assets/covers/{p['slug']}.svg" alt="" width="800" height="450" style="margin-top:0">{html_body}
-<div class="callout" style="margin-top:2.4em"><p><strong>Print it with EveryPrint.</strong> Prices up front, instant proof checks and free shipping in Ontario. <a href="/real-estate/">Real estate print</a> or <a href="/shop/">browse all products</a>.</p></div></article>
+<div class="callout" style="margin-top:2.4em"><p><strong>Print it with EveryPrint.</strong> Prices up front, instant proof checks and free shipping in Ontario. <a href="/shop/">Browse all products</a>, try <a href="/help-me-choose/">help me choose</a> or call <a href="tel:{PHONE_TEL}">{PHONE}</a>.</p></div></article>
 <aside class="toc">{f'<nav aria-label="On this page"><p style="margin:0 0 8px;font-weight:700;color:var(--ink)">On this page</p>' + ''.join(f'<a href="#{i}">{t}</a>' for i, t in toc) + '</nav>' if toc else ''}
 <div class="cta-box"><h3>2% back on every order</h3><p>Create a free account and every order earns credit toward the next one.</p><a class="btn light small" href="/register/">Create a free account</a></div></aside>
 </div></div>
-<section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Keep reading</p><h2>More for agents.</h2></div><a class="textlink" href="/blog/">All articles</a></div><div class="grid cols-3">{''.join(post_card(x) for x in related)}</div></div></section>'''
+<section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Keep reading</p><h2>More guides.</h2></div><a class="textlink" href="/blog/">All articles</a></div><div class="grid cols-3">{''.join(post_card(x) for x in related)}</div></div></section>'''
     schema = [{'@type': 'BlogPosting', 'headline': p['title'], 'description': p['desc'], 'datePublished': p['date'], 'dateModified': p['date'], 'image': BASE + p['og'],
                'author': {'@type': 'Organization', 'name': NAME, 'url': BASE + '/'}, 'publisher': {'@id': BASE + '/#org'}, 'mainEntityOfPage': BASE + f"/blog/{p['slug']}/", 'articleSection': p['cat']}]
     write(f"/blog/{p['slug']}/", page(f"/blog/{p['slug']}/", p['title'], p['desc'], body, schema=schema, crumbs=[('Blog', '/blog/'), (p['title'], None)], og_image=p['og'], og_type='article'), priority='0.7')
@@ -371,7 +407,7 @@ simple('/business-pricing/', 'Business, Team and Brokerage Pricing', 'Business p
 <button class="btn" type="submit">Request pricing</button></form></div>
 </div></section>''', [('Business pricing', None)])
 
-simple('/about/', 'About Us', 'EveryPrint Inc. is a Guelph, Ontario print company for every business: business cards, flyers, postcards, signs and banners with prices up front and free Ontario shipping.',
+simple('/about/', 'About Us', 'EveryPrint Inc. is an Ontario print company for every business: business cards, flyers, postcards, signs and banners with prices up front and free Ontario shipping.',
  'Print for every business', 'We know what print has to do for a business, because we have spent years doing the marketing ourselves.', f'''
 <section class="section"><div class="container split">
 <div class="prose"><p>EveryPrint started with a simple frustration. Running marketing for busy Ontario businesses, we watched good owners overpay for print that didn't represent them well, wait too long for it and hope the files were right.</p>
@@ -379,8 +415,8 @@ simple('/about/', 'About Us', 'EveryPrint Inc. is a Guelph, Ontario print compan
 <p>The idea is the same as day one: prices you can see before you commit, a proof tool that catches problems before you pay, real people who check every file and a reward for coming back.</p>
 <blockquote>Every business deserves print that makes it look established.</blockquote>
 <h2>What we believe</h2><ul><li><strong>People over profit.</strong> Fair pricing and honest advice, even when it means a smaller order.</li><li><strong>Get it right the first time.</strong> Every file is checked by software and by a person.</li><li><strong>Make marketing easier.</strong> That is why our guides, templates and tools are free.</li></ul>
-<p>EveryPrint Inc. · 42 Carden Street, Guelph, ON N1H 3A2</p></div>
-<div><img src="{pic('home-team', '/assets/art/brokerage.svg')[0]}" alt="{esc(pic('home-team', '', '')[1])}" width="1200" height="900" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
+<p>EveryPrint Inc. · Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> · <a href="mailto:{EMAIL}">{EMAIL}</a></p></div>
+<div><img src="{ph('sample-kit')}" alt="An EveryPrint sample kit of paper stocks and finishes" width="1000" height="750" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
 </div></section>''', [('About', None)])
 
 RE_LINKS = [('real-estate-signs', 'Lawn signs and A frames', '/shop/?c=Signs', 're-signs', 'Coroplast lawn signs, H stands, open house A frames and aluminum signs.'),
@@ -391,7 +427,7 @@ re_cards = ''.join(f'''<a class="cat-card" href="{u}"><div class="art"><img src=
 write('/real-estate/', page('/real-estate/', 'Real Estate Print for Agents, Teams and Brokerages', 'Real estate print from EveryPrint, formerly Realty Print Group: lawn signs, feature sheets, Just Listed postcards, door hangers and brokerage pricing, plus free agent tools.', f'''
 <section class="page-head dark"><div class="container split">
   <div>{crumbs_html([('Real estate', None)], True)}<h1>Real estate print, made easy.</h1><p class="lead">Realty Print Group is now EveryPrint. Same team, same agent friendly print, with prices up front and free shipping across Ontario.</p>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?wizard=1">What should I order?</a><a class="btn ghost-light" href="/business-pricing/">Brokerage pricing</a></div></div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/help-me-choose/">What should I order?</a><a class="btn ghost-light" href="/business-pricing/">Brokerage pricing</a></div></div>
   <div><img src="{pic('re-hero', '/assets/art/hero.svg')[0]}" alt="{esc(pic('re-hero', '', '')[1])}" width="1200" height="800" fetchpriority="high" style="width:100%;height:auto;border-radius:var(--radius)"></div>
 </div></section>
 <section class="section"><div class="container"><div class="section-head"><div><p class="kicker">For listings</p><h2>Everything a listing needs.</h2></div><a class="textlink" href="/shop/">All products</a></div><div class="grid cols-4">{re_cards}</div></div></section>
@@ -414,14 +450,14 @@ simple('/faq/', 'Frequently Asked Questions', 'Answers about ordering from Every
  'Frequently asked questions', 'Everything people ask us, in one place.', f'<section class="section"><div class="container narrow">{faq_html(FAQS_ALL)}</div></section>', [('FAQ', None)], schema=[faq_schema(FAQS_ALL)])
 
 simple('/contact/', 'Contact Us', 'Contact EveryPrint about a print order, business pricing or a file. A real person replies within one business day.',
- 'Talk to a real person', 'Questions about an order, pricing or a file? Send us a note and we will reply within one business day.', f'''
+ 'Talk to a real person', f'Questions about an order, pricing or a file? Call or text {PHONE} any time, or send us a note and we will reply within one business day.', f'''
 <section class="section"><div class="container split" style="align-items:start">
 <form class="card form" data-form="contact"><p class="hidden"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
 <div class="row"><div><label for="c-name">Name</label><input id="c-name" name="name" type="text" required autocomplete="name"></div><div><label for="c-email">Email</label><input id="c-email" name="email" type="email" required autocomplete="email"></div></div>
 <div class="row"><div><label for="c-co">Company <span class="muted">(optional)</span></label><input id="c-co" name="company_name" type="text" autocomplete="organization"></div><div><label for="c-topic">Topic</label><select id="c-topic" name="topic"><option>Question about an order</option><option>Pricing or my account</option><option>Business or team pricing</option><option>File or design help</option><option>Something else</option></select></div></div>
 <div><label for="c-msg">Message</label><textarea id="c-msg" name="message" required></textarea></div>
 <button class="btn" type="submit">Send message</button></form>
-<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Mail: EveryPrint Inc., 42 Carden Street, Guelph, ON N1H 3A2</p><p>Existing order? Reply to your order email, or log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How the 2% back works</a></li></ul></div>
+<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Phone or text: <a href="tel:{PHONE_TEL}">{PHONE}</a>, answered 24/7</p><p>Existing order? Reply to your order email, or log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How the 2% back works</a></li></ul></div>
 </div></section>''', [('Contact', None)])
 
 simple('/thanks/', 'Thank You', 'Thanks for getting in touch with EveryPrint.', 'Thank you!', 'We have your message and will reply within one business day.',
@@ -456,6 +492,112 @@ simple('/refunds/', 'Refunds and Reprints Policy', 'EveryPrint refunds, cancella
 <h2>Colour</h2><p>Screens and printers show colour differently, and slight variation between screens and print, or between print runs, is normal and not a defect.</p>
 <h2>Credit on refunds</h2><p>When an order is cancelled or refunded, the credit earned on it is removed, and any credit you used on it is returned to your account.</p></div></section>''', [('Refunds and reprints', None)], cta=False)
 
+# ---------- Industries ----------
+ind_hub = f"""{head_block('Shop by industry', 'Every business prints differently. Pick yours and see the products, sizes and ideas that work best.', [('Industries', None)], True)}
+<section class="section"><div class="container"><div class="ind-grid">{''.join(f'<a class="ind-tile" href="/industries/{s}/"><b>{esc(n)}</b><span>{esc(b)}</span></a>' for s, n, b, *_ in INDUSTRIES)}
+<a class="ind-tile" href="/personal/"><b>For you and your family</b><span>Invitations, cards, calendars and more.</span></a></div></div></section>
+<section class="section bg-mist"><div class="container split"><div><h2>Ordering for a team or franchise?</h2><p>Business pricing gives everyone on your account special rates, consistent branding and their own order history.</p><a class="btn" href="/business-pricing/">Business pricing</a></div><div>{faq_html([('Do you only print for businesses?', 'No. Businesses are most of our orders, but families, clubs, churches and event planners order from us every day. See <a href="/personal/">print for you</a>.'), ('Can you help me choose?', 'Yes. Our <a href="/help-me-choose/">help me choose</a> tool suggests products in three questions, or call ' + PHONE + ' any time.')])}</div></div></section>{cta_band()}"""
+write('/industries/', page('/industries/', 'Print by Industry', 'Printing for restaurants, retail, contractors, clinics, professional services, churches, events, schools, automotive, salons, fitness and real estate across Ontario.', ind_hub, crumbs=[('Industries', None)], og_image='/assets/og/industries.png'), priority='0.8')
+
+for slug, name, blurb, cats, orders, intro in INDUSTRIES:
+    if slug == 'real-estate':
+        continue  # the real estate hub has its own page
+    faqs = [
+        (f'What print do {name.lower()} businesses need most?', f'Most start with {", ".join(o.lower() for o in orders[:3])}. Then add {orders[3].lower()} and {orders[4].lower()} as you grow.'),
+        ('Can I see prices before I order?', 'Yes. Every product shows its price on every size, stock and quantity, and you can check out as a guest.'),
+        ('How fast can I get it?', 'Turnaround shows on every option before you order, usually a few business days plus shipping. Shipping is free anywhere in Ontario.'),
+        ('Do you offer pricing for multiple locations?', 'Yes. Business pricing gives your whole team special rates on one account. <a href="/business-pricing/">Ask about business pricing</a>.'),
+    ]
+    body = f"""<section class="page-head dark"><div class="container split">
+  <div>{crumbs_html([('Industries', '/industries/'), (name, None)], True)}<h1>Printing for {esc(name.lower())}</h1><p class="lead">{esc(intro)}</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?i={slug}">Shop for {esc(name.lower())}</a><a class="btn ghost-light" href="/help-me-choose/">Help me choose</a></div></div>
+  <div><img src="{ph(CAT_BY[cats[0]][4])}" alt="{esc(CAT_BY[cats[0]][2])} for {esc(name.lower())}" width="1000" height="750" fetchpriority="high" style="width:100%;height:auto;border-radius:12px"></div>
+</div></section>
+<section class="section"><div class="container split" style="align-items:start">
+  <div class="prose"><div class="answer"><p><strong>{esc(faqs[0][0])}</strong> {faqs[0][1]}</p></div><h2>What {esc(name.lower())} order most</h2><ul class="ticks">{''.join(f'<li>{esc(o)}</li>' for o in orders)}</ul></div>
+  <div class="card flat"><h3>Prices up front, free shipping</h3><p class="muted small">See your price on every option and order as a guest. Shipping is free anywhere in Ontario, and free account holders earn 2% back.</p><a class="btn block" href="/shop/?i={slug}">See products and prices</a><p class="small" style="margin:14px 0 0">Prefer to talk? Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a>.</p></div>
+</div></section>
+<section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Recommended</p><h2>Products {esc(name.lower())} love.</h2></div><a class="textlink" href="/shop/?i={slug}">See them all</a></div><div class="grid cols-3">{''.join(cat_card(CAT_BY[c]) for c in cats if c in CAT_BY)}</div></div></section>
+<section class="section"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>Good to know.</h2></div><div>{faq_html(faqs)}</div></div></section>{cta_band()}"""
+    schema = [faq_schema(faqs), {'@type': 'Service', 'name': f'Printing for {name.lower()}', 'serviceType': 'Commercial printing', 'provider': {'@id': BASE + '/#org'}, 'areaServed': {'@type': 'State', 'name': 'Ontario'}, 'audience': {'@type': 'BusinessAudience', 'name': name}}]
+    write(f'/industries/{slug}/', page(f'/industries/{slug}/', f'Printing for {name}', f'Print for {name.lower()} in Ontario: {", ".join(o.lower() for o in orders[:4])}. Prices online, every file checked and free Ontario shipping.', body,
+          schema=schema, crumbs=[('Industries', '/industries/'), (name, None)], og_image='/assets/og/industries.png'), priority='0.8')
+
+# ---------- Local city pages ----------
+city_hub = f"""{head_block('Printing across Ontario', 'Order online and get free shipping anywhere in Ontario. Pick your city for local ideas and delivery details.', [('Printing near you', None)], True)}
+<section class="section"><div class="container"><div class="answer" style="margin-bottom:32px"><p><strong>Where does EveryPrint deliver?</strong> Everywhere in Canada, with free shipping on every order anywhere in Ontario. You order online, approve your proof and your print arrives at your door or business.</p></div>
+<ul class="city-list">{''.join(f'<li><a href="/printing/{s}/">Printing in {esc(n)}</a> <span class="muted small">· {esc(r)}</span></li>' for s, n, r, *_ in CITIES)}</ul></div></section>{cta_band()}"""
+write('/printing/', page('/printing/', 'Printing Services Across Ontario', 'Online printing with free shipping anywhere in Ontario: Guelph, Cambridge, Kitchener, Waterloo, Hamilton, Mississauga, Toronto, London, Ottawa and more.', city_hub, crumbs=[('Printing near you', None)], og_image='/assets/og/local.png'), priority='0.8')
+
+for slug, city, region, nearby, note in CITIES:
+    faqs = [
+        (f'Do you deliver printing to {city}?', f'Yes. Every order ships free to {city} and anywhere else in Ontario, straight to your home or business.'),
+        (f'How fast can I get print in {city}?', 'Turnaround is shown on every product before you order, usually a few business days, plus one to three business days for delivery in Ontario.'),
+        (f'Do you print for {city} businesses?', f'Yes. We print for shops, restaurants, trades, clinics, churches and real estate agents in {city}, {", ".join(nearby[:3])} and across {region}.'),
+        ('Can I talk to someone about my order?', f'Call or text {PHONE} any time, or send a message from our contact page. A real person checks every file before it prints.'),
+    ]
+    tops = ['business-cards', 'postcards', 'signs', 'banners-displays', 'flyers-brochures', 'door-hangers']
+    body = f"""<section class="page-head dark"><div class="container">{crumbs_html([('Printing near you', '/printing/'), (city, None)], True)}<h1>Printing in {esc(city)}</h1><p class="lead">Business cards, flyers, postcards, signs and banners for {esc(city)} businesses and families, with prices online and free delivery anywhere in Ontario.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/">Shop all products</a><a class="btn ghost-light" href="tel:{PHONE_TEL}">Call {PHONE}</a></div></div></section>
+<section class="section"><div class="container split" style="align-items:start">
+<div class="prose"><div class="answer"><p><strong>Looking for a print shop in {esc(city)}?</strong> EveryPrint prints online and ships free to {esc(city)} and anywhere in Ontario. See your price on every option, upload your file, approve an instant proof and your order arrives at your door.</p></div>
+<p>We print for businesses all over {esc(city)}, from {esc(note)}. Whether you need cards for a new hire, signs for a job site or postcards for the neighbourhood, you can order in minutes without driving across town.</p>
+<h2>Popular in {esc(city)}</h2><ul class="ticks"><li>Business cards on thick 16pt and premium stocks</li><li>Postcards and door hangers for local neighbourhood marketing</li><li>Coroplast yard signs, A frames and aluminum signs</li><li>Pull up banners and vinyl banners for events and storefronts</li><li>Flyers, menus and brochures</li></ul>
+<h2>Also serving</h2><p>{', '.join(esc(n) for n in nearby)} and all of {esc(region)}.</p></div>
+<div class="city-facts" style="grid-template-columns:1fr"><div><b>Free Ontario shipping</b>On every order to {esc(city)}, no minimum.</div><div><b>Every file checked twice</b>Instant proof check when you upload, then a real person before it prints.</div><div><b>Answered 24/7</b>Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> with any question.</div></div>
+</div></section>
+<section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Products</p><h2>What {esc(city)} businesses order.</h2></div><a class="textlink" href="/shop/">Shop all</a></div><div class="grid cols-3">{''.join(cat_card(CAT_BY[c]) for c in tops)}</div></div></section>
+<section class="section"><div class="container"><div class="section-head"><div><p class="kicker">By industry</p><h2>Print for every {esc(city)} business.</h2></div></div><div class="chip-row">{''.join(f'<a href="/industries/{x[0]}/">{esc(x[1])}</a>' for x in INDUSTRIES)}</div></div></section>
+<section class="section bg-mist"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>Printing in {esc(city)}: FAQ</h2></div><div>{faq_html(faqs)}</div></div></section>{cta_band()}"""
+    schema = [faq_schema(faqs), {'@type': 'Service', 'name': f'Printing services in {city}', 'serviceType': 'Commercial printing', 'provider': {'@id': BASE + '/#org'},
+              'areaServed': [{'@type': 'City', 'name': city, 'containedInPlace': {'@type': 'State', 'name': 'Ontario'}}] + [{'@type': 'City', 'name': n} for n in nearby],
+              'offers': {'@type': 'Offer', 'description': 'Free shipping anywhere in Ontario', 'priceCurrency': 'CAD'}}]
+    write(f'/printing/{slug}/', page(f'/printing/{slug}/', f'Printing in {city}, Ontario', f'Printing in {city}: business cards, flyers, postcards, signs and banners with prices online and free delivery to {city} and across {region}.', body,
+          schema=schema, crumbs=[('Printing near you', '/printing/'), (city, None)], og_image='/assets/og/local.png', full_title=f'{city} Printing: Business Cards, Signs, Flyers and Banners | EveryPrint'), priority='0.8')
+
+# ---------- For you (consumers) ----------
+pers = f"""<section class="page-head dark"><div class="container split"><div>{crumbs_html([('For you', None)], True)}<h1>Print for you and your family</h1><p class="lead">No business needed. Invitations, holiday cards, calendars, posters and signs for the moments that matter, with prices online and free shipping in Ontario.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/print/cards-invitations/">Cards and invitations</a><a class="btn ghost-light" href="/help-me-choose/">Help me choose</a></div></div>
+<div><img src="{ph('bookmarks-specialty')}" alt="Printed specialty bookmarks and cards" width="1000" height="750" fetchpriority="high" style="width:100%;height:auto;border-radius:12px"></div></div></section>
+<section class="section"><div class="container"><div class="grid cols-2">{''.join(f'<div class="card"><h2 style="font-size:26px">{esc(t)}</h2><p class="muted">{esc(b)}</p><div class="chip-row">' + ''.join(f'<a href="/shop/?q={q}">{esc(n)}</a>' for n, q in items) + '</div></div>' for t, b, items in CONSUMER)}</div></div></section>
+<section class="section bg-mist"><div class="container split" style="align-items:start"><div><h2>Made easy for everyone</h2><ul class="ticks"><li>Order as a guest, no account needed</li><li>Free templates and an instant proof check</li><li>A real person checks your file before it prints</li><li>Free shipping anywhere in Ontario</li></ul></div>
+<div>{faq_html([('Can I order just a few?', 'Many products start at small quantities, like a single sign or 25 invitations. Every quantity and price shows on the product.'), ('Do I need design software?', 'No. Canva works great. Download your design as PDF Print and upload it. Our proof tool checks it instantly.'), ('Can I write on the cards?', 'Choose an uncoated or writable stock so pen ink dries without smudging.')])}</div></div></section>{cta_band()}"""
+write('/personal/', page('/personal/', 'Print for You and Your Family', 'Personal printing in Ontario: invitations, holiday and thank you cards, calendars, posters, yard signs and more, with prices online and free Ontario shipping.', pers, crumbs=[('For you', None)], og_image='/assets/og/personal.png'), priority='0.8')
+
+# ---------- Help me choose ----------
+wiz_data = json.dumps({g: {'label': l, 'recs': [{'name': n, 'cat': c, 'why': w, 'img': ph(CAT_BY[c][4]), 'shop': CAT_BY[c][5]} for n, c, w in recs]} for g, l, recs in WIZARD_GOALS})
+wiz = f"""{head_block('Help me choose', 'Three quick questions and we will point you to the right product, stock and quantity.', [('Help me choose', None)])}
+<section class="section"><div class="container"><div class="chooser" id="wiz">
+<div class="wiz-progress" aria-hidden="true"><i id="wiz-bar"></i></div>
+<div class="wiz-step" data-step="1"><p class="kicker">Step 1 of 3</p><h2 id="w1">What do you want your print to do?</h2><div class="wiz-opts" role="group" aria-labelledby="w1">{''.join(f'<button type="button" data-goal="{g}" aria-pressed="false">{esc(l)}</button>' for g, l, r in WIZARD_GOALS)}</div></div>
+<div class="wiz-step hidden" data-step="2"><p class="kicker">Step 2 of 3</p><h2 id="w2">About how many do you need?</h2><div class="wiz-opts" role="group" aria-labelledby="w2"><button type="button" data-qty="few" aria-pressed="false">Just a few (1 to 50)</button><button type="button" data-qty="some" aria-pressed="false">A good stack (100 to 500)</button><button type="button" data-qty="lots" aria-pressed="false">Lots (1,000 or more)</button><button type="button" data-qty="unsure" aria-pressed="false">Not sure yet</button></div><div class="wiz-nav"><button class="btn secondary small" type="button" data-back>Back</button></div></div>
+<div class="wiz-step hidden" data-step="3"><p class="kicker">Step 3 of 3</p><h2 id="w3">When do you need it?</h2><div class="wiz-opts" role="group" aria-labelledby="w3"><button type="button" data-when="soon" aria-pressed="false">As soon as possible</button><button type="button" data-when="week" aria-pressed="false">Within two weeks</button><button type="button" data-when="later" aria-pressed="false">No rush, planning ahead</button></div><div class="wiz-nav"><button class="btn secondary small" type="button" data-back>Back</button></div></div>
+<div class="wiz-step hidden" data-step="4" aria-live="polite"><p class="kicker">Your picks</p><h2 id="w-title">Here is what we recommend.</h2><p class="muted" id="w-tip"></p><div class="wiz-results" id="w-results"></div><div class="wiz-nav"><button class="btn secondary small" type="button" data-restart>Start over</button><a class="btn small" href="tel:{PHONE_TEL}">Still unsure? Call {PHONE}</a></div></div>
+</div></div></section>
+<script>
+(function(){{var D={wiz_data};var st={{}},box=document.getElementById('wiz'),bar=document.getElementById('wiz-bar');
+function show(n){{box.querySelectorAll('.wiz-step').forEach(function(s){{s.classList.toggle('hidden',s.dataset.step!=String(n));}});bar.style.width=(Math.min(n,3)/3*100)+'%';var h=box.querySelector('[data-step="'+n+'"] h2');if(h){{h.setAttribute('tabindex','-1');h.focus();}}st.step=n;}}
+function esc(t){{var d=document.createElement('div');d.textContent=t;return d.innerHTML;}}
+var base=location.pathname.indexOf('/everyprint/')===0?'/everyprint':'';
+function results(){{var g=D[st.goal];var tips={{few:'Small runs cost more per piece, so start with signs or a short run and reorder when you know what works.',some:'This is the sweet spot for most businesses. 250 to 500 keeps the price per piece low without a big stack in the closet.',lots:'Big runs bring the price per piece way down. Check the 1,000 and 2,500 prices on each product.',unsure:'Start smaller the first time. You can reorder the same file in a couple of clicks.'}};var when={{soon:'Need it fast? Pick the shortest turnaround shown on the product, and call us if you have a hard deadline.',week:'Two weeks is plenty for standard turnaround plus free Ontario shipping.',later:'Planning ahead means you can choose any stock or finish without paying for speed.'}};
+document.getElementById('w-title').textContent='Best for: '+g.label.toLowerCase();document.getElementById('w-tip').textContent=tips[st.qty]+' '+when[st.when];
+document.getElementById('w-results').innerHTML=g.recs.map(function(r){{return '<div class="wiz-rec"><img src="'+base+r.img+'" alt="" loading="lazy" width="120" height="90"><div><h3>'+esc(r.name)+'</h3><p>'+esc(r.why)+'</p></div><a class="btn small" href="'+base+'/shop/?c='+encodeURIComponent(r.shop)+'">See prices</a></div>';}}).join('');show(4);}}
+box.addEventListener('click',function(e){{var b=e.target.closest('button');if(!b)return;
+if(b.dataset.goal){{st.goal=b.dataset.goal;mark(b);show(2);}}else if(b.dataset.qty){{st.qty=b.dataset.qty;mark(b);show(3);}}else if(b.dataset.when){{st.when=b.dataset.when;mark(b);results();}}else if(b.hasAttribute('data-back')){{show(st.step-1);}}else if(b.hasAttribute('data-restart')){{st={{}};box.querySelectorAll('[aria-pressed]').forEach(function(x){{x.setAttribute('aria-pressed','false')}});show(1);}}}});
+function mark(b){{b.parentNode.querySelectorAll('button').forEach(function(x){{x.setAttribute('aria-pressed',String(x===b))}});}}
+}})();
+</script>
+<section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Or browse</p><h2>All product categories.</h2></div></div><div class="grid cols-4">{''.join(cat_card(c) for c in CATS)}</div></div></section>"""
+write('/help-me-choose/', page('/help-me-choose/', 'Help Me Choose the Right Print', 'Not sure what to print? Answer three quick questions and get product, stock and quantity recommendations for your business or event.', wiz,
+      crumbs=[('Help me choose', None)], og_image='/assets/og/help-me-choose.png'), priority='0.8')
+
+# ---------- Accessibility ----------
+simple('/accessibility/', 'Accessibility', 'EveryPrint is committed to an accessible website for everyone, in line with the Accessibility for Ontarians with Disabilities Act (AODA) and WCAG 2.1 AA.',
+ 'Accessibility', 'We want everyone to be able to order print from us, easily.', f"""<section class="section"><div class="container narrow prose">
+<p>EveryPrint is committed to meeting the Web Content Accessibility Guidelines (WCAG) 2.1 at level AA and the requirements of the Accessibility for Ontarians with Disabilities Act (AODA).</p>
+<h2>What we have built in</h2><ul><li>Keyboard navigation throughout, with visible focus outlines and a skip to content link</li><li>Text alternatives for meaningful images</li><li>Colour contrast that meets AA</li><li>Forms with labels and clear error messages</li><li>A background video that respects reduced motion settings and can be paused</li><li>An accessibility panel (the round button at the bottom left) for larger text, higher contrast, underlined links, a readable font, extra spacing, a bigger cursor and stopping motion</li></ul>
+<h2>Need help or found a barrier?</h2><p>Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, or email <a href="mailto:{EMAIL}">{EMAIL}</a>. We will help you place your order and fix the problem. Alternate formats of any page are available on request.</p></div></section>""", [('Accessibility', None)], cta=False)
+
 # ---------- App pages (shop, account, admin) ----------
 APP = [
     ('products', '/shop/', 'Shop Print Products', 'Shop business cards, postcards, flyers, signs, banners, door hangers, magnets and stationery. Prices for everyone and free shipping in Ontario.', False),
@@ -486,14 +628,15 @@ for name, path, title, desc, noindex in APP:
 
 # ---------- 404 ----------
 nf = page('/404.html', 'Page not found', 'This page could not be found.', f'''<section class="section"><div class="container narrow"><p class="kicker">404</p><h1>We couldn't find that page.</h1><p class="lead">It may have moved. Try one of these instead.</p>
-<div class="grid cols-2" style="margin-top:24px"><a class="card" href="/shop/" style="text-decoration:none">Shop products</a><a class="card" href="/real-estate/" style="text-decoration:none">Real estate print</a><a class="card" href="/faq/" style="text-decoration:none">FAQ</a><a class="card" href="/contact/" style="text-decoration:none">Contact us</a></div></div></section>''', noindex=True)
+<div class="grid cols-2" style="margin-top:24px"><a class="card" href="/shop/" style="text-decoration:none">Shop products</a><a class="card" href="/help-me-choose/" style="text-decoration:none">Help me choose</a><a class="card" href="/faq/" style="text-decoration:none">FAQ</a><a class="card" href="/contact/" style="text-decoration:none">Contact us</a></div></div></section>''', noindex=True)
 open(os.path.join(ROOT, '404.html'), 'w').write(nf)
 
 # ---------- Sitemap and robots ----------
 IMG = {'/': ['hero', 'home-team'], '/real-estate/': ['re-hero']}
-for c in CATS: IMG[f'/print/{c[0]}/'] = ['cat-' + c[0]]
 def img_tags(p):
     out = ''
+    for c in CATS:
+        if p == f'/print/{c[0]}/': out += f'<image:image><image:loc>{BASE}{ph(c[4])}</image:loc></image:image>'
     for k in IMG.get(p, []):
         if k in PHOTO and os.path.exists(os.path.join(PHOTOS, PHOTO[k][0] + '.webp')):
             out += f'<image:image><image:loc>{BASE}/assets/photos/{PHOTO[k][0]}.webp</image:loc></image:image>'
