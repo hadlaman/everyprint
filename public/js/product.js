@@ -1,4 +1,4 @@
-import { chrome, sb, me, money, esc, qs, $, $$, cart, toast, NOT_READY, apiPost } from '/js/common.js';
+import { chrome, sb, me, money, esc, qs, $, $$, cart, toast, NOT_READY, apiPost, ensureSession, isGuest } from '/js/common.js';
 import { ProofTool } from '/js/proof.js';
 
 chrome('products');
@@ -14,14 +14,16 @@ function fail(msg) {
 }
 
 const { profile, session } = await me();
-const approved = profile?.status === 'approved';
+const member = !!profile && !isGuest(session);
+const blocked = profile?.status === 'rejected';
+const approved = !blocked; // everyone can order
 
 try {
   const db = await sb();
   const { data: product } = await db.from('products').select('*').eq('slug', slug).eq('active', true).maybeSingle();
   if (!product) { $('#name').textContent = 'Product not found'; fail('This product is not available. Please pick another one from the product list.'); throw null; }
   state.product = product;
-  document.title = `${product.name} | Realty Print Group`;
+  document.title = `${product.name} | EveryPrint`;
   $('#name').textContent = product.name;
   $('#short').textContent = product.short_description || '';
   $('#desc').innerHTML = product.description ? esc(product.description).replace(/\n/g, '<br>') : '';
@@ -32,7 +34,7 @@ try {
   ]);
   if (error) throw error;
   state.settings = settings;
-  if (approved && product.category === 'Postcards') {
+  if (member && product.category === 'Postcards') {
     try { state.perks = await apiPost('perks', {}); } catch { state.perks = null; }
   }
   state.variants = (variants || []).map((v) => ({ ...v, opts: { ...v.options, [QTY]: String(v.quantity) } }));
@@ -109,22 +111,21 @@ function drawPrice() {
   const box = $('#price');
   if (!v) { box.innerHTML = '<p style="margin:0">That combination is not available. Try another option.</p>'; return; }
   const size = v.trim_w && v.trim_h ? `${+v.trim_w}″ × ${+v.trim_h}″` : '';
-  if (approved && v.price != null) {
+  if (v.price != null) {
     const per = v.price / v.quantity;
     const cb = (v.price * Number(state.settings?.cashback_pct || 0)) / 100;
     box.innerHTML = `
       <p class="muted small" style="margin:0 0 4px">${Number(v.quantity).toLocaleString('en-CA')} pieces${size ? ` · ${size}` : ''}</p>
       <div class="big">${money(v.price)}</div>
       <p class="muted small" style="margin:4px 0 14px">${per < 1 ? `${(per * 100).toFixed(1)}¢` : money(per)} each${v.turnaround ? ` · ${esc(v.turnaround)}` : ''}</p>
-      ${cb > 0 ? `<p class="small" style="margin:0">You earn <b>${money(cb)}</b> cashback on this item. Free shipping in Ontario.</p>` : '<p class="small" style="margin:0">Free shipping anywhere in Ontario.</p>'}
+      <p class="small" style="margin:0">Free shipping anywhere in Ontario.${cb > 0 ? (member ? ` You earn <b>${money(cb)}</b> back as credit.` : ` <a href="/register/" style="color:inherit;font-weight:700">Free account</a> holders earn ${money(cb)} back.`) : ''}</p>
       ${bundleEligible(v) ? `<label class="check" style="margin-top:12px;color:inherit"><input type="checkbox" id="bundle" ${state.bundle ? 'checked' : ''}><span><b>Bundle in bands of 100</b>, free for ${esc(state.perks.tier || 'top tier')} accounts</span></label>` : ''}`;
     const b = $('#bundle'); if (b) b.addEventListener('change', () => (state.bundle = b.checked));
   } else {
     box.innerHTML = `
       <p class="muted small" style="margin:0 0 4px">${Number(v.quantity).toLocaleString('en-CA')} pieces${size ? ` · ${size}` : ''}${v.turnaround ? ` · ${esc(v.turnaround)}` : ''}</p>
-      <div class="big" style="font-size:24px">Agent pricing</div>
-      <p class="muted small" style="margin:6px 0 14px">${profile ? 'Your account is waiting for approval. Prices show here once you are approved.' : 'Log in or apply for an account to see your price and order.'}</p>
-      ${profile ? '' : '<a class="btn light block" href="/register/">Apply for pricing</a><p class="small" style="margin:10px 0 0;text-align:center"><a style="color:#fff" href="/login/?next=' + encodeURIComponent(location.pathname + location.search) + '">Log in</a></p>'}`;
+      <div class="big" style="font-size:24px">Price on request</div>
+      <p class="muted small" style="margin:6px 0 0">Email <a style="color:inherit" href="mailto:hello@everyprint.ca">hello@everyprint.ca</a> and we will quote it today.</p>`;
   }
 }
 
@@ -133,7 +134,7 @@ function updateApproval(st) {
   stepOn(st.complete ? 3 : st.missing.length < (state.variant?.sides || 1) ? 2 : 1);
   $('#warn-wrap').classList.toggle('hidden', !st.hasWarn || st.hasBad);
   const msg = $('#cart-msg');
-  if (!approved) msg.innerHTML = `<div class="notice info">${profile ? 'You can check your files now. Ordering opens as soon as your account is approved.' : 'You can check your files now. <a href="/login/">Log in</a> or <a href="/register/">apply</a> to order.'}</div>`;
+  if (blocked) msg.innerHTML = '<div class="notice warn">This account cannot place orders. Please contact us.</div>';
   else if (st.hasBad) msg.innerHTML = '<div class="notice bad">Please fix the items marked in red above before ordering.</div>';
   else if (!st.complete) msg.innerHTML = `<div class="notice warn">Please upload the ${st.missing.join(' and ')} artwork.</div>`;
   else msg.innerHTML = '';
@@ -142,7 +143,7 @@ function updateApproval(st) {
 
 function refreshButton() {
   const st = state.proof?.status();
-  const ok = approved && state.variant && st?.ready && $('#approve').checked && (!st.hasWarn || $('#accept-warn').checked);
+  const ok = approved && state.variant && state.variant.price != null && st?.ready && $('#approve').checked && (!st.hasWarn || $('#accept-warn').checked);
   $('#add').disabled = !ok;
   if (ok) $$('.steps span').forEach((s) => s.classList.add('on'));
 }
@@ -157,7 +158,8 @@ $('#add').addEventListener('click', async () => {
   btn.innerHTML = '<span class="spinner"></span> Uploading your files…';
   try {
     const db = await sb();
-    const uid = session.user.id;
+    const sess = await ensureSession();
+    const uid = sess.user.id;
     const exps = await state.proof.exports();
     const files = [];
     let frontPath = null;

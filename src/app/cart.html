@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cart | Realty Print Group</title>
+<title>Cart | EveryPrint</title>
 <link rel="icon" href="/assets/favicon.png">
 <link rel="stylesheet" href="/css/styles.css">
 </head>
@@ -21,29 +21,28 @@
 </main>
 <div id="site-footer"></div>
 <script type="module">
-  import { chrome, sb, me, cart, money, esc, optionText, $, $$ } from '/js/common.js';
+  import { chrome, sb, me, cart, money, esc, optionText, $, $$, isGuest } from '/js/common.js';
   chrome('cart');
-  const { profile } = await me();
+  const { profile, session } = await me();
+  const member = !!profile && !isGuest(session);
   const items = cart.get();
   if (window.innerWidth < 860) $('#wrap').style.gridTemplateColumns = '1fr';
 
   if (!items.length) {
     $('#wrap').innerHTML = '<div class="card" style="grid-column:1/-1"><p>Your cart is empty.</p><a class="btn" href="/shop/">Browse products</a></div>';
-  } else if (profile?.status !== 'approved') {
-    $('#msg').innerHTML = '<div class="notice warn">Please log in with an approved account to see prices and check out.</div>';
   }
 
   if (items.length) {
     const db = await sb();
     let prices = {};
-    if (profile?.status === 'approved') {
+    {
       const { data } = await db.rpc('prices_for_variants', { p_ids: items.map((i) => i.variant_id) });
       (data || []).forEach((r) => (prices[r.variant_id] = r.price));
     }
     const { data: settings } = await db.from('settings').select('cashback_pct').eq('id', 1).single();
     const thumbs = {};
     const paths = items.map((i) => i.files?.[0]?.proof_path).filter(Boolean);
-    if (paths.length && profile) {
+    if (paths.length && session) {
       const { data } = await db.storage.from('artwork').createSignedUrls(paths, 3600);
       (data || []).forEach((d) => (thumbs[d.path] = d.signedUrl));
     }
@@ -70,15 +69,15 @@
         </div>`;
       }).join('');
       const cb = (subtotal * Number(settings?.cashback_pct || 0)) / 100;
-      const can = profile?.status === 'approved' && !unavailable;
+      const can = profile?.status !== 'rejected' && !unavailable;
       $('#sum').innerHTML = `
         <h3>Order summary</h3>
         <div class="summary">
           <div class="line"><span>Items (${list.length})</span><b>${money(subtotal)}</b></div>
           <div class="line small"><span>Shipping</span><span style="color:var(--ok);font-weight:700">Free in Ontario</span></div><div class="line muted small"><span>Tax</span><span>At checkout</span></div>
-          ${cb > 0 ? `<div class="line small"><span>Cashback you earn</span><b style="color:var(--ok)">${money(cb)}</b></div>` : ''}
+          ${cb > 0 ? (member ? `<div class="line small"><span>Credit you earn</span><b style="color:var(--ok)">${money(cb)}</b></div>` : `<p class="small muted" style="margin:6px 0 0"><a href="/register/">Create a free account</a> to earn ${money(cb)} back on this order.</p>`) : ''}
         </div>
-        ${unavailable && profile?.status === 'approved' ? '<div class="notice warn small" style="margin-top:12px">One item is no longer available. Please remove it to continue.</div>' : ''}
+        ${unavailable ? '<div class="notice warn small" style="margin-top:12px">One item is no longer available. Please remove it to continue.</div>' : ''}
         <a class="btn block" style="margin-top:18px" href="${can ? '/checkout/' : '#'}" ${can ? '' : 'aria-disabled="true" onclick="return false"'}>${can ? 'Continue to checkout' : 'Checkout unavailable'}</a>
         <a class="btn secondary block" style="margin-top:10px" href="/shop/">Keep shopping</a>`;
       $$('[data-remove]').forEach((b) => b.addEventListener('click', () => { cart.remove(b.dataset.remove); draw(); }));
