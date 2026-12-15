@@ -1,6 +1,6 @@
 """Builds the static site into /public. Run: python3 src/build.py"""
 import os, re, json, html, subprocess, textwrap, datetime, markdown
-from layout import page, esc, BASE, NAME, EMAIL, CATS, TOOLS, FREEBIES, faq_html, faq_schema, cta_band, head_block, crumbs_html, TODAY, PHONE, PHONE_TEL, ph
+from layout import page, esc, BASE, NAME, EMAIL, CATS, TOOLS, FREEBIES, faq_html, faq_schema, cta_band, head_block, crumbs_html, TODAY, PHONE, PHONE_TEL, ph, design_offer, DESIGN_EMAIL
 from site_data import INDUSTRIES, CITIES, CONSUMER, WIZARD_GOALS
 from content_blog_general import GENERAL
 from content_cats import CAT_CONTENT
@@ -117,6 +117,7 @@ HOME_FAQ = [
     ('Who can order from EveryPrint?', 'Anyone. Businesses, non profits, teams, event organisers and real estate agents all order from us. Prices are on every product, and you can check out as a guest without making an account.'),
     ('Do I need an account?', 'No. Guest checkout works on every order. A free account is optional and gives you 2% back as credit on every order, your order history and faster checkout. See <a href="/cashback/">how the 2% back works</a>.'),
     ('What if my file isn\'t print ready?', 'Our proof tool checks size, bleed, resolution and the safe zone the moment you upload, and shows you exactly where your piece will be trimmed. Our team reviews every order again before it goes to press.'),
+    ('Can you design it for me?', f'Yes. Design is free on orders of $150 or more, and design services start at just $25 on smaller orders. Email your logo, photos and ideas to <a href="mailto:{DESIGN_EMAIL}">{DESIGN_EMAIL}</a> and we send you a proof to approve. See <a href="/design/">how design works</a>.'),
     ('Do you offer business or bulk pricing?', 'Yes. For teams, franchises and regular large orders we set up business pricing on one account. See <a href="/business-pricing/">business pricing</a>.'),
     ('Is shipping really free?', 'Yes, anywhere in Ontario, on every order with no minimum. Outside Ontario we charge one flat shipping fee per order, shown at checkout before you pay.'),
     ('How do I pay?', 'By credit or debit card, Apple Pay or Google Pay, through Stripe\'s secure checkout. We never see your card number.'),
@@ -166,6 +167,7 @@ home = f'''
 <section class="section"><div class="container">
   <div class="section-head"><div><p class="kicker">Products</p><h2>Everything your business prints, in one place.</h2></div><div style="display:flex;gap:18px;flex-wrap:wrap"><a class="textlink" href="/help-me-choose/">Not sure what to order? Take the quiz</a><a class="textlink" href="/shop/">Shop all products</a></div></div>
   <div class="grid cols-4">{''.join(cat_card(c) for c in CATS)}</div>
+  <div style="margin-top:40px">{design_offer()}</div>
 </div></section>
 
 <section class="section bg-mist"><div class="container">
@@ -279,6 +281,7 @@ for c in CATS:
   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?c={esc(shop)}">Shop {esc(m.lower())}</a><a class="btn ghost-light" href="/help-me-choose/">Help me choose</a></div></div>
   <div><img src="{ph(art)}" alt="{esc(pname)} printed by EveryPrint" width="1000" height="750" fetchpriority="high" style="width:100%;height:auto;border-radius:12px"></div>
 </div></section>
+<section class="section tight" style="padding-bottom:0"><div class="container">{design_offer(subject='Design request: ' + pname)}</div></section>
 <section class="section"><div class="container split" style="align-items:start">
   <div class="prose"><div class="answer"><p><strong>{esc(d['faqs'][0][0])}</strong> {d['faqs'][0][1]}</p></div>{d['body']}<h2>What businesses order most</h2><ul class="ticks">{''.join(f'<li>{esc(x)}</li>' for x in d['popular'])}</ul></div>
   <div><div class="table-wrap"><table><caption class="sr-only">Specifications</caption><tbody>{specs}</tbody></table></div>
@@ -474,9 +477,31 @@ write('/real-estate/', page('/real-estate/', 'Real Estate Print for Agents, Team
 <section class="section"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>For Realty Print Group customers</h2></div><div>{faq_html([('What happened to Realty Print Group?', 'Realty Print Group is now part of EveryPrint. Same team and the same products, now open to every business.'), ('Do I still have my account and credit?', 'Yes. Log in with the same email and password. Any credit you earned is still in your account.'), ('Do agents still get special pricing?', 'Prices are now shown to everyone. Teams and brokerages can still get special rates on one account through <a href="/business-pricing/">brokerage pricing</a>.')])}</div></div></section>
 {cta_band()}''', crumbs=[('Real estate', None)], og_image='/assets/og/real-estate.png'), priority='0.9')
 
+DESIGN_FAQ = [
+    ('Is design really free?', f'Yes. When your order comes to $150 or more, our designers create your design for free. Email <a href="mailto:{DESIGN_EMAIL}">{DESIGN_EMAIL}</a> with what you need and we take it from there.'),
+    ('How much does design cost on smaller orders?', 'Design services start at just $25. We tell you the price before we start, so there are no surprises.'),
+    ('What should I send?', 'Your logo (a PDF, SVG or large PNG is best), any photos, the exact wording, your brand colours, a few examples you like, and the product, size and quantity you want.'),
+    ('Can I email you my own file instead?', f'Yes. Send it to <a href="mailto:{DESIGN_EMAIL}">{DESIGN_EMAIL}</a> with the product, size and quantity and we will help get it print ready. You can also upload it yourself on any product page for an instant proof check.'),
+    ('Do I see the design before it prints?', 'Always. We send you a proof to approve, and nothing goes to press until you say yes.'),
+    ('How fast will I hear back?', 'Our team replies within one business day with next steps.'),
+]
+simple('/design/', 'Free Print Design on Orders of $150 or More', f'EveryPrint designs your business cards, flyers, signs and more. Free design on orders of $150 or more, design services from $25. Email {DESIGN_EMAIL}.',
+ 'Free design on orders of $150 or more', 'No designer? No file? Our team designs your business cards, flyers, postcards, signs and banners for you. Design services start at just $25 on smaller orders.', f"""
+<section class="section"><div class="container">{design_offer()}</div></section>
+<section class="section bg-mist"><div class="container">
+  <div class="section-head"><div><p class="kicker">How it works</p><h2>From idea to print in four steps.</h2></div></div>
+  <div class="steps-row">
+    <div><h3>Email us</h3><p>Send your logo, photos, wording and the product you want to <a href="mailto:{DESIGN_EMAIL}">{DESIGN_EMAIL}</a>.</p></div>
+    <div><h3>Get a quote</h3><p>Free on orders of $150 or more. Smaller orders start at $25, and you see the price first.</p></div>
+    <div><h3>Approve your proof</h3><p>We send you the design to check. Ask for changes or approve it.</p></div>
+    <div><h3>We print and ship</h3><p>Your order goes to press and ships to you, free anywhere in Ontario.</p></div>
+  </div>
+</div></section>
+<section class="section"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>Design FAQ</h2></div><div>{faq_html(DESIGN_FAQ)}</div></div></section>""", [('Design services', None)], schema=[faq_schema(DESIGN_FAQ), {'@type': 'Service', 'name': 'Print design services', 'serviceType': 'Graphic design for print', 'provider': {'@id': BASE + '/#org'}, 'areaServed': {'@type': 'Country', 'name': 'Canada'}, 'offers': [{'@type': 'Offer', 'name': 'Free design on orders of $150 or more', 'price': '0', 'priceCurrency': 'CAD'}, {'@type': 'Offer', 'name': 'Design services on smaller orders', 'priceSpecification': {'@type': 'PriceSpecification', 'minPrice': '25', 'priceCurrency': 'CAD'}}]}])
+
 FAQS_ALL = HOME_FAQ + [
     ('What does an account cost?', 'Nothing. Accounts are free and optional.'),
-    ('Can I order without a file?', 'Right now we print from your files. Use our free templates and <a href="/blog/canva-hacks-for-real-estate-agents/">Canva guide</a> to create one, or <a href="/contact/">contact us</a> if you need design help.'),
+    ('Can I order without a file?', f'Yes. Email your logo, photos and wording to <a href="mailto:{DESIGN_EMAIL}">{DESIGN_EMAIL}</a> and our designers create it for you. Design is free on orders of $150 or more and starts at $25 on smaller orders. See <a href="/design/">design services</a>.'),
     ('Do you charge tax?', 'Yes. HST or GST is charged based on the province you ship to and shown before you pay.'),
     ('What if something is wrong with my order?', 'If there is a printing error on our side, we will reprint it. Let us know within 7 days of delivery with photos. See our <a href="/refunds/">refunds and reprints policy</a>.'),
     ('I used to order from Realty Print Group. What changed?', 'Realty Print Group is now EveryPrint. Your login and any credit you earned still work. See <a href="/real-estate/">real estate print</a>.'),
@@ -658,6 +683,7 @@ for name, path, title, desc, noindex in APP:
     middle = re.sub(r'</main>', '', middle, count=1)
     if name in ('login', 'register', 'reset', 'checkout', 'cart', 'account', 'admin', 'products', 'rep', 'success'):
         middle = middle.replace('<div class="container"', '<div class="container"', 1)
+    middle = middle.replace('<!--DESIGN_OFFER-->', design_offer(compact=True)).replace('<!--DESIGN_EMAIL-->', DESIGN_EMAIL)
     wrapped = f'<div class="{"section tight" if name not in ("products", "product") else ""}">{middle}</div>'
     scripts = raw[b + len('<div id="site-footer"></div>'):raw.index('</body>')]
     scripts = scripts.replace("chrome('products')", 'chrome()').replace("chrome('cart')", 'chrome()').replace("chrome('account')", 'chrome()').replace("chrome('login')", 'chrome()').replace("chrome('register')", 'chrome()').replace("chrome('admin')", 'chrome()')

@@ -17,6 +17,9 @@ esc = lambda s: H.escape(str(s or ''), quote=True)
 
 PHONE = '(548) 325-8998'
 PHONE_TEL = '+15483258998'
+DESIGN_EMAIL = 'designs@everyprint.ca'
+IG_URL = 'https://www.instagram.com/everyprintca/'
+FB_URL = 'https://www.facebook.com/everyprintcanada'
 
 CATS = [
     # slug, menu name, page name, short, photo, shop category
@@ -80,7 +83,7 @@ def nav_html():
     cities = ''.join(f'<li><a href="/printing/{s}/">Printing in {esc(n)}</a></li>' for s, n, *_ in CITIES[:8])
     return f'''
 <a class="skip" href="#main">Skip to content</a>
-<div class="topbar"><div class="container"><span><b>Free shipping</b> anywhere in Ontario &nbsp;·&nbsp; <b>No account needed</b> to order</span><span class="tb-right"><a href="tel:{PHONE_TEL}">{ICON_PHONE}<span>Call 24/7 {PHONE}</span></a><span class="tb-sep" aria-hidden="true">·</span><a class="tb-lyn" href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=topbar" target="_blank" rel="noopener">AI receptionist powered by <b>Hellolyn</b></a></span></div></div>
+<div class="topbar"><div class="container"><span><a href="/design/"><b>Free design</b> on orders $150+</a> &nbsp;·&nbsp; <b>Free shipping</b> anywhere in Ontario</span><span class="tb-right"><a href="tel:{PHONE_TEL}">{ICON_PHONE}<span>Call 24/7 {PHONE}</span></a><span class="tb-sep" aria-hidden="true">·</span><a class="tb-lyn" href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=topbar" target="_blank" rel="noopener">AI receptionist powered by <b>Hellolyn</b></a></span></div></div>
 <header class="site-header">
   <div class="container bar">
     <a class="logo" href="/" aria-label="{NAME} home"><img src="/assets/ep-logo-horizontal.svg" alt="{NAME}" width="215" height="40"></a>
@@ -144,6 +147,23 @@ def a11y_html():
   </div>
 </div>'''
 
+ICON_PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+ICON_IG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>'
+ICON_FB = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8h3V4h-3c-2.8 0-4.5 1.8-4.5 4.6V11H7v4h2.5v9h4v-9h3l.5-4h-3.5V9c0-.6.4-1 1-1Z"/></svg>'
+
+def design_offer(compact=False, subject='Design request'):
+    from urllib.parse import quote
+    href = f'mailto:{DESIGN_EMAIL}?subject={quote(subject)}'
+    return f'''<aside class="design-offer{' compact' if compact else ''}" aria-label="Design services">
+  <div class="do-icon" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+  <div class="do-body">
+    <p class="do-kicker">No file? No designer? No problem.</p>
+    <h2>Free design on orders of $150 or more</h2>
+    <p>Ordering less? Design services start at just $25. Email your logo, photos and ideas to <a data-design-mail href="{href}">{DESIGN_EMAIL}</a> and our designers send you a proof to approve before anything prints. Already have a file? Send it there too and we will set it up for you.</p>
+  </div>
+  <div class="do-actions"><a class="btn light" data-design-mail href="{href}">Email {DESIGN_EMAIL}</a><a class="do-more" href="/design/">How design works</a></div>
+</aside>'''
+
 def footer_html():
     from site_data import INDUSTRIES, CITIES
     cats = ''.join(f'<li><a href="/print/{s}/">{esc(m)}</a></li>' for s, m, *_ in CATS)
@@ -156,7 +176,8 @@ def footer_html():
       <div class="brand">
         <img src="/assets/ep-logo-horizontal-reversed.svg" alt="{NAME}" width="236" height="44" loading="lazy">
         <p>Print for every business, from business cards to banners. Prices for everyone, every file checked by a person and free shipping anywhere in Ontario.</p>
-        <p class="ft-contact"><a href="tel:{PHONE_TEL}">{ICON_PHONE} Call 24/7 {PHONE}</a><a href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=footer" target="_blank" rel="noopener" class="ft-lyn">AI receptionist powered by Hellolyn</a><a href="mailto:{EMAIL}">{EMAIL}</a><a href="/contact/" data-message-wizard>Send us a message</a></p>
+        <p class="ft-contact"><a href="tel:{PHONE_TEL}">{ICON_PHONE} Call 24/7 {PHONE}</a><a href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=footer" target="_blank" rel="noopener" class="ft-lyn">AI receptionist powered by Hellolyn</a><a href="mailto:{EMAIL}">{EMAIL}</a><a href="/contact/" data-message-wizard>Send us a message</a><a href="mailto:{DESIGN_EMAIL}?subject=Design%20request">{ICON_PEN} Design help: {DESIGN_EMAIL}</a></p>
+        <ul class="ft-social" aria-label="EveryPrint on social media"><li><a href="{IG_URL}" target="_blank" rel="noopener" aria-label="EveryPrint on Instagram">{ICON_IG}</a></li><li><a href="{FB_URL}" target="_blank" rel="noopener" aria-label="EveryPrint on Facebook">{ICON_FB}</a></li></ul>
         <form class="newsletter" data-form="tips">
           <p class="hidden"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
           <label class="sr-only" for="tips-email">Email for print tips</label>
@@ -167,7 +188,7 @@ def footer_html():
       <div><h4>Products</h4><ul>{cats}</ul></div>
       <div><h4>Industries</h4><ul>{inds}<li><a href="/personal/">For you and your family</a></li></ul></div>
       <div><h4>Printing near you</h4><ul>{cities}<li><a href="/printing/">All cities</a></li></ul></div>
-      <div><h4>Company</h4><ul><li><a href="/about/">About us</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/help-me-choose/">Help me choose</a></li><li><a href="/blog/">Blog</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/contact/">Contact</a></li><li><a href="/account/">My account</a></li></ul></div>
+      <div><h4>Company</h4><ul><li><a href="/about/">About us</a></li><li><a href="/design/">Design services</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/help-me-choose/">Help me choose</a></li><li><a href="/blog/">Blog</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/contact/">Contact</a></li><li><a href="/account/">My account</a></li></ul></div>
     </div>
     <div class="pay-row" aria-label="Payment methods we accept">
       <ul>{''.join(f'<li><img src="/assets/pay/{k}.svg" alt="{a}" width="60" height="38" loading="lazy"></li>' for k, a in [('visa','Visa'),('mastercard','Mastercard'),('amex','American Express'),('discover','Discover'),('apple-pay','Apple Pay'),('google-pay','Google Pay')])}</ul>
@@ -185,7 +206,7 @@ ORG = {
     'address': {'@type': 'PostalAddress', 'streetAddress': '42 Carden Street', 'addressLocality': 'Guelph', 'addressRegion': 'ON', 'postalCode': 'N1H 3A2', 'addressCountry': 'CA'},
     'areaServed': [{'@type': 'State', 'name': 'Ontario'}, {'@type': 'Country', 'name': 'Canada'}],
     'contactPoint': {'@type': 'ContactPoint', 'telephone': PHONE_TEL, 'email': EMAIL, 'contactType': 'customer service', 'areaServed': 'CA', 'availableLanguage': 'English', 'hoursAvailable': {'@type': 'OpeningHoursSpecification', 'dayOfWeek': ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'], 'opens': '00:00', 'closes': '23:59'}},
-    'sameAs': ['https://www.instagram.com/everyprintca/'],
+    'sameAs': [IG_URL, FB_URL],
     'description': 'EveryPrint is an Ontario print company for every business: business cards, postcards, flyers, signs, banners, labels and more, with prices online, every file checked by a person and free shipping in Ontario.',
 }
 

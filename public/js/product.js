@@ -25,6 +25,7 @@ try {
   state.product = product;
   document.title = `${product.name} | EveryPrint`;
   $('#name').textContent = product.name;
+  document.querySelectorAll('[data-design-mail]').forEach(el => { el.href = 'mailto:designs@everyprint.ca?subject=' + encodeURIComponent('Design request: ' + product.name); });
   $('#short').textContent = product.short_description || '';
   if (product.image_url) {
     const base = location.pathname.indexOf('/everyprint/') === 0 ? '/everyprint' : '';
