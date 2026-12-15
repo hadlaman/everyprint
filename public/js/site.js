@@ -146,69 +146,198 @@ try {
   window.addEventListener('scroll', function onS() { if (window.scrollY > document.body.scrollHeight * 0.45) { window.removeEventListener('scroll', onS); open(); } }, { passive: true });
 })();
 
-// Floating chat assistant (answers from the Supabase api function)
+// ---------- Send us a message: a short step by step wizard (modal, or inline on /contact/) ----------
 (function () {
-  if (/^\/(admin|rep)\//.test(location.pathname)) return;
-  var KEY = 'ep_chat_v1';
-  var msgs = [];
   var API = window.EP_API, ANON = window.EP_ANON;
-  try { msgs = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) {}
-  var save = function () { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-20))); } catch (e) {} };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var TOPICS = [
+    ['quote', 'Get a quote', 'Custom sizes, big runs or something special'],
+    ['order', 'Help with an order', 'An order you already placed'],
+    ['file', 'File or design help', 'Setting up artwork, bleed or Canva'],
+    ['business', 'Business or team pricing', 'Rates for your company or office'],
+    ['choose', 'Help choosing a product', 'Not sure what to print'],
+    ['other', 'Something else', 'Anything at all'],
+  ];
+  function mount(host, opts) {
+    opts = opts || {};
+    var st = { step: 1, topic: null, d: {} };
+    function bar() { return '<div class="mw-bar" aria-hidden="true"><i style="width:' + (st.step / 3 * 100) + '%"></i></div><p class="mw-step">Step ' + Math.min(st.step, 3) + ' of 3</p>'; }
+    function draw() {
+      var h = '';
+      if (st.step === 1) {
+        h = bar() + '<h3 class="mw-h" tabindex="-1">What can we help with?</h3><div class="mw-opts">' + TOPICS.map(function (t) { return '<button type="button" data-topic="' + t[0] + '"' + (st.topic === t[0] ? ' aria-pressed="true"' : ' aria-pressed="false"') + '><b>' + esc(t[1]) + '</b><span>' + esc(t[2]) + '</span></button>'; }).join('') + '</div>';
+      } else if (st.step === 2) {
+        var quote = st.topic === 'quote' || st.topic === 'choose' || st.topic === 'business';
+        h = bar() + '<h3 class="mw-h" tabindex="-1">Tell us a little more</h3><div class="mw-fields">' +
+          (st.topic === 'order' ? '<label>Order number <input name="product" value="' + esc(st.d.product) + '" placeholder="For example 1042"></label>' : '') +
+          (quote ? '<label>What do you need printed? <input name="product" value="' + esc(st.d.product) + '" placeholder="For example 24 x 36 coroplast signs"></label><div class="mw-row"><label>How many? <input name="quantity" value="' + esc(st.d.quantity) + '" inputmode="numeric" placeholder="For example 50"></label><label>Needed by <input name="deadline" type="date" value="' + esc(st.d.deadline) + '"></label></div>' : '') +
+          '<label>Your message <textarea name="message" rows="4" required placeholder="Sizes, finishes, questions, anything that helps">' + esc(st.d.message) + '</textarea></label></div>' +
+          '<div class="mw-nav"><button type="button" class="btn secondary small" data-back>Back</button><button type="button" class="btn small" data-next>Next</button></div>';
+      } else if (st.step === 3) {
+        h = bar() + '<h3 class="mw-h" tabindex="-1">How do we reach you?</h3><div class="mw-fields"><p class="hidden"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>' +
+          '<div class="mw-row"><label>Name <input name="name" autocomplete="name" required value="' + esc(st.d.name) + '"></label><label>Company <span class="muted">(optional)</span> <input name="company_name" autocomplete="organization" value="' + esc(st.d.company_name) + '"></label></div>' +
+          '<div class="mw-row"><label>Email <input name="email" type="email" autocomplete="email" required value="' + esc(st.d.email) + '"></label><label>Phone <span class="muted">(optional)</span> <input name="phone" type="tel" autocomplete="tel" value="' + esc(st.d.phone) + '"></label></div>' +
+          '<fieldset class="mw-pref"><legend>Best way to reach you</legend>' + ['Email', 'Phone call'].map(function (x) { return '<label><input type="radio" name="contact_pref" value="' + x + '"' + ((st.d.contact_pref || 'Email') === x ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</fieldset></div>' +
+          '<div class="mw-msg" role="status" aria-live="polite"></div><div class="mw-nav"><button type="button" class="btn secondary small" data-back>Back</button><button type="button" class="btn small" data-send>Send message</button></div>';
+      } else {
+        h = '<div class="mw-done"><div class="mw-check" aria-hidden="true">&#10003;</div><h3 class="mw-h" tabindex="-1">Thanks, ' + esc((st.d.name || '').split(' ')[0] || 'we have it') + '!</h3><p>We have your message and a real person will reply within one business day, usually much sooner. Need it faster? Call <a href="tel:+15483258998">(548) 325-8998</a>, answered 24/7.</p>' + (opts.onClose ? '<button type="button" class="btn small" data-close>Close</button>' : '') + '</div>';
+      }
+      host.innerHTML = h;
+      var hd = host.querySelector('.mw-h'); if (hd && st.touched) hd.focus();
+    }
+    function collect() { host.querySelectorAll('input,textarea').forEach(function (el) { if (el.type === 'radio') { if (el.checked) st.d[el.name] = el.value; } else st.d[el.name] = el.value; }); }
+    host.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; st.touched = true;
+      if (b.dataset.topic) { st.topic = b.dataset.topic; st.step = 2; draw(); }
+      else if (b.hasAttribute('data-back')) { collect(); st.step--; draw(); }
+      else if (b.hasAttribute('data-next')) { collect(); if (!String(st.d.message || '').trim()) { var t = host.querySelector('textarea'); t.focus(); t.setAttribute('aria-invalid', 'true'); return; } st.step = 3; draw(); }
+      else if (b.hasAttribute('data-close')) { opts.onClose && opts.onClose(); }
+      else if (b.hasAttribute('data-send')) {
+        collect();
+        var msg = host.querySelector('.mw-msg');
+        if (!st.d.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.d.email || '')) { msg.innerHTML = '<div class="notice warn">Please add your name and a valid email.</div>'; return; }
+        b.disabled = true; b.textContent = 'Sending…';
+        var topic = (TOPICS.filter(function (t) { return t[0] === st.topic; })[0] || [0, 'Message'])[1];
+        var payload = Object.assign({ form: opts.form || 'wizard', topic: topic, page: location.pathname }, st.d);
+        if (opts.extra) payload.message = (payload.message || '') + opts.extra();
+        fetch([API, 'contact'].join('/'), { method: 'POST', headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + ANON }, body: JSON.stringify(payload) })
+          .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Could not send'); }); })
+          .then(function () { st.step = 4; draw(); })
+          .catch(function (err) { b.disabled = false; b.textContent = 'Send message'; msg.innerHTML = '<div class="notice bad">' + esc(err.message) + ' You can also email hello@everyprint.ca or call (548) 325-8998.</div>'; });
+      }
+    });
+    draw();
+    return { reset: function () { st = { step: 1, topic: null, d: {} }; draw(); } };
+  }
+  window.epMountMessageWizard = mount;
+  // Inline wizard on any page that has a #message-wizard box
+  var inline = document.getElementById('message-wizard'); if (inline) mount(inline);
+  // Modal wizard for any [data-message-wizard] link or button
+  var modal;
+  function openModal() {
+    if (!modal) {
+      modal = document.createElement('div'); modal.className = 'mw-modal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Send us a message');
+      modal.innerHTML = '<div class="mw-card"><button type="button" class="mw-x" aria-label="Close">&times;</button><p class="kicker" style="margin:0 0 4px">Send us a message</p><div class="mw-host"></div></div>';
+      document.body.appendChild(modal);
+      var api = mount(modal.querySelector('.mw-host'), { onClose: close });
+      modal.addEventListener('click', function (e) { if (e.target === modal || e.target.closest('.mw-x')) close(); });
+      modal.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+      modal._api = api;
+    }
+    modal.hidden = false; document.documentElement.classList.add('mw-lock');
+    setTimeout(function () { var f = modal.querySelector('button[data-topic], input, textarea'); f && f.focus(); }, 30);
+  }
+  function close() { if (modal) { modal.hidden = true; document.documentElement.classList.remove('mw-lock'); } }
+  window.epOpenMessageWizard = openModal;
+  document.addEventListener('click', function (e) { var t = e.target.closest('[data-message-wizard]'); if (t) { e.preventDefault(); openModal(); } });
+})();
+
+// ---------- EveryPrint assistant: AI chat powered by HADLAMAN Artificial Intelligence ----------
+(function () {
+  if (/^\/(everyprint\/)?(admin|rep)\//.test(location.pathname)) return;
+  var KEY = 'ep_chat_v2', TTL = 24 * 3600e3;
+  var API = window.EP_API, ANON = window.EP_ANON;
+  var msgs = [];
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && Date.now() - saved.t < TTL) msgs = saved.m || []; } catch (e) {}
+  var save = function () { try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), m: msgs.slice(-30) })); } catch (e) {} };
   var escH = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   function fmt(t) {
     var links = [];
-    // Markdown links [text](url) become safe placeholders first
     t = String(t).replace(/\[([^\]]{1,120})\]\((https?:\/\/[^\s)]+)\)/g, function (_, label, url) { links.push([label, url]); return '\u0000' + (links.length - 1) + '\u0000'; });
     var h = escH(t);
     h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-    h = h.replace(/(https?:\/\/[^\s<)\u0000]+[^\s<).,\u0000])/g, function (u) { var label = u.replace(/^https?:\/\/(www\.)?everyprint\.ca/, '') || '/'; return '<a href="' + u + '">' + (label.length > 1 ? label : u) + '</a>'; });
+    h = h.replace(/(https?:\/\/[^\s<)\u0000]+[^\s<).,\u0000])/g, function (u) {
+      var local = /^https?:\/\/(www\.)?everyprint\.ca/.test(u);
+      var href = local && location.hostname.indexOf('github.io') > -1 ? u.replace(/^https?:\/\/(www\.)?everyprint\.ca/, '/everyprint') : u;
+      var label = local ? (u.replace(/^https?:\/\/(www\.)?everyprint\.ca/, '') || '/') : u;
+      return '<a href="' + href + '"' + (local ? '' : ' target="_blank" rel="noopener"') + '>' + label + '</a>';
+    });
     h = h.replace(/(^|\n)[-*] (.+)/g, '$1• $2');
     h = h.replace(/\u0000(\d+)\u0000/g, function (_, i) { var l = links[+i]; return /^https:\/\/(www\.)?everyprint\.ca\//.test(l[1]) ? '<a href="' + escH(l[1]) + '">' + escH(l[0]) + '</a>' : escH(l[0]); });
     return h.replace(/\n/g, '<br>');
   }
+  var ICON_CHAT = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
   var root = document.createElement('div');
   root.className = 'rpg-chat';
   root.innerHTML =
-    '<button class="rpg-chat-fab" type="button" aria-label="Chat with us"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Questions?</span></button>' +
-    '<div class="rpg-chat-panel" role="dialog" aria-label="Chat with EveryPrint" hidden>' +
-      '<div class="rpg-chat-head"><div><b>EveryPrint</b><span>Ask about products, files or ordering</span></div><button type="button" class="rpg-chat-close" aria-label="Close chat">&times;</button></div>' +
+    '<button class="rpg-chat-fab" type="button" aria-label="Chat with the EveryPrint assistant" aria-expanded="false">' + ICON_CHAT + '<span>Questions?</span></button>' +
+    '<div class="rpg-chat-panel" role="dialog" aria-label="EveryPrint assistant" hidden>' +
+      '<div class="rpg-chat-head"><div class="who"><span class="av" aria-hidden="true">EP</span><div><b>EveryPrint Assistant</b><span><i class="dot" aria-hidden="true"></i> Online now, replies in seconds</span></div></div><div class="acts"><button type="button" class="rpg-chat-reset" aria-label="Start a new conversation" title="New conversation">&#8635;</button><button type="button" class="rpg-chat-close" aria-label="Close chat">&times;</button></div></div>' +
+      '<div class="rpg-chat-quick"><a href="tel:+15483258998">Call 24/7</a><button type="button" data-wiz>Send us a message</button><a href="/help-me-choose/">Help me choose</a></div>' +
       '<div class="rpg-chat-body" aria-live="polite"></div>' +
+      '<div class="rpg-chat-wiz" hidden></div>' +
       '<div class="rpg-chat-chips"></div>' +
-      '<form class="rpg-chat-form"><input type="text" maxlength="1000" placeholder="Type your question…" aria-label="Your message" autocomplete="off"><button type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
-      '<p class="rpg-chat-foot">AI assistant. For orders and accounts email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a></p>' +
+      '<form class="rpg-chat-form"><label class="sr-only" for="ep-chat-in">Your message</label><textarea id="ep-chat-in" rows="1" maxlength="1500" placeholder="Ask us anything…" autocomplete="off"></textarea><button type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
+      '<p class="rpg-chat-foot"><a href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=chat" target="_blank" rel="noopener">Powered by <b>HADLAMAN</b> Artificial Intelligence</a><span>AI can make mistakes. A real person checks every order.</span></p>' +
     '</div>';
   document.body.appendChild(root);
   var fab = root.querySelector('.rpg-chat-fab'), panel = root.querySelector('.rpg-chat-panel'), body = root.querySelector('.rpg-chat-body'),
-      form = root.querySelector('form'), input = form.querySelector('input'), chips = root.querySelector('.rpg-chat-chips');
-  var CHIPS = ['What should I order for a trade show?', 'How do I set up my file in Canva?', 'Which business card is best?', 'Do I need an account to order?'];
+      form = root.querySelector('form'), input = form.querySelector('textarea'), chips = root.querySelector('.rpg-chat-chips'), wizBox = root.querySelector('.rpg-chat-wiz');
+  var START = ['Which business card is best?', 'I need a custom size', 'What should I bring to a trade show?', 'How do I set up my file in Canva?', 'Do I need an account?'];
+  var AFTER = ['Get a quote', 'Talk to a person', 'Help me choose'];
+  function greeting() {
+    var p = location.pathname;
+    if (/\/shop\/product\//.test(p)) return 'Hi! Questions about this product? I can help with sizes, stocks, quantities, custom sizes and file setup.';
+    if (/\/print\//.test(p)) return 'Hi! I can help you pick the right option here, explain stocks and finishes, or set up your file.';
+    if (/\/(cart|checkout)\//.test(p)) return 'Hi! Need a hand with checkout, shipping or taxes? Ask away.';
+    return 'Hi! I am the EveryPrint assistant. I can help you pick the right print, price a custom size, set up your files or answer questions about ordering. What are you working on?';
+  }
   function draw() {
-    var html = '<div class="m bot">Hi! I can help you pick the right print, set up your files or answer questions about ordering. What are you working on?</div>';
-    msgs.forEach(function (m) { html += '<div class="m ' + (m.role === 'user' ? 'me' : 'bot') + '">' + (m.role === 'user' ? escH(m.content) : fmt(m.content)) + '</div>'; });
-    if (root.classList.contains('busy')) html += '<div class="m bot typing"><i></i><i></i><i></i></div>';
+    var html = '<div class="m bot">' + escH(greeting()) + '</div>';
+    msgs.forEach(function (m) { html += '<div class="m ' + (m.role === 'user' ? 'me' : 'bot') + (m.err ? ' err' : '') + '">' + (m.role === 'user' ? escH(m.content) : fmt(m.content)) + (m.err ? '<button type="button" class="retry" data-retry>Try again</button>' : '') + '</div>'; });
+    if (root.classList.contains('busy')) html += '<div class="m bot typing" aria-label="Assistant is typing"><i></i><i></i><i></i></div>';
     body.innerHTML = html;
     body.scrollTop = body.scrollHeight;
-    chips.innerHTML = msgs.length ? '' : CHIPS.map(function (c) { return '<button type="button">' + escH(c) + '</button>'; }).join('');
+    var list = root.classList.contains('busy') ? [] : (msgs.length ? AFTER : START);
+    chips.innerHTML = list.map(function (c) { return '<button type="button">' + escH(c) + '</button>'; }).join('');
   }
-  function open() { panel.hidden = false; root.classList.add('open'); draw(); setTimeout(function () { input.focus(); }, 50); }
-  function close() { panel.hidden = true; root.classList.remove('open'); }
+  function open() { panel.hidden = false; root.classList.add('open'); fab.setAttribute('aria-expanded', 'true'); draw(); setTimeout(function () { input.focus(); }, 50); }
+  function close() { panel.hidden = true; root.classList.remove('open'); fab.setAttribute('aria-expanded', 'false'); fab.focus(); }
+  function showWizard(on) {
+    wizBox.hidden = !on; body.hidden = on; chips.hidden = on; form.hidden = on;
+    if (on) {
+      wizBox.innerHTML = '<button type="button" class="linkish" data-chatback>&larr; Back to chat</button><div class="mw-host"></div>';
+      window.epMountMessageWizard(wizBox.querySelector('.mw-host'), { form: 'chat', onClose: function () { showWizard(false); }, extra: function () {
+        var t = msgs.slice(-10).map(function (m) { return (m.role === 'user' ? 'Visitor: ' : 'Assistant: ') + m.content; }).join('\n');
+        return t ? '\n\nChat so far:\n' + t : '';
+      } });
+    }
+  }
   fab.addEventListener('click', function () { panel.hidden ? open() : close(); });
   root.querySelector('.rpg-chat-close').addEventListener('click', close);
-  chips.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) send(b.textContent); });
+  root.querySelector('.rpg-chat-reset').addEventListener('click', function () { msgs = []; save(); showWizard(false); draw(); input.focus(); });
+  root.querySelector('[data-wiz]').addEventListener('click', function () { showWizard(true); });
+  wizBox.addEventListener('click', function (e) { if (e.target.closest('[data-chatback]')) showWizard(false); });
+  chips.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var t = b.textContent;
+    if (t === 'Talk to a person' || t === 'Get a quote') return showWizard(true);
+    if (t === 'Help me choose') { location.href = '/help-me-choose/'; return; }
+    send(t);
+  });
+  body.addEventListener('click', function (e) { if (e.target.closest('[data-retry]')) { var last = msgs.pop(); if (last && last.err) { var u = msgs.pop(); if (u) send(u.content); } } });
   form.addEventListener('submit', function (e) { e.preventDefault(); send(input.value); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input.value); } });
+  input.addEventListener('input', function () { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; });
   function send(text) {
     text = String(text || '').trim();
     if (!text || root.classList.contains('busy')) return;
-    input.value = '';
+    input.value = ''; input.style.height = 'auto';
     msgs.push({ role: 'user', content: text });
     root.classList.add('busy'); save(); draw();
-    fetch([API, 'chat'].join('/'), { method: 'POST', headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + ANON }, body: JSON.stringify({ messages: msgs.slice(-12), page: location.pathname }) })
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { ctl && ctl.abort(); }, 30000);
+    var history = msgs.filter(function (m) { return !m.err; }).slice(-12).map(function (m) { return { role: m.role, content: m.content }; });
+    fetch([API, 'chat'].join('/'), { method: 'POST', signal: ctl ? ctl.signal : undefined, headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + ANON }, body: JSON.stringify({ messages: history, page: location.pathname }) })
       .then(function (r) { return r.json(); })
-      .then(function (d) { msgs.push({ role: 'assistant', content: d.reply || d.error || 'Sorry, something went wrong. Please email hello@everyprint.ca.' }); })
-      .catch(function () { msgs.push({ role: 'assistant', content: 'Sorry, I could not connect. Please email hello@everyprint.ca.' }); })
-      .then(function () { root.classList.remove('busy'); save(); draw(); });
+      .then(function (d) { if (d.reply) msgs.push({ role: 'assistant', content: d.reply }); else throw new Error(d.error || 'no reply'); })
+      .catch(function () { msgs.push({ role: 'assistant', err: true, content: navigator.onLine === false ? 'You seem to be offline. Check your connection and try again.' : 'Sorry, I could not answer just now. Try again, call (548) 325-8998 any time, or tap Send us a message.' }); })
+      .then(function () { clearTimeout(timer); root.classList.remove('busy'); save(); draw(); });
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
   window.rpgOpenChat = open;
+  window.epOpenChat = open;
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-open-chat]')) { e.preventDefault(); open(); } });
 })();
 
 // Forms (contact, business pricing, newsletter) post to the Supabase api function, then show a thank you page.
@@ -288,4 +417,21 @@ try {
   box.querySelectorAll('[data-a11y-toggle]').forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.a11yToggle; st[k] = !st[k]; save(); }); });
   box.querySelectorAll('[data-a11y-size]').forEach(function (b) { b.addEventListener('click', function () { st.size = Math.max(-1, Math.min(4, (st.size || 0) + Number(b.dataset.a11ySize))); save(); }); });
   box.querySelector('[data-a11y-reset]').addEventListener('click', function () { st = {}; save(); });
+})();
+
+// Rotating hero headline (pauses for reduced motion, when the tab is hidden, and when the visitor hovers it)
+(function () {
+  var box = document.querySelector('.rotator'); if (!box) return;
+  var items = box.querySelectorAll('.rot'); if (items.length < 2) return;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var i = 0, paused = false;
+  box.parentNode.addEventListener('mouseenter', function () { paused = true; });
+  box.parentNode.addEventListener('mouseleave', function () { paused = false; });
+  setInterval(function () {
+    if (paused || document.hidden || document.documentElement.classList.contains('a11y-motion') || reduce) return;
+    var cur = items[i]; i = (i + 1) % items.length; var nxt = items[i];
+    cur.classList.remove('on'); cur.classList.add('out');
+    nxt.classList.remove('out'); nxt.classList.add('on');
+    setTimeout(function () { cur.classList.remove('out'); }, 600);
+  }, 2800);
 })();

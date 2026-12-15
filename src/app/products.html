@@ -82,7 +82,7 @@
             <p class="muted small" style="margin:0">${esc(p.short_description || '')}</p>
             ${from[p.id] != null ? `<div class="price">From ${money(from[p.id])}</div>` : '<div class="lock">Price on request</div>'}
           </div>
-        </a>`).join('') : (term ? `<div class="notice info" style="grid-column:1/-1">Nothing matches "${esc(term)}". Try a simpler word, <button class="linkish" type="button" data-wiz>take the quick quiz</button>, or call or text (548) 325-8998.</div>` : '<p class="muted">Products are coming soon.</p>');
+        </a>`).join('') : (term ? `<div class="notice info" style="grid-column:1/-1">Nothing matches "${esc(term)}". Try a simpler word, <button class="linkish" type="button" data-wiz>take the quick quiz</button>, or call (548) 325-8998.</div>` : '<p class="muted">Products are coming soon.</p>');
     };
     $('#cats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { current = b.dataset.c; draw(); } });
     $('#q').addEventListener('input', (e) => { term = e.target.value.trim(); clearTimeout(draw.t); draw.t = setTimeout(draw, 120); });

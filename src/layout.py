@@ -80,7 +80,7 @@ def nav_html():
     cities = ''.join(f'<li><a href="/printing/{s}/">Printing in {esc(n)}</a></li>' for s, n, *_ in CITIES[:8])
     return f'''
 <a class="skip" href="#main">Skip to content</a>
-<div class="topbar"><div class="container"><span><b>Free shipping</b> anywhere in Ontario &nbsp;·&nbsp; <b>No account needed</b> to order</span><span class="tb-right"><a href="tel:{PHONE_TEL}">{ICON_PHONE}<span>Call or text {PHONE}</span></a><span class="tb-sep" aria-hidden="true">·</span><span>We answer 24/7</span></span></div></div>
+<div class="topbar"><div class="container"><span><b>Free shipping</b> anywhere in Ontario &nbsp;·&nbsp; <b>No account needed</b> to order</span><span class="tb-right"><a href="tel:{PHONE_TEL}">{ICON_PHONE}<span>Call 24/7 {PHONE}</span></a><span class="tb-sep" aria-hidden="true">·</span><a class="tb-lyn" href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=topbar" target="_blank" rel="noopener">AI receptionist powered by <b>Hellolyn</b></a></span></div></div>
 <header class="site-header">
   <div class="container bar">
     <a class="logo" href="/" aria-label="{NAME} home"><img src="/assets/ep-logo-horizontal.svg" alt="{NAME}" width="215" height="40"></a>
@@ -111,7 +111,7 @@ def nav_html():
           </div>
           <div class="mega-col mega-list"><h4>Printing near you</h4><ul class="mega-ul">{cities}<li><a class="textlink" href="/printing/">All Ontario cities</a></li></ul></div>
           <div class="mega-col mega-list"><h4>Company</h4><ul class="mega-ul"><li><a href="/how-it-works/">How it works</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/real-estate/">Real estate print</a></li><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li></ul></div>
-          <div class="mega-feature"><h3>Talk to a real person</h3><p>Questions about a file, a deadline or a big order? Call or text any time.</p><a class="btn light small" href="tel:{PHONE_TEL}">{PHONE}</a><a class="textlink light" href="/contact/">Send a message</a></div>
+          <div class="mega-feature"><h3>Talk to a real person</h3><p>Questions about a file, a deadline or a big order? Call any time, day or night. Our AI receptionist, powered by Hellolyn, picks up 24/7.</p><a class="btn light small" href="tel:{PHONE_TEL}">{PHONE}</a><a class="textlink light" href="/contact/" data-message-wizard>Send a message</a></div>
         </div></div>
       </div>
       <a href="/shop/" data-nav="shop">Shop</a>
@@ -139,7 +139,8 @@ def a11y_html():
       <button type="button" data-a11y-toggle="cursor" aria-pressed="false">Big cursor</button>
     </div>
     <button type="button" class="btn secondary small block" data-a11y-reset>Reset</button>
-    <p class="a11y-note">Need help ordering? Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> any time.</p>
+    <p class="a11y-note">Need help ordering? Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time.</p>
+    <a class="a11y-powered" href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=accessibility" target="_blank" rel="noopener">Accessibility powered by <b>HADLAMAN</b></a>
   </div>
 </div>'''
 
@@ -155,7 +156,7 @@ def footer_html():
       <div class="brand">
         <img src="/assets/ep-logo-horizontal-reversed.svg" alt="{NAME}" width="236" height="44" loading="lazy">
         <p>Print for every business, from business cards to banners. Prices for everyone, every file checked by a person and free shipping anywhere in Ontario.</p>
-        <p class="ft-contact"><a href="tel:{PHONE_TEL}">{ICON_PHONE} {PHONE}</a><a href="mailto:{EMAIL}">{EMAIL}</a></p>
+        <p class="ft-contact"><a href="tel:{PHONE_TEL}">{ICON_PHONE} Call 24/7 {PHONE}</a><a href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=footer" target="_blank" rel="noopener" class="ft-lyn">AI receptionist powered by Hellolyn</a><a href="mailto:{EMAIL}">{EMAIL}</a><a href="/contact/" data-message-wizard>Send us a message</a></p>
         <form class="newsletter" data-form="tips">
           <p class="hidden"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
           <label class="sr-only" for="tips-email">Email for print tips</label>
@@ -167,6 +168,10 @@ def footer_html():
       <div><h4>Industries</h4><ul>{inds}<li><a href="/personal/">For you and your family</a></li></ul></div>
       <div><h4>Printing near you</h4><ul>{cities}<li><a href="/printing/">All cities</a></li></ul></div>
       <div><h4>Company</h4><ul><li><a href="/about/">About us</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/help-me-choose/">Help me choose</a></li><li><a href="/blog/">Blog</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/contact/">Contact</a></li><li><a href="/account/">My account</a></li></ul></div>
+    </div>
+    <div class="pay-row" aria-label="Payment methods we accept">
+      <ul>{''.join(f'<li><img src="/assets/pay/{k}.svg" alt="{a}" width="60" height="38" loading="lazy"></li>' for k, a in [('visa','Visa'),('mastercard','Mastercard'),('amex','American Express'),('discover','Discover'),('apple-pay','Apple Pay'),('google-pay','Google Pay')])}<li><img src="/assets/pay/stripe.svg" alt="Powered by Stripe" width="120" height="38" loading="lazy"></li></ul>
+      <p>Secure checkout by Stripe. Your card details are encrypted and never touch our servers.</p>
     </div>
     <div class="legal"><span>© {YEAR} EveryPrint Inc. · All prices in Canadian dollars.</span><nav aria-label="Legal"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/accessibility/">Accessibility</a><a href="/refunds/">Refunds and reprints</a><a href="/sitemap.xml">Sitemap</a></nav></div>
     <div class="powered"><a href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=footer" rel="noopener" target="_blank"><span>Website powered by</span><img src="/assets/hadlaman-logo-white.svg" alt="HADLAMAN" width="120" height="18" loading="lazy"></a></div>

@@ -121,7 +121,7 @@ HOME_FAQ = [
     ('Is shipping really free?', 'Yes, anywhere in Ontario, on every order with no minimum. Outside Ontario we charge one flat shipping fee per order, shown at checkout before you pay.'),
     ('How do I pay?', 'By credit or debit card, Apple Pay or Google Pay, through Stripe\'s secure checkout. We never see your card number.'),
     ('Where do you ship?', 'Everywhere in Canada. Shipping is free anywhere in Ontario, and one flat fee per order applies outside Ontario.'),
-    ('Can I talk to someone?', f'Yes. Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, day or night, or <a href="/contact/">send us a message</a>.'),
+    ('Can I talk to someone?', f'Yes. Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, day or night, or <a href="/contact/">send us a message</a>.'),
 ]
 home = f'''
 <section class="vhero" aria-labelledby="hero-h">
@@ -131,7 +131,13 @@ home = f'''
   <div class="container">
     <div>
       <p class="kicker">Print for every business in Ontario</p>
-      <h1 id="hero-h">Print that makes your business look <em>established</em>.</h1>
+      <h1 id="hero-h" class="rot-h"><span class="sr-only">EveryPrint: a new kind of online print company with premium quality printing, world class service and social responsibility.</span><span class="rotator" aria-hidden="true">
+        <span class="rot on">A new kind of <em>online print</em> company.</span>
+        <span class="rot"><em>Premium quality</em> printing.</span>
+        <span class="rot"><em>World class</em> service.</span>
+        <span class="rot"><em>Social</em> responsibility.</span>
+        <span class="rot">We are <em>EveryPrint</em>.</span>
+      </span></h1>
       <p class="lead">Business cards, flyers, postcards, signs and banners on premium stocks. See your price on every option, check your file instantly and order in minutes, no account needed.</p>
       <div class="actions"><a class="btn light" href="/shop/">Shop all products</a><a class="btn ghost-light" href="/help-me-choose/">Help me choose</a></div>
       <div class="proof-points"><span>{CHECK}Prices for everyone</span><span>{CHECK}Every file checked twice</span><span>{CHECK}Free shipping in Ontario</span><span>{CHECK}2% back with a free account</span></div>
@@ -144,7 +150,7 @@ home = f'''
         <a href="/print/flyers-brochures/">Flyers</a><a href="/print/signs/">Yard signs</a>
         <a href="/print/banners-displays/">Banners</a><a href="/print/door-hangers/">Door hangers</a>
       </div>
-      <p style="margin:16px 0 0;font-size:14px">Questions? Call or text <a href="tel:{PHONE_TEL}" style="color:#fff;font-weight:700">{PHONE}</a>, we answer 24/7.</p>
+      <p style="margin:16px 0 0;font-size:14px">Questions? Call <a href="tel:{PHONE_TEL}" style="color:#fff;font-weight:700">{PHONE}</a>, answered 24/7 by our AI receptionist, powered by <a href="https://hellolyn.com/?utm_source=everyprint" target="_blank" rel="noopener" style="color:#fff;font-weight:700">Hellolyn</a>.</p>
     </div>
   </div>
   <button class="vhero-pause" type="button" aria-label="Pause background video">&#10074;&#10074;</button>
@@ -415,7 +421,7 @@ simple('/about/', 'About Us', 'EveryPrint Inc. is an Ontario print company for e
 <p>The idea is the same as day one: prices you can see before you commit, a proof tool that catches problems before you pay, real people who check every file and a reward for coming back.</p>
 <blockquote>Every business deserves print that makes it look established.</blockquote>
 <h2>What we believe</h2><ul><li><strong>People over profit.</strong> Fair pricing and honest advice, even when it means a smaller order.</li><li><strong>Get it right the first time.</strong> Every file is checked by software and by a person.</li><li><strong>Make marketing easier.</strong> That is why our guides, templates and tools are free.</li></ul>
-<p>EveryPrint Inc. · Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> · <a href="mailto:{EMAIL}">{EMAIL}</a></p></div>
+<p>EveryPrint Inc. · Call <a href="tel:{PHONE_TEL}">{PHONE}</a> · <a href="mailto:{EMAIL}">{EMAIL}</a></p></div>
 <div><img src="{ph('sample-kit')}" alt="An EveryPrint sample kit of paper stocks and finishes" width="1000" height="750" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
 </div></section>''', [('About', None)])
 
@@ -450,14 +456,10 @@ simple('/faq/', 'Frequently Asked Questions', 'Answers about ordering from Every
  'Frequently asked questions', 'Everything people ask us, in one place.', f'<section class="section"><div class="container narrow">{faq_html(FAQS_ALL)}</div></section>', [('FAQ', None)], schema=[faq_schema(FAQS_ALL)])
 
 simple('/contact/', 'Contact Us', 'Contact EveryPrint about a print order, business pricing or a file. A real person replies within one business day.',
- 'Talk to a real person', f'Questions about an order, pricing or a file? Call or text {PHONE} any time, or send us a note and we will reply within one business day.', f'''
+ 'Talk to us', f'Questions about an order, a quote or a file? Call {PHONE} any time, or send us a message in three quick steps and a real person will reply within one business day.', f'''
 <section class="section"><div class="container split" style="align-items:start">
-<form class="card form" data-form="contact"><p class="hidden"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
-<div class="row"><div><label for="c-name">Name</label><input id="c-name" name="name" type="text" required autocomplete="name"></div><div><label for="c-email">Email</label><input id="c-email" name="email" type="email" required autocomplete="email"></div></div>
-<div class="row"><div><label for="c-co">Company <span class="muted">(optional)</span></label><input id="c-co" name="company_name" type="text" autocomplete="organization"></div><div><label for="c-topic">Topic</label><select id="c-topic" name="topic"><option>Question about an order</option><option>Pricing or my account</option><option>Business or team pricing</option><option>File or design help</option><option>Something else</option></select></div></div>
-<div><label for="c-msg">Message</label><textarea id="c-msg" name="message" required></textarea></div>
-<button class="btn" type="submit">Send message</button></form>
-<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Phone or text: <a href="tel:{PHONE_TEL}">{PHONE}</a>, answered 24/7</p><p>Existing order? Reply to your order email, or log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How the 2% back works</a></li></ul></div>
+<div><div class="inline-wizard" id="message-wizard"><noscript><p>Please email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a> or call (548) 325-8998.</p></noscript></div></div>
+<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Phone: <a href="tel:{PHONE_TEL}">{PHONE}</a>, answered 24/7 by our AI receptionist, powered by <a href="https://hellolyn.com/?utm_source=everyprint" target="_blank" rel="noopener">Hellolyn</a></p><p>Prefer to chat? <button type="button" class="linkish" data-open-chat>Open the EveryPrint assistant</button></p><p>Existing order? Reply to your order email, or log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How the 2% back works</a></li></ul></div>
 </div></section>''', [('Contact', None)])
 
 simple('/thanks/', 'Thank You', 'Thanks for getting in touch with EveryPrint.', 'Thank you!', 'We have your message and will reply within one business day.',
@@ -515,7 +517,7 @@ for slug, name, blurb, cats, orders, intro in INDUSTRIES:
 </div></section>
 <section class="section"><div class="container split" style="align-items:start">
   <div class="prose"><div class="answer"><p><strong>{esc(faqs[0][0])}</strong> {faqs[0][1]}</p></div><h2>What {esc(name.lower())} order most</h2><ul class="ticks">{''.join(f'<li>{esc(o)}</li>' for o in orders)}</ul></div>
-  <div class="card flat"><h3>Prices up front, free shipping</h3><p class="muted small">See your price on every option and order as a guest. Shipping is free anywhere in Ontario, and free account holders earn 2% back.</p><a class="btn block" href="/shop/?i={slug}">See products and prices</a><p class="small" style="margin:14px 0 0">Prefer to talk? Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a>.</p></div>
+  <div class="card flat"><h3>Prices up front, free shipping</h3><p class="muted small">See your price on every option and order as a guest. Shipping is free anywhere in Ontario, and free account holders earn 2% back.</p><a class="btn block" href="/shop/?i={slug}">See products and prices</a><p class="small" style="margin:14px 0 0">Prefer to talk? Call <a href="tel:{PHONE_TEL}">{PHONE}</a>.</p></div>
 </div></section>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Recommended</p><h2>Products {esc(name.lower())} love.</h2></div><a class="textlink" href="/shop/?i={slug}">See them all</a></div><div class="grid cols-3">{''.join(cat_card(CAT_BY[c]) for c in cats if c in CAT_BY)}</div></div></section>
 <section class="section"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>Good to know.</h2></div><div>{faq_html(faqs)}</div></div></section>{cta_band()}"""
@@ -534,7 +536,7 @@ for slug, city, region, nearby, note in CITIES:
         (f'Do you deliver printing to {city}?', f'Yes. Every order ships free to {city} and anywhere else in Ontario, straight to your home or business.'),
         (f'How fast can I get print in {city}?', 'Turnaround is shown on every product before you order, usually a few business days, plus one to three business days for delivery in Ontario.'),
         (f'Do you print for {city} businesses?', f'Yes. We print for shops, restaurants, trades, clinics, churches and real estate agents in {city}, {", ".join(nearby[:3])} and across {region}.'),
-        ('Can I talk to someone about my order?', f'Call or text {PHONE} any time, or send a message from our contact page. A real person checks every file before it prints.'),
+        ('Can I talk to someone about my order?', f'Call {PHONE} any time, or send a message from our contact page. A real person checks every file before it prints.'),
     ]
     tops = ['business-cards', 'postcards', 'signs', 'banners-displays', 'flyers-brochures', 'door-hangers']
     body = f"""<section class="page-head dark"><div class="container">{crumbs_html([('Printing near you', '/printing/'), (city, None)], True)}<h1>Printing in {esc(city)}</h1><p class="lead">Business cards, flyers, postcards, signs and banners for {esc(city)} businesses and families, with prices online and free delivery anywhere in Ontario.</p>
@@ -544,7 +546,7 @@ for slug, city, region, nearby, note in CITIES:
 <p>We print for businesses all over {esc(city)}, from {esc(note)}. Whether you need cards for a new hire, signs for a job site or postcards for the neighbourhood, you can order in minutes without driving across town.</p>
 <h2>Popular in {esc(city)}</h2><ul class="ticks"><li>Business cards on thick 16pt and premium stocks</li><li>Postcards and door hangers for local neighbourhood marketing</li><li>Coroplast yard signs, A frames and aluminum signs</li><li>Pull up banners and vinyl banners for events and storefronts</li><li>Flyers, menus and brochures</li></ul>
 <h2>Also serving</h2><p>{', '.join(esc(n) for n in nearby)} and all of {esc(region)}.</p></div>
-<div class="city-facts" style="grid-template-columns:1fr"><div><b>Free Ontario shipping</b>On every order to {esc(city)}, no minimum.</div><div><b>Every file checked twice</b>Instant proof check when you upload, then a real person before it prints.</div><div><b>Answered 24/7</b>Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> with any question.</div></div>
+<div class="city-facts" style="grid-template-columns:1fr"><div><b>Free Ontario shipping</b>On every order to {esc(city)}, no minimum.</div><div><b>Every file checked twice</b>Instant proof check when you upload, then a real person before it prints.</div><div><b>Answered 24/7</b>Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time. Our AI receptionist is powered by <a href="https://hellolyn.com/?utm_source=everyprint" target="_blank" rel="noopener">Hellolyn</a>.</div></div>
 </div></section>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Products</p><h2>What {esc(city)} businesses order.</h2></div><a class="textlink" href="/shop/">Shop all</a></div><div class="grid cols-3">{''.join(cat_card(CAT_BY[c]) for c in tops)}</div></div></section>
 <section class="section"><div class="container"><div class="section-head"><div><p class="kicker">By industry</p><h2>Print for every {esc(city)} business.</h2></div></div><div class="chip-row">{''.join(f'<a href="/industries/{x[0]}/">{esc(x[1])}</a>' for x in INDUSTRIES)}</div></div></section>
@@ -595,7 +597,7 @@ simple('/accessibility/', 'Accessibility', 'EveryPrint is committed to an access
  'Accessibility', 'We want everyone to be able to order print from us, easily.', f"""<section class="section"><div class="container narrow prose">
 <p>EveryPrint is committed to meeting the Web Content Accessibility Guidelines (WCAG) 2.1 at level AA and the requirements of the Accessibility for Ontarians with Disabilities Act (AODA).</p>
 <h2>What we have built in</h2><ul><li>Keyboard navigation throughout, with visible focus outlines and a skip to content link</li><li>Text alternatives for meaningful images</li><li>Colour contrast that meets AA</li><li>Forms with labels and clear error messages</li><li>A background video that respects reduced motion settings and can be paused</li><li>An accessibility panel (the round button at the bottom left) for larger text, higher contrast, underlined links, a readable font, extra spacing, a bigger cursor and stopping motion</li></ul>
-<h2>Need help or found a barrier?</h2><p>Call or text <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, or email <a href="mailto:{EMAIL}">{EMAIL}</a>. We will help you place your order and fix the problem. Alternate formats of any page are available on request.</p></div></section>""", [('Accessibility', None)], cta=False)
+<h2>Need help or found a barrier?</h2><p>Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, or email <a href="mailto:{EMAIL}">{EMAIL}</a>. We will help you place your order and fix the problem. Alternate formats of any page are available on request.</p></div></section>""", [('Accessibility', None)], cta=False)
 
 # ---------- Redirects for moved pages ----------
 REDIRECTS = {'/industries/real-estate/': '/real-estate/', '/print/real-estate-signs/': '/print/signs/', '/print/real-estate-postcards/': '/print/postcards/',
