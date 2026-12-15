@@ -20,3 +20,18 @@ Print shop for every business, by EveryPrint Inc. (formerly Realty Print Group).
 
 ## Ordering
 Prices are public. Guests get a private anonymous Supabase session the first time they upload artwork (Supabase > Authentication > Sign In / Providers > Allow anonymous sign-ins must be on). A guest who creates an account keeps the same session, so cart and orders stay with them. Account holders earn 2% credit when an order goes into production.
+
+## Roles and access
+
+| Role | Who | Where | What they can do |
+|---|---|---|---|
+| Super admin | bashar@hadlaman.com | /admin/ | Everything, plus give or remove admin access (Customers, open a person, Team access) |
+| Admin | Anyone a super admin ticks as Admin | /admin/ | Orders, products, prices, customers, reps, credit |
+| Sales rep | Anyone an admin ticks as a sales rep | /rep/ | Their customers, approvals and commission. Their link is everyprint.ca/?ref=CODE, which works for guests too |
+| Customer | Anyone | /account/ | Orders, 2% credit, profile |
+
+Everyone logs in at /login/ with their own email. A new team member first creates a free account at /register/, then the super admin (or an admin, for reps) turns on their role.
+
+## Catalogue and pricing
+
+Products come from SinaLite. `scripts/import_catalog.py` plus `supabase/catalog_map.json` map each SinaLite product to an EveryPrint product. Each variant stores `print_cost` (SinaLite), `ship_cost` (estimated Ontario UPS ground from box weight, plus 5%) and `cost` (the two together, so Ontario shipping can stay free). `markup_pct` slides from 70% on a product's smallest quantity to 65% on its largest. A markup set on a product in the admin overrides the sliding markup.
