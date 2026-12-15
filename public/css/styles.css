@@ -797,3 +797,5 @@ html.a11y-motion .rotator .rot { transition: none; }
 .ft-social { list-style: none; padding: 0; margin: 16px 0 0; display: flex; gap: 10px; }
 .ft-social a { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); color: #fff; transition: background .2s; }
 .ft-social a:hover, .ft-social a:focus-visible { background: var(--magenta); }
+.site-footer ul.ft-social { display: flex; flex-direction: row; gap: 10px; margin: 16px 0 18px; padding: 0; }
+.site-footer ul.ft-social li { margin: 0; padding: 0; }
