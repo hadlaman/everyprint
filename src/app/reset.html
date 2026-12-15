@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset password | Realty Print Group</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+<main class="section">
+  <div class="container" style="max-width:480px">
+    <h1 style="font-size:40px">Choose a new password</h1>
+    <div id="msg"></div>
+    <form class="form card" id="form" novalidate>
+      <div><label for="password">New password</label><input id="password" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="btn" type="submit">Save password</button>
+    </form>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module">
+  import { chrome, sb, $, esc } from '/js/common.js';
+  chrome();
+  const db = await sb();
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = $('#password').value;
+    if (pw.length < 8) { $('#msg').innerHTML = '<div class="notice bad">Use at least 8 characters.</div>'; return; }
+    const { error } = await db.auth.updateUser({ password: pw });
+    $('#msg').innerHTML = error ? `<div class="notice bad">${esc(error.message)}</div>` : '<div class="notice ok">Password saved. <a href="/account/">Go to my account</a></div>';
+  });
+</script>
+</body>
+</html>

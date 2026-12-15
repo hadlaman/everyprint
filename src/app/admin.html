@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin | Realty Print Group</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+<main class="section tight">
+  <div class="container">
+    <h1 style="font-size:40px">Admin</h1>
+    <div id="gate"></div>
+    <div id="app" class="hidden">
+      <div class="tabs" role="tablist">
+        <button class="active" data-tab="dash">Overview</button>
+        <button data-tab="orders">Orders</button>
+        <button data-tab="agents">Agents</button>
+        <button data-tab="reps">Sales reps</button>
+        <button data-tab="products">Products</button>
+        <button data-tab="pricing">Pricing and settings</button>
+      </div>
+      <div id="tab-dash"></div>
+      <div id="tab-orders" class="hidden"></div>
+      <div id="tab-agents" class="hidden"></div>
+      <div id="tab-reps" class="hidden"></div>
+      <div id="tab-products" class="hidden"></div>
+      <div id="tab-pricing" class="hidden"></div>
+    </div>
+  </div>
+</main>
+<div id="modal"></div>
+<div id="site-footer"></div>
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>

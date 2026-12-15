@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout | Realty Print Group</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+<main class="section tight">
+  <div class="container">
+    <h1 style="font-size:40px">Checkout</h1>
+    <div id="msg"></div>
+    <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start" id="wrap">
+      <form class="card form" id="ship" novalidate>
+        <h3 style="margin:0">Ship to</h3>
+        <div class="row">
+          <div><label for="name">Full name</label><input id="name" type="text" autocomplete="name" required></div>
+          <div><label for="company">Brokerage or company <span class="muted">(optional)</span></label><input id="company" type="text" autocomplete="organization"></div>
+        </div>
+        <div><label for="address1">Street address</label><input id="address1" type="text" autocomplete="address-line1" required></div>
+        <div><label for="address2">Unit or suite <span class="muted">(optional)</span></label><input id="address2" type="text" autocomplete="address-line2"></div>
+        <div class="row">
+          <div><label for="city">City</label><input id="city" type="text" autocomplete="address-level2" required></div>
+          <div><label for="province">Province</label><select id="province" autocomplete="address-level1" required></select></div>
+        </div>
+        <div class="row">
+          <div><label for="postal">Postal code</label><input id="postal" type="text" autocomplete="postal-code" required maxlength="7"></div>
+          <div><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel" required></div>
+        </div>
+        <div><label for="notes">Notes for our team <span class="muted">(optional)</span></label><textarea id="notes" maxlength="2000" placeholder="Anything we should know about this order"></textarea></div>
+      </form>
+      <aside class="card" id="sum"><p class="muted">Loading…</p></aside>
+    </div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module" src="/js/checkout.js"></script>
+</body>
+</html>

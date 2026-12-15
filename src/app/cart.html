@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cart | Realty Print Group</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+<main class="section tight">
+  <div class="container">
+    <h1 style="font-size:40px">Your cart</h1>
+    <div id="msg"></div>
+    <div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start" id="wrap">
+      <div id="items"><p class="muted">Loading…</p></div>
+      <aside class="card" id="sum"></aside>
+    </div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module">
+  import { chrome, sb, me, cart, money, esc, optionText, $, $$ } from '/js/common.js';
+  chrome('cart');
+  const { profile } = await me();
+  const items = cart.get();
+  if (window.innerWidth < 860) $('#wrap').style.gridTemplateColumns = '1fr';
+
+  if (!items.length) {
+    $('#wrap').innerHTML = '<div class="card" style="grid-column:1/-1"><p>Your cart is empty.</p><a class="btn" href="/shop/">Browse products</a></div>';
+  } else if (profile?.status !== 'approved') {
+    $('#msg').innerHTML = '<div class="notice warn">Please log in with an approved account to see prices and check out.</div>';
+  }
+
+  if (items.length) {
+    const db = await sb();
+    let prices = {};
+    if (profile?.status === 'approved') {
+      const { data } = await db.rpc('prices_for_variants', { p_ids: items.map((i) => i.variant_id) });
+      (data || []).forEach((r) => (prices[r.variant_id] = r.price));
+    }
+    const { data: settings } = await db.from('settings').select('cashback_pct').eq('id', 1).single();
+    const thumbs = {};
+    const paths = items.map((i) => i.files?.[0]?.proof_path).filter(Boolean);
+    if (paths.length && profile) {
+      const { data } = await db.storage.from('artwork').createSignedUrls(paths, 3600);
+      (data || []).forEach((d) => (thumbs[d.path] = d.signedUrl));
+    }
+    const draw = () => {
+      const list = cart.get();
+      if (!list.length) { location.reload(); return; }
+      let subtotal = 0, unavailable = false;
+      $('#items').innerHTML = list.map((i) => {
+        const p = prices[i.variant_id];
+        if (p == null) unavailable = true; else subtotal += Number(p);
+        const t = thumbs[i.files?.[0]?.proof_path];
+        return `<div class="cart-item">
+          ${t ? `<img src="${esc(t)}" alt="Proof of ${esc(i.product_name)}">` : '<div class="ph"></div>'}
+          <div>
+            <h3 style="margin:0 0 4px">${esc(i.product_name)}</h3>
+            <p class="small muted" style="margin:0">${esc(optionText(i.options))}</p>
+            <p class="small muted" style="margin:0">${Number(i.quantity).toLocaleString('en-CA')} pieces${i.job_name ? ` · ${esc(i.job_name)}` : ''}</p>
+            <p class="small" style="margin:6px 0 0">Proof approved · ${i.files.map((f) => esc(f.side)).join(' and ')}</p>
+          </div>
+          <div class="right" style="text-align:right">
+            <b>${p != null ? money(p) : '<span class="muted">Price unavailable</span>'}</b><br>
+            <button class="btn secondary small" style="margin-top:8px" data-remove="${esc(i.key)}">Remove</button>
+          </div>
+        </div>`;
+      }).join('');
+      const cb = (subtotal * Number(settings?.cashback_pct || 0)) / 100;
+      const can = profile?.status === 'approved' && !unavailable;
+      $('#sum').innerHTML = `
+        <h3>Order summary</h3>
+        <div class="summary">
+          <div class="line"><span>Items (${list.length})</span><b>${money(subtotal)}</b></div>
+          <div class="line small"><span>Shipping</span><span style="color:var(--ok);font-weight:700">Free in Ontario</span></div><div class="line muted small"><span>Tax</span><span>At checkout</span></div>
+          ${cb > 0 ? `<div class="line small"><span>Cashback you earn</span><b style="color:var(--ok)">${money(cb)}</b></div>` : ''}
+        </div>
+        ${unavailable && profile?.status === 'approved' ? '<div class="notice warn small" style="margin-top:12px">One item is no longer available. Please remove it to continue.</div>' : ''}
+        <a class="btn block" style="margin-top:18px" href="${can ? '/checkout/' : '#'}" ${can ? '' : 'aria-disabled="true" onclick="return false"'}>${can ? 'Continue to checkout' : 'Checkout unavailable'}</a>
+        <a class="btn secondary block" style="margin-top:10px" href="/shop/">Keep shopping</a>`;
+      $$('[data-remove]').forEach((b) => b.addEventListener('click', () => { cart.remove(b.dataset.remove); draw(); }));
+    };
+    draw();
+  }
+</script>
+</body>
+</html>

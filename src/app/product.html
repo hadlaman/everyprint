@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product | Realty Print Group</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+<main>
+  <div class="page-head">
+    <div class="container">
+      <p class="small" style="margin:0 0 8px"><a href="/shop/">Products</a></p>
+      <h1 id="name">Loading…</h1>
+      <p class="muted" id="short" style="margin:0"></p>
+    </div>
+  </div>
+
+  <section class="section tight">
+    <div class="container">
+      <div class="steps" aria-hidden="true">
+        <span class="on" data-step="1">1. Options</span>
+        <span data-step="2">2. Upload</span>
+        <span data-step="3">3. Approve proof</span>
+        <span data-step="4">4. Add to cart</span>
+      </div>
+      <div id="error"></div>
+      <div class="grid cols-2" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start" id="top">
+        <div>
+          <h2 style="font-size:24px">Choose your options</h2>
+          <div id="options"></div>
+          <div id="desc" class="muted small" style="margin-top:8px"></div>
+        </div>
+        <aside>
+          <div class="price-box" id="price"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight bg-mist" id="artwork-section">
+    <div class="container">
+      <h2 style="font-size:24px">Upload your artwork and check the proof</h2>
+      <p class="muted">Upload a print ready PDF (best) or a high resolution JPG or PNG. We check it instantly and show you where it will be trimmed.</p>
+      <div id="proof"></div>
+
+      <div class="card" style="margin-top:24px" id="approve-card">
+        <div class="form">
+          <div><label for="job">Job name <span class="muted">(optional)</span></label><input id="job" type="text" maxlength="120" placeholder="For example: 24 Maple Ave Just Listed"></div>
+          <label class="check"><input type="checkbox" id="approve"><span>I have checked the spelling, phone numbers, photos and layout, and I approve this proof to print exactly as shown.</span></label>
+          <label class="check hidden" id="warn-wrap"><input type="checkbox" id="accept-warn"><span>I have read the warnings above and want to print as is.</span></label>
+          <div id="cart-msg"></div>
+          <button class="btn" id="add" disabled>Add to cart</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="site-footer"></div>
+<script type="module" src="/js/product.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+confirm-signup: Confirm your email for Realty Print Group
+reset-password: Reset your Realty Print Group password
+magic-link: Your Realty Print Group sign in link
+change-email: Confirm your new email for Realty Print Group
+invite: You are invited to Realty Print Group

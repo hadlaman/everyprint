@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apply for agent pricing | Realty Print Group</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+<main class="section">
+  <div class="container" style="max-width:720px">
+    <div class="eyebrow">Agent account</div>
+    <h1 style="font-size:40px">Apply for agent pricing</h1>
+    <p class="muted">Accounts are for licensed real estate professionals. We review every application, usually within one business day, and your prices unlock as soon as you are approved.</p>
+    <div id="msg"></div>
+    <form class="form card" id="form" style="margin-top:16px" novalidate>
+      <div class="row">
+        <div><label for="full_name">Full name</label><input id="full_name" type="text" autocomplete="name" required></div>
+        <div><label for="phone">Mobile phone</label><input id="phone" type="tel" autocomplete="tel" required></div>
+      </div>
+      <div class="row">
+        <div><label for="brokerage">Brokerage</label><input id="brokerage" type="text" autocomplete="organization" required></div>
+        <div><label for="reco">RECO registration number</label><input id="reco" type="text" inputmode="numeric" required><div class="help">Outside Ontario? Use your provincial licence number.</div></div>
+      </div>
+      <div class="row">
+        <div><label for="city">City</label><input id="city" type="text" autocomplete="address-level2" required></div>
+        <div><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
+      </div>
+      <div><label for="password">Create a password</label><input id="password" type="password" autocomplete="new-password" minlength="8" required><div class="help">At least 8 characters.</div></div>
+      <label class="check"><input type="checkbox" id="agree" required><span>I am a licensed real estate professional and I agree to be contacted by Realty Print Group about my account and orders.</span></label>
+      <button class="btn" type="submit" id="submit">Submit application</button>
+      <p class="small muted" style="margin:0">Already have an account? <a href="/login/">Log in</a></p>
+    </form>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module">
+  import { chrome, sb, $, esc } from '/js/common.js';
+  chrome('register');
+  // Referral code from a rep's link (?ref=CODE), remembered for 60 days
+  function refCode() {
+    const fromUrl = new URLSearchParams(location.search).get('ref');
+    if (fromUrl) return fromUrl.trim().toUpperCase().slice(0, 40);
+    try { const r = JSON.parse(localStorage.getItem('rpg_ref') || 'null'); if (r && Date.now() - r.t < 60 * 864e5) return r.code; } catch {}
+    return null;
+  }
+  const v = (id) => $('#' + id).value.trim();
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#msg');
+    const need = ['full_name', 'phone', 'brokerage', 'reco', 'city', 'email', 'password'];
+    if (need.some((id) => !v(id))) { msg.innerHTML = '<div class="notice bad">Please fill in every field.</div>'; return; }
+    if (v('password').length < 8) { msg.innerHTML = '<div class="notice bad">Your password needs at least 8 characters.</div>'; return; }
+    if (!$('#agree').checked) { msg.innerHTML = '<div class="notice bad">Please confirm the checkbox to continue.</div>'; return; }
+    const btn = $('#submit'); btn.disabled = true; btn.textContent = 'Submitting…';
+    try {
+      const db = await sb();
+      const { data, error } = await db.auth.signUp({
+        email: v('email').toLowerCase(),
+        password: v('password'),
+        options: {
+          emailRedirectTo: location.origin + '/account/',
+          data: { full_name: v('full_name'), phone: v('phone'), brokerage: v('brokerage'), reco_number: v('reco'), city: v('city'), ref: refCode() },
+        },
+      });
+      if (error) throw error;
+      fetch('/api/notify-signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: v('email') }) }).catch(() => {});
+      $('#form').classList.add('hidden');
+      msg.innerHTML = data.session
+        ? `<div class="notice ok">Thanks, ${esc(v('full_name'))}! Your application is in. We will email you as soon as your account is approved. <a href="/account/">Go to my account</a></div>`
+        : `<div class="notice ok">Thanks, ${esc(v('full_name'))}! Please check your email and click the link to confirm your address. We will review your application right after.</div>`;
+    } catch (err) {
+      msg.innerHTML = `<div class="notice bad">${esc(err.message || 'Something went wrong.')}</div>`;
+      btn.disabled = false; btn.textContent = 'Submit application';
+    }
+  });
+</script>
+</body>
+</html>

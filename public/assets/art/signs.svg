@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Real estate lawn sign with rider"><defs>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sh2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="4"/><feOffset dy="4"/><feComponentTransfer><feFuncA type="linear" slope=".18"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs><g transform="translate(100 40)">
+<rect x="24.0" y="47.6" width="8" height="175.0" fill="#7A8AA8"/><rect x="168.0" y="47.6" width="8" height="175.0" fill="#7A8AA8"/>
+<rect x="16.0" y="47.6" width="168.0" height="8" fill="#7A8AA8"/>
+<g filter="url(#sh)"><rect x="0" y="58.8" width="200" height="140.0" rx="6" fill="#0A1F44"/>
+<path d="M132.0 58.8 H200 V198.79999999999998 H104.0 Z" fill="#133A8C"/>
+<g transform="translate(14.000000000000002 77.0)"><rect width="50.4" height="50.4" rx="4.032" fill="#FFFFFF"/><path d="M9.072 28.224 L25.2 13.104 L41.327999999999996 28.224" fill="none" stroke="#133A8C" stroke-width="5.04" stroke-linejoin="round" stroke-linecap="round"/><rect x="15.12" y="28.224" width="20.16" height="11.088" fill="#133A8C"/></g>
+<rect x="14.000000000000002" y="142.8" width="100.0" height="12" rx="5" fill="#FFFFFF"/>
+<rect x="14.000000000000002" y="159.6" width="72.0" height="8" rx="4" fill="#FFFFFF" opacity=".6"/>
+<rect x="14.000000000000002" y="173.6" width="60.0" height="8" rx="4" fill="#2F6BFF"/>
+<rect x="0" y="58.8" width="200" height="140.0" rx="6" fill="url(#gl)"/></g>
+<g filter="url(#sh2)"><rect x="12.0" y="2.8000000000000003" width="176.0" height="36.4" rx="4" fill="#2F6BFF"/>
+<text x="100.0" y="28.0" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="21.0" fill="#FFFFFF" text-anchor="middle">FOR SALE</text></g>
+</g></svg>

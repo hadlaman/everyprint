@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+Disallow: /checkout/
+Disallow: /cart/
+Disallow: /api/
+Disallow: /rep/
+Disallow: /email-signature.html
+
+Sitemap: https://www.realtyprintgroup.com/sitemap.xml

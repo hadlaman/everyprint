@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rep dashboard | Realty Print Group</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+<main class="section tight">
+  <div class="container">
+    <h1 style="font-size:40px">Rep dashboard</h1>
+    <div id="gate"></div>
+    <div id="app" class="hidden">
+      <div class="stats" id="rep-stats"></div>
+
+      <div class="card" style="margin:24px 0">
+        <h2 style="font-size:22px;margin:0 0 6px">Your referral link</h2>
+        <p class="muted small" style="margin:0 0 12px">Share this link with agents. Anyone who applies through it is linked to you, and you earn on every order they place for as long as they order.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <input type="text" id="ref-link" readonly style="max-width:520px;flex:1">
+          <button class="btn small" id="ref-copy">Copy link</button>
+        </div>
+      </div>
+
+      <h2 style="font-size:26px">Agents waiting for approval</h2>
+      <p class="small muted">Check each agent on the RECO public register at reco.on.ca before approving.</p>
+      <div id="pending"></div>
+
+      <h2 style="font-size:26px;margin-top:36px">Your agents</h2>
+      <div id="mine"></div>
+
+      <h2 style="font-size:26px;margin-top:36px">Commission</h2>
+      <p class="small muted" id="comm-note"></p>
+      <div id="lines"></div>
+    </div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module" src="/js/rep.js"></script>
+</body>
+</html>
