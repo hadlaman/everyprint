@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checkout | Realty Print Group</title>
+<title>Checkout | EveryPrint</title>
 <link rel="icon" href="/assets/favicon.png">
 <link rel="stylesheet" href="/css/styles.css">
 </head>
@@ -15,10 +15,12 @@
     <div id="msg"></div>
     <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start" id="wrap">
       <form class="card form" id="ship" novalidate>
+        <p class="small muted" id="account-note" style="margin:0"></p>
+        <div id="email-row" class="hidden"><label for="email">Email for your receipt</label><input id="email" type="email" autocomplete="email" required></div>
         <h3 style="margin:0">Ship to</h3>
         <div class="row">
           <div><label for="name">Full name</label><input id="name" type="text" autocomplete="name" required></div>
-          <div><label for="company">Brokerage or company <span class="muted">(optional)</span></label><input id="company" type="text" autocomplete="organization"></div>
+          <div><label for="company">Company <span class="muted">(optional)</span></label><input id="company" type="text" autocomplete="organization"></div>
         </div>
         <div><label for="address1">Street address</label><input id="address1" type="text" autocomplete="address-line1" required></div>
         <div><label for="address2">Unit or suite <span class="muted">(optional)</span></label><input id="address2" type="text" autocomplete="address-line2"></div>

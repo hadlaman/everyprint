@@ -1,36 +1,52 @@
-import { chrome, sb, requireLogin, config, cart, money, round2, esc, $, TAX, PROVINCES, apiPost } from '/js/common.js';
+import { chrome, sb, me, cart, money, round2, esc, $, TAX, PROVINCES, apiPost, isGuest, qs } from '/js/common.js';
 
-chrome('cart');
+chrome();
 if (window.innerWidth < 860) $('#wrap').style.gridTemplateColumns = '1fr';
 
-const m = await requireLogin();
-if (!m) throw new Error('redirecting');
-const { profile } = m;
 const items = cart.get();
-
-if (profile.status !== 'approved') {
-  $('#wrap').innerHTML = '<div class="notice warn">Your account needs to be approved before you can check out.</div>';
-  throw new Error('not approved');
-}
 if (!items.length) { location.href = '/cart/'; throw new Error('empty'); }
+
+const { session, profile } = await me();
+if (!session) {
+  // Artwork uploads start a private guest session, so an empty session means the cart came from another browser.
+  $('#wrap').innerHTML = '<div class="notice warn" style="grid-column:1/-1">Your cart\'s files were uploaded in a different session. Please add your items again from the shop.</div>';
+  throw new Error('no session');
+}
+const guest = isGuest(session);
+if (profile?.status === 'rejected') {
+  $('#wrap').innerHTML = '<div class="notice warn" style="grid-column:1/-1">This account cannot place orders. Please contact us.</div>';
+  throw new Error('blocked');
+}
+const uid = session.user.id;
+if (items.some((i) => i.files?.some((f) => !String(f.path || '').startsWith(uid + '/')))) {
+  $('#msg').innerHTML = `<div class="notice warn">Some items in your cart were added before you ${guest ? 'signed out' : 'logged in'}. Please remove them from your <a href="/cart/">cart</a> and add them again, so your files are linked to this order.</div>`;
+}
+if (qs('cancelled')) $('#msg').insertAdjacentHTML('beforeend', '<div class="notice info">Payment cancelled. Your cart is still here whenever you are ready.</div>');
 
 const db = await sb();
 $('#province').innerHTML = '<option value="">Choose…</option>' + PROVINCES.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
 
-// Prefill from last order or profile
-const saved = JSON.parse(localStorage.getItem('rpg_ship') || 'null') || {};
-const fill = { name: profile.full_name, company: profile.brokerage, phone: profile.phone, city: profile.city, province: 'ON', ...saved };
-for (const k of ['name', 'company', 'address1', 'address2', 'city', 'province', 'postal', 'phone']) if (fill[k]) $('#' + k).value = fill[k];
+// Contact email: account holders use their login email, guests type one in
+if (guest) {
+  $('#email-row').classList.remove('hidden');
+  $('#account-note').innerHTML = 'Checking out as a guest. <a href="/login/?next=/checkout/">Log in</a> or <a href="/register/">create a free account</a> to earn 2% back on this order.';
+} else {
+  $('#account-note').innerHTML = `Logged in as <b>${esc(session.user.email)}</b>. Your receipt goes there.`;
+}
 
-const [{ data: priceRows }, { data: settings }, { data: balance }] = await Promise.all([
+const saved = JSON.parse(localStorage.getItem('ep_ship') || 'null') || {};
+const fill = { name: profile?.full_name, company: profile?.brokerage, phone: profile?.phone, city: profile?.city, province: 'ON', ...saved };
+for (const k of ['email', 'name', 'company', 'address1', 'address2', 'city', 'province', 'postal', 'phone']) if (fill[k] && $('#' + k)) $('#' + k).value = fill[k];
+
+const [{ data: priceRows }, { data: settings }, bal] = await Promise.all([
   db.rpc('prices_for_variants', { p_ids: items.map((i) => i.variant_id) }),
   db.from('settings').select('*').eq('id', 1).single(),
-  db.rpc('credit_balance', { p_agent: profile.id }),
+  guest ? Promise.resolve({ data: 0 }) : db.rpc('credit_balance', { p_agent: uid }),
 ]);
 const prices = Object.fromEntries((priceRows || []).map((r) => [r.variant_id, Number(r.price)]));
 if (items.some((i) => prices[i.variant_id] == null)) { location.href = '/cart/'; throw new Error('unavailable'); }
 const subtotal = round2(items.reduce((s, i) => s + prices[i.variant_id], 0));
-const credit = Number(balance || 0);
+const credit = Number(bal?.data || 0);
 let useCredit = credit > 0;
 
 function totals() {
@@ -51,113 +67,53 @@ function drawSummary() {
     <div class="summary">
       ${items.map((i) => `<div class="line small"><span>${esc(i.product_name)} · ${Number(i.quantity).toLocaleString('en-CA')}${i.job_name ? `<br><span class="muted">${esc(i.job_name)}</span>` : ''}</span><span>${money(prices[i.variant_id])}</span></div>`).join('')}
       <div class="line" style="border-top:1px solid var(--line);padding-top:10px"><span>Subtotal</span><b>${money(subtotal)}</b></div>
-      ${credit > 0 ? `<label class="check small" style="margin:4px 0"><input type="checkbox" id="use-credit" ${useCredit ? 'checked' : ''}><span>Use my cashback credit (${money(credit)} available)</span></label>` : ''}
-      ${t.creditUsed > 0 ? `<div class="line" style="color:var(--ok)"><span>Cashback credit</span><b>−${money(t.creditUsed)}</b></div>` : ''}
+      ${credit > 0 ? `<label class="check small" style="margin:4px 0"><input type="checkbox" id="use-credit" ${useCredit ? 'checked' : ''}><span>Use my credit (${money(credit)} available)</span></label>` : ''}
+      ${t.creditUsed > 0 ? `<div class="line" style="color:var(--ok)"><span>Credit</span><b>−${money(t.creditUsed)}</b></div>` : ''}
       <div class="line"><span>Shipping${t.prov && t.prov !== 'ON' ? ' (outside Ontario)' : ''}</span><span>${t.shipping > 0 ? money(t.shipping) : 'Free'}</span></div>
       <div class="line"><span>${t.prov ? esc(t.label) : 'Tax'}</span><span>${t.prov ? money(t.tax) : 'Choose province'}</span></div>
       <div class="line total"><span>Total</span><span>${money(t.total)} CAD</span></div>
-      ${cb > 0 ? `<p class="small" style="margin:0;color:var(--ok)">You will earn ${money(cb)} cashback when this order goes to production.</p>` : ''}
+      ${cb > 0 && !guest ? `<p class="small" style="margin:0;color:var(--ok)">You earn ${money(cb)} back as credit when this order goes to production.</p>` : ''}
     </div>
     <div id="pay-msg" style="margin-top:14px"></div>
-    <div id="paypal" style="margin-top:16px"></div>
-    <button class="btn block hidden" id="credit-pay" style="margin-top:16px">Place order with credit</button>
-    <p class="small muted" style="margin:12px 0 0">Payments are processed securely by PayPal. You can pay with your PayPal account or a credit or debit card. Your statement will show REALTYPRINTGRP.</p>`;
+    <button class="btn block" id="pay" style="margin-top:16px">${t.total <= 0 ? 'Place order with credit' : `Pay ${money(t.total)} securely`}</button>
+    <p class="small muted" style="margin:12px 0 0">Payments are processed by Stripe. Pay with any major credit or debit card, Apple Pay or Google Pay. We never see your card number.</p>`;
   $('#use-credit')?.addEventListener('change', (e) => { useCredit = e.target.checked; drawSummary(); });
-  renderPay(t);
+  $('#pay').addEventListener('click', pay);
 }
 
 function shipping() {
-  const g = (id) => $('#' + id).value.trim();
+  const g = (id) => ($('#' + id)?.value || '').trim();
   return { name: g('name'), company: g('company'), address1: g('address1'), address2: g('address2'), city: g('city'), province: g('province'), postal: g('postal').toUpperCase(), phone: g('phone') };
 }
 function validate() {
   const s = shipping();
+  const email = ($('#email')?.value || '').trim();
+  if (guest && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('#pay-msg').innerHTML = '<div class="notice bad">Please enter your email for the receipt.</div>'; $('#email').focus(); return null; }
   const missing = ['name', 'address1', 'city', 'province', 'postal', 'phone'].filter((k) => !s[k]);
   if (missing.length) { $('#pay-msg').innerHTML = '<div class="notice bad">Please fill in your full shipping address first.</div>'; $('#' + missing[0]).focus(); return null; }
   if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(s.postal)) { $('#pay-msg').innerHTML = '<div class="notice bad">Please check the postal code (like A1A 1A1).</div>'; $('#postal').focus(); return null; }
   $('#pay-msg').innerHTML = '';
-  localStorage.setItem('rpg_ship', JSON.stringify(s));
-  return s;
-}
-const payload = (s) => ({
-  items: items.map((i) => ({ variant_id: i.variant_id, job_name: i.job_name, files: i.files, proof: i.proof })),
-  use_credit: useCredit,
-  shipping: s,
-  notes: $('#notes').value.trim(),
-});
-function done(orderId) {
-  cart.clear();
-  location.href = `/account/?thanks=${encodeURIComponent(orderId)}`;
+  localStorage.setItem('ep_ship', JSON.stringify({ ...s, email: guest ? email : undefined }));
+  return { s, email };
 }
 
-let paypalLoaded;
-async function loadPaypal() {
-  if (!paypalLoaded) {
-    paypalLoaded = (async () => {
-      const cfg = await config();
-      if (!cfg.paypalClientId) throw new Error('PayPal is not set up yet.');
-      await new Promise((res, rej) => {
-        const s = document.createElement('script');
-        s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(cfg.paypalClientId)}&currency=CAD&intent=capture&components=buttons&enable-funding=card`;
-        s.onload = res; s.onerror = () => rej(new Error('PayPal could not load. Please refresh the page.'));
-        document.head.appendChild(s);
-      });
-    })();
-  }
-  return paypalLoaded;
-}
-
-async function renderPay(t) {
-  const holder = $('#paypal');
-  const creditBtn = $('#credit-pay');
-  if (t.total <= 0) {
-    holder.innerHTML = '';
-    creditBtn.classList.remove('hidden');
-    creditBtn.onclick = async () => {
-      const s = validate(); if (!s) return;
-      creditBtn.disabled = true; creditBtn.innerHTML = '<span class="spinner"></span> Placing order…';
-      try { const r = await apiPost('create-order', payload(s)); done(r.orderId); }
-      catch (e) { $('#pay-msg').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; creditBtn.disabled = false; creditBtn.textContent = 'Place order with credit'; }
-    };
-    return;
-  }
+async function pay() {
+  const v = validate(); if (!v) return;
+  const btn = $('#pay');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Opening secure payment…';
   try {
-    await loadPaypal();
-    holder.innerHTML = '';
-    let orderId = null;
-    window.paypal.Buttons({
-      style: { layout: 'vertical', color: 'blue', shape: 'rect', label: 'pay' },
-      onClick: (data, actions) => (validate() ? actions.resolve() : actions.reject()),
-      createOrder: async () => {
-        try {
-          const s = validate();
-          const r = await apiPost('create-order', payload(s));
-          orderId = r.orderId;
-          if (r.paid) { done(r.orderId); return ''; }
-          return r.paypalOrderId;
-        } catch (e) {
-          $('#pay-msg').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
-          throw e;
-        }
-      },
-      onApprove: async (data, actions) => {
-        $('#pay-msg').innerHTML = '<div class="notice info"><span class="spinner dark"></span> Confirming your payment…</div>';
-        try {
-          const r = await apiPost('capture-order', { paypalOrderId: data.orderID });
-          done(r.orderId || orderId);
-        } catch (e) {
-          if (/declined/i.test(e.message)) return actions.restart();
-          $('#pay-msg').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
-        }
-      },
-      onError: (err) => {
-        console.error(err);
-        if ($('#pay-msg').textContent.trim()) return;
-        $('#pay-msg').innerHTML = `<div class="notice bad">${esc(err?.message && !/Expected an order id/.test(err.message) ? err.message : 'The payment could not be started. Please check your details and try again.')}</div>`;
-      },
-    }).render('#paypal');
+    const r = await apiPost('checkout', {
+      items: items.map((i) => ({ variant_id: i.variant_id, job_name: i.job_name, files: i.files, proof: i.proof, bundle: i.bundle })),
+      use_credit: useCredit,
+      email: v.email,
+      shipping: v.s,
+      notes: $('#notes').value.trim(),
+    });
+    if (r.paid) { cart.clear(); location.href = `/checkout/success/?order=${encodeURIComponent(r.orderNumber)}`; return; }
+    location.href = r.url;
   } catch (e) {
-    holder.innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
+    $('#pay-msg').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
+    btn.disabled = false; drawSummary();
   }
 }
 

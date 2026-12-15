@@ -168,7 +168,7 @@ export class ProofTool {
           <div class="legend ${f && this.view === 'guides' ? '' : 'hidden'}" style="margin-top:10px">
             <span><i style="background:rgba(180,35,24,.55)"></i>Bleed, trimmed off</span>
             <span><i style="background:#111"></i>Trim line</span>
-            <span><i style="background:repeating-linear-gradient(90deg,#2F6BFF 0 4px,transparent 4px 7px)"></i>Safe zone, keep text inside</span>
+            <span><i style="background:repeating-linear-gradient(90deg,#4D74FF 0 4px,transparent 4px 7px)"></i>Safe zone, keep text inside</span>
           </div>
         </div>
         <div>
@@ -479,7 +479,7 @@ export class ProofTool {
       ctx.strokeStyle = '#111';
       ctx.setLineDash([]);
       ctx.strokeRect(trim.x, trim.y, trim.w, trim.h);
-      ctx.strokeStyle = '#2F6BFF';
+      ctx.strokeStyle = '#4D74FF';
       ctx.setLineDash([6 / z, 4 / z]);
       ctx.strokeRect(safe.x, safe.y, safe.w, safe.h);
     }

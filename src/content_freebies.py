@@ -24,11 +24,11 @@ SIGNIN = '''<div class="no-print card flat form" style="margin-bottom:24px">
 <div class="row"><div><label for="si-agent">Your name and title</label><input id="si-agent" type="text" placeholder="Jane Agent, Sales Representative"></div><div><label for="si-brok">Brokerage</label><input id="si-brok" type="text" placeholder="Your Brokerage Name, Brokerage"></div></div>
 </div>
 <div class="printable">
-<div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-end;border-bottom:3px solid #0A1F44;padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap">
-<div><p style="margin:0;font-size:14px;color:#4A5878">Welcome to our open house</p><h2 style="margin:4px 0 0" data-out="si-addr">Listing address</h2><p style="margin:4px 0 0" data-out="si-date">Date and time</p></div>
+<div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-end;border-bottom:3px solid #0B1220;padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap">
+<div><p style="margin:0;font-size:14px;color:#5B6475">Welcome to our open house</p><h2 style="margin:4px 0 0" data-out="si-addr">Listing address</h2><p style="margin:4px 0 0" data-out="si-date">Date and time</p></div>
 <div style="text-align:right"><b data-out="si-agent">Your name</b><br><span data-out="si-brok">Your brokerage</span></div></div>
 <div class="table-wrap"><table class="lines"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Working with an agent?</th><th>Pre-approved?</th><th>Thinking of selling?</th></tr></thead><tbody>''' + '<tr><td></td><td></td><td></td><td>Y / N</td><td>Y / N</td><td>Y / N</td></tr>' * 14 + '''</tbody></table></div>
-<p style="font-size:12px;color:#4A5878;margin-top:12px">By signing in you agree that we may contact you about this home and similar properties. You can ask us to stop at any time.</p>
+<p style="font-size:12px;color:#5B6475;margin-top:12px">By signing in you agree that we may contact you about this home and similar properties. You can ask us to stop at any time.</p>
 </div>
 <script>document.querySelectorAll('.form input[id^=si-]').forEach(function(i){i.addEventListener('input',function(){var o=document.querySelector('[data-out="'+i.id+'"]');if(o)o.textContent=i.value||i.placeholder;});});</script>'''
 

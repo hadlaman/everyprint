@@ -47,7 +47,7 @@ ICON_CART = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 ICON_MENU = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
 
 def sicon(path):
-    return f'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#133A8C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>'
+    return f'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#1446F5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>'
 ICONS = {
     'blog': sicon('<path d="M4 4h12l4 4v12H4z"/><path d="M8 10h8M8 14h8M8 18h5"/>'),
     'canva': sicon('<circle cx="12" cy="12" r="9"/><path d="M15 9.5a4 4 0 1 0 0 5"/>'),
@@ -185,7 +185,7 @@ def page(path, title, desc, body, *, schema=None, og_image='/assets/og/og-defaul
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:locale" content="en_CA">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0A1F44">
+<meta name="theme-color" content="#0B1220">
 <link rel="icon" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">

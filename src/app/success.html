@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thank you | EveryPrint</title>
+</head>
+<body>
+<div id="site-header"></div>
+<main class="section">
+  <div class="container" style="max-width:720px">
+    <div id="box" class="card"><p class="muted" style="margin:0"><span class="spinner dark"></span> Confirming your payment…</p></div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script type="module">
+  import { chrome, me, cart, money, esc, $, apiPost, isGuest, qs } from '/js/common.js';
+  chrome();
+  const { session } = await me();
+  const guest = isGuest(session);
+  const after = guest
+    ? `<div class="notice info" style="margin-top:18px"><b>Ordering again soon?</b> <a href="/register/">Create a free account</a> to track your orders and earn 2% back as credit on every order.</div>`
+    : `<p style="margin:18px 0 0"><a class="btn" href="/account/">View my orders</a> <a class="btn secondary" href="/shop/">Keep shopping</a></p>`;
+  const done = (n, total, email) => {
+    cart.clear();
+    $('#box').innerHTML = `<p class="kicker">Order confirmed</p><h1 style="font-size:40px;margin-bottom:12px">Thank you! Order #${esc(n)} is in.</h1>
+      <p class="lead" style="margin:0">${total != null ? `We received your payment of <b>${money(total)}</b>. ` : ''}A receipt is on its way${email ? ` to <b>${esc(email)}</b>` : ''}. Our team checks every file by hand before it goes to press, and we will email you when it ships.</p>${after}`;
+  };
+  const sid = qs('session_id');
+  if (qs('order')) done(qs('order'));
+  else if (!sid) $('#box').innerHTML = '<p style="margin:0">Nothing to confirm here. <a href="/shop/">Back to the shop</a></p>';
+  else {
+    let tries = 0;
+    const check = async () => {
+      try {
+        const r = await apiPost('confirm-order', { session_id: sid });
+        done(r.orderNumber, r.total, r.email);
+      } catch (e) {
+        if (++tries < 6 && /not complete/i.test(e.message)) return setTimeout(check, 2500);
+        $('#box').innerHTML = `<div class="notice warn">${esc(e.message)}</div><p style="margin:14px 0 0">If you were charged, your order is safe. Email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a> and we will confirm it for you.</p>`;
+      }
+    };
+    check();
+  }
+</script>
+</body>
+</html>

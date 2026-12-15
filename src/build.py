@@ -47,12 +47,12 @@ for p in POSTS:
 
 # ---------- Images: blog covers and share images ----------
 def cover_svg(art, seed):
-    tones = [('#E9EFFB', '#C9D7F2'), ('#DCE6F8', '#B9CBEE'), ('#EEF2FA', '#D2DDF3')]
+    tones = [('#ECEFF6', '#C9D7F2'), ('#E4E7EE', '#B9CBEE'), ('#EEF2FA', '#D2DDF3')]
     a, b = tones[seed % 3]
     inner = open(os.path.join(ROOT, 'assets', 'art', f'{art}.svg')).read()
     inner = re.sub(r'^<svg[^>]*>', '', inner).replace('</svg>', '')
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs>
-<rect width="800" height="450" fill="url(#bg)"/><path d="M560 0 H800 V450 H480 Z" fill="#133A8C" opacity=".1"/><svg x="160" y="30" width="480" height="390" viewBox="0 0 400 300">{inner}</svg></svg>'''
+<rect width="800" height="450" fill="url(#bg)"/><path d="M560 0 H800 V450 H480 Z" fill="#1446F5" opacity=".1"/><svg x="160" y="30" width="480" height="390" viewBox="0 0 400 300">{inner}</svg></svg>'''
 
 def og_png(name, title, art, kicker, photo=None):
     lines = textwrap.wrap(title, 26)[:4]
@@ -64,12 +64,12 @@ def og_png(name, title, art, kicker, photo=None):
     logo = re.sub(r'^<svg[^>]*>', '', logo).replace('</svg>', '')
     lvb = re.search(r'viewBox="([^"]+)"', open(os.path.join(ROOT, 'assets', 'rpg-logo-horizontal-reversed.svg')).read()).group(1)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#0A1F44"/><path d="M760 0 H1200 V630 H640 Z" fill="#133A8C"/>
+<rect width="1200" height="630" fill="#0B1220"/><path d="M760 0 H1200 V630 H640 Z" fill="#1446F5"/>
 <svg x="66" y="58" width="420" height="60" viewBox="{lvb}">{logo}</svg>
-<text x="72" y="214" font-family="Schibsted Grotesk" font-weight="700" font-size="26" fill="#8FB0FF">{esc(kicker)}</text>
+<text x="72" y="214" font-family="Schibsted Grotesk" font-weight="700" font-size="26" fill="#8FA8FF">{esc(kicker)}</text>
 <text x="72" y="290" font-family="Schibsted Grotesk" font-weight="800" font-size="{size}" fill="#FFFFFF">{tspans}</text>
 {f'<clipPath id="pc"><rect x="660" y="120" width="480" height="360" rx="8"/></clipPath><image href="{photo}" x="660" y="120" width="480" height="360" preserveAspectRatio="xMidYMid slice" clip-path="url(#pc)"/>' if photo else (f'<svg x="700" y="150" width="460" height="345" viewBox="0 0 400 300">{inner}</svg>' if inner else '')}
-<text x="72" y="572" font-family="Schibsted Grotesk" font-weight="500" font-size="26" fill="#C9D4EC">realtyprintgroup.com</text></svg>'''
+<text x="72" y="572" font-family="Schibsted Grotesk" font-weight="500" font-size="26" fill="#C9CFDB">realtyprintgroup.com</text></svg>'''
     os.makedirs(os.path.join(ROOT, 'assets', 'og'), exist_ok=True)
     src = f'/tmp/og-{name}.svg'
     open(src, 'w').write(svg)
@@ -116,7 +116,7 @@ HOME_FAQ = [
 home = f'''
 <section class="hero"><div class="container">
   <div>
-    <p class="kicker" style="color:#8FB0FF">Print for Canadian real estate professionals</p>
+    <p class="kicker" style="color:#8FA8FF">Print for Canadian real estate professionals</p>
     <h1>Real estate print that wins the <em>next</em> listing.</h1>
     <p class="lead">Business cards, signs, Just Listed postcards and feature sheets, printed on premium stocks and priced for agents. Built by a team that ran marketing inside a Canadian brokerage.</p>
     <div class="actions"><a class="btn light" href="/register/">Apply for agent pricing</a><a class="btn ghost-light" href="/shop/">Shop all products</a></div>
@@ -167,7 +167,7 @@ home = f'''
     <ul class="ticks"><li>Size and bleed checked against the product you chose</li><li>Resolution check for photos and headshots</li><li>Warnings when text sits too close to the trim</li><li>Front and back from one 2 page PDF, plus a free template for every size</li></ul>
   </div>
   <div class="cashback-visual">
-    <p style="margin:0;color:#8FB0FF;font-weight:600">File check</p>
+    <p style="margin:0;color:#8FA8FF;font-weight:600">File check</p>
     <div class="row"><span>Size is correct with bleed (3.75 × 2.25 in)</span><b style="color:#7DDBA9">Pass</b></div>
     <div class="row"><span>Resolution is great (300 DPI)</span><b style="color:#7DDBA9">Pass</b></div>
     <div class="row"><span>Phone number close to the trim edge</span><b style="color:#FFD27A">Check</b></div>
@@ -178,7 +178,7 @@ home = f'''
 <section class="section cb-section" id="cashback"><div class="container">
   <div class="cb-wrap">
     <div class="cb-copy">
-      <p class="kicker" style="color:#8FB0FF">Cashback calculator</p>
+      <p class="kicker" style="color:#8FA8FF">Cashback calculator</p>
       <div class="cb-two" aria-hidden="true">2%</div>
       <h2>back on every single order.</h2>
       <p>Every order you place puts 2% of your product total back in your wallet as credit. No points, no hoops, and shipping is free across Ontario. Slide to see what your print is worth to you.</p>
@@ -357,7 +357,7 @@ simple('/cashback/', '2% Cashback on Every Order', 'Earn 2% cashback on every re
 <section class="section"><div class="container split" style="align-items:start">
 <div class="prose"><h2>How it works</h2><ol><li>Place any order as usual.</li><li>When your order goes into production, 2% of what you paid for your products is added to your account as credit.</li><li>At checkout, tick "Use my cashback credit" to apply your balance. If your credit covers the whole order, there is nothing to pay.</li></ol>
 <h2>The fine print, in plain English</h2><ul><li>Cashback is calculated on the products you paid for, after any credit you used, before tax and shipping.</li><li>Credit has no cash value and can't be transferred, but it never sits idle: every order can use it.</li><li>If an order is cancelled, the cashback for that order is removed and any credit you used on it is returned.</li><li>You can see every credit and redemption in your account wallet.</li></ul></div>
-<div class="cashback-visual" style="background:var(--midnight)"><p style="margin:0;color:#8FB0FF;font-weight:600">Example</p><div class="row"><span>Order of postcards and signs</span><b>$500.00</b></div><div class="row"><span>Cashback earned</span><b>$10.00</b></div><div class="row"><span>Twelve orders like this</span><b>$120.00 credit</b></div></div>
+<div class="cashback-visual" style="background:var(--midnight)"><p style="margin:0;color:#8FA8FF;font-weight:600">Example</p><div class="row"><span>Order of postcards and signs</span><b>$500.00</b></div><div class="row"><span>Cashback earned</span><b>$10.00</b></div><div class="row"><span>Twelve orders like this</span><b>$120.00 credit</b></div></div>
 </div></section>''', [('2% cashback', None)])
 
 simple('/brokerage-pricing/', 'Brokerage and Team Pricing', 'Office pricing for real estate brokerages and teams: one account, consistent branding, special rates for every agent and 2% cashback on every order.',

@@ -1,5 +1,5 @@
 # Code-drawn product illustrations (placeholders until real photography is added)
-MID='#0A1F44'; DEEP='#133A8C'; SIG='#2F6BFF'; ICE='#E9EFFB'; W='#FFFFFF'; SKY='#DCE6F8'; GRASS='#C9D8EF'
+MID='#0B1220'; DEEP='#1446F5'; SIG='#4D74FF'; ICE='#ECEFF6'; W='#FFFFFF'; SKY='#E4E7EE'; GRASS='#D6DAE4'
 F="font-family=\"Arial Black, 'Helvetica Neue', Arial, sans-serif\" font-weight=\"900\""
 DEFS='''<defs>
 <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -33,8 +33,8 @@ def sign(x,y,s,word='JUST LISTED'):
     # coroplast sign on H stake with rider
     w=s; h=s*.7
     return f'''<g transform="translate({x} {y})">
-<rect x="{w*.12}" y="{h*.34}" width="8" height="{h*1.25}" fill="#7A8AA8"/><rect x="{w*.84}" y="{h*.34}" width="8" height="{h*1.25}" fill="#7A8AA8"/>
-<rect x="{w*.08}" y="{h*.34}" width="{w*.84}" height="8" fill="#7A8AA8"/>
+<rect x="{w*.12}" y="{h*.34}" width="8" height="{h*1.25}" fill="#7A8396"/><rect x="{w*.84}" y="{h*.34}" width="8" height="{h*1.25}" fill="#7A8396"/>
+<rect x="{w*.08}" y="{h*.34}" width="{w*.84}" height="8" fill="#7A8396"/>
 <g filter="url(#sh)"><rect x="0" y="{h*.42}" width="{w}" height="{h}" rx="6" fill="{MID}"/>
 <path d="M{w*.66} {h*.42} H{w} V{h*1.42} H{w*.52} Z" fill="{DEEP}"/>
 {mark(w*.07,h*.55,h*.36)}
@@ -72,7 +72,7 @@ def magnet(x,y,w,h,rot):
 <g fill="{ICE}">{''.join(f'<rect x="{14+(i%7)*((w-28)/7)+2}" y="{h*.46+(i//7)*h*.1}" width="{(w-28)/7-4}" height="{h*.08}" rx="2"/>' for i in range(35))}</g>
 <rect x="{14+3*((w-28)/7)+2}" y="{h*.46+2*h*.1}" width="{(w-28)/7-4}" height="{h*.08}" rx="2" fill="{SIG}"/></g>'''
 def banner(x,y,w,h):
-    return f'''<g transform="translate({x} {y})"><rect x="{w*.1}" y="{h-10}" width="{w*.8}" height="14" rx="6" fill="#7A8AA8"/>
+    return f'''<g transform="translate({x} {y})"><rect x="{w*.1}" y="{h-10}" width="{w*.8}" height="14" rx="6" fill="#7A8396"/>
 <g filter="url(#sh)"><rect x="0" y="0" width="{w}" height="{h}" fill="{MID}"/>
 <path d="M0 {h*.55} L{w} {h*.38} V{h} H0 Z" fill="{DEEP}"/>
 {mark(w*.18,h*.08,w*.64)}

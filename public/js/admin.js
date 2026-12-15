@@ -9,7 +9,7 @@ chrome('admin');
 const m = await requireLogin();
 if (!m) throw new Error('redirecting');
 if (!m.profile?.is_admin) {
-  $('#gate').innerHTML = '<div class="notice bad">This page is for Realty Print Group staff only.</div>';
+  $('#gate').innerHTML = '<div class="notice bad">This page is for EveryPrint staff only.</div>';
   throw new Error('not admin');
 }
 $('#app').classList.remove('hidden');
@@ -31,7 +31,7 @@ async function load() {
   ]);
   for (const r of [st, tiers, products, agents, orders, ledger, costs]) if (r.error) throw r.error;
   S.comm = comm.error ? [] : comm.data;
-  S.settings = st.data; S.tiers = tiers.data; S.products = products.data; S.agents = agents.data; S.orders = orders.data;
+  S.settings = st.data; S.tiers = tiers.data; S.products = products.data; S.agents = (agents.data || []).filter((a) => a.email || a.is_admin); S.orders = orders.data; // guest checkout sessions have no email, so they stay off the customer list
   S.balance = {};
   ledger.data.forEach((l) => (S.balance[l.agent_id] = round2((S.balance[l.agent_id] || 0) + Number(l.amount))));
   S.costs = Object.fromEntries(costs.data.map((c) => [c.order_item_id, Number(c.cost)]));
@@ -83,13 +83,13 @@ function drawDash() {
   const cashback = live.reduce((s, o) => s + Number(o.subtotal - o.credit_used) * Number(S.settings.cashback_pct) / 100, 0);
   $('#tab-dash').innerHTML = `
     <div class="grid cols-4" style="margin-bottom:28px">
-      <div class="card flat"><p class="muted small" style="margin:0">Agents waiting</p><div style="font-size:30px;font-weight:800">${pending.length}</div></div>
+      <div class="card flat"><p class="muted small" style="margin:0">Accounts to review</p><div style="font-size:30px;font-weight:800">${pending.length}</div></div>
       <div class="card flat"><p class="muted small" style="margin:0">Orders to send to SinaLite</p><div style="font-size:30px;font-weight:800">${toSend.length}</div></div>
       <div class="card flat"><p class="muted small" style="margin:0">Product sales this month</p><div style="font-size:30px;font-weight:800">${money(sales)}</div><p class="small muted" style="margin:0">before tax and shipping</p></div>
       <div class="card flat"><p class="muted small" style="margin:0">Gross profit this month</p><div style="font-size:30px;font-weight:800;color:var(--ok)">${money(sales - cost - cashback)}</div><p class="small muted" style="margin:0">after SinaLite cost and cashback</p></div>
     </div>
     <div class="grid cols-2">
-      <div><h3>Agents waiting for approval</h3>${pending.length ? agentTable(pending, true) : '<p class="muted">Nobody waiting.</p>'}</div>
+      <div><h3>Accounts waiting for review</h3>${pending.length ? agentTable(pending, true) : '<p class="muted">Nobody waiting.</p>'}</div>
       <div><h3>Paid orders to review and send</h3>${toSend.length ? orderTable(toSend) : '<p class="muted">All caught up.</p>'}</div>
     </div>`;
   bindAgentRows($('#tab-dash'));
@@ -103,7 +103,7 @@ function orderTable(list) {
     <thead><tr><th>Order</th><th>Agent</th><th>Date</th><th>Status</th><th class="num">Total</th><th></th></tr></thead>
     <tbody>${list.map((o) => `<tr>
       <td><b>#${o.order_number}</b><br><span class="small muted">${o.order_items.length} item${o.order_items.length === 1 ? '' : 's'}</span></td>
-      <td>${esc(o.profiles?.full_name || '')}<br><span class="small muted">${esc(o.profiles?.brokerage || '')}</span></td>
+      <td>${esc(o.profiles?.full_name || o.ship_name || '')}${o.profiles?.email ? '' : ' <span class="pill">Guest</span>'}<br><span class="small muted">${esc(o.profiles?.brokerage || o.ship_company || o.email || '')}</span></td>
       <td>${date(o.created_at)}</td>
       <td>${statusPill(o.status)}</td>
       <td class="num">${money(o.total)}</td>
@@ -120,7 +120,7 @@ function drawOrders() {
   $('#tab-orders').innerHTML = `
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
       <div class="seg">${filters.map(([k, l]) => `<button data-f="${k}" class="${orderFilter === k ? 'active' : ''}">${l} (${k === 'all' ? S.orders.length : S.orders.filter((o) => o.status === k).length})</button>`).join('')}</div>
-      <input type="text" id="osearch" placeholder="Search order #, agent or brokerage" value="${esc(orderSearch)}" style="max-width:320px">
+      <input type="text" id="osearch" placeholder="Search order #, customer or company" value="${esc(orderSearch)}" style="max-width:320px">
     </div>
     ${list.length ? orderTable(list) : '<p class="muted">No orders here.</p>'}`;
   $$('#tab-orders [data-f]').forEach((b) => b.addEventListener('click', () => { orderFilter = b.dataset.f; drawOrders(); }));
@@ -191,11 +191,11 @@ async function openOrder(id) {
         <div class="line total"><span>Paid</span><span>${money(o.total)}</span></div>
         <div class="line small"><span>Your SinaLite cost</span><span>${money(cost)}</span></div>
         <div class="line small"><span>Cashback ${Number(o.cashback_earned) > 0 ? 'given' : 'to give'}</span><span>${money(Number(o.cashback_earned) || round2((o.subtotal - o.credit_used) * S.settings.cashback_pct / 100))}</span></div>
-        ${o.paypal_capture_id ? `<p class="small muted" style="margin:0">PayPal capture ${esc(o.paypal_capture_id)}</p>` : ''}
+        ${(o.stripe_payment_intent || o.paypal_capture_id) ? `<p class="small muted" style="margin:0">Stripe payment ${esc(o.stripe_payment_intent || o.paypal_capture_id)}</p>` : ''}
       </div>
       <div class="card flat form" id="actions">
         ${o.status === 'paid' ? `
-          <p style="margin:0"><b>Next step:</b> place this order on SinaLite, then record it here. The agent's cashback is added when you do.</p>
+          <p style="margin:0"><b>Next step:</b> place this order on SinaLite, then record it here. Account holders get their 2% credit when you do.</p>
           <div><label for="sref">SinaLite order number</label><input id="sref" type="text" value="${esc(o.sinalite_order_ref || '')}"></div>
           <button class="btn" data-act="send">Mark as sent to SinaLite</button>` : ''}
         ${o.status === 'sent_to_sinalite' ? `
@@ -204,7 +204,7 @@ async function openOrder(id) {
           <div><label for="turl">Tracking link (optional)</label><input id="turl" type="text" value="${esc(o.tracking_url || '')}"></div>
           <button class="btn" data-act="ship">Mark as shipped</button>` : ''}
         ${o.status === 'shipped' ? `<p style="margin:0">Shipped ${date(o.shipped_at)}${o.tracking_number ? ` · Tracking ${esc(o.tracking_number)}` : ''}</p>` : ''}
-        ${o.status === 'pending_payment' ? '<p style="margin:0" class="muted">The agent started checkout but has not paid. Nothing to do.</p>' : ''}
+        ${o.status === 'pending_payment' ? '<p style="margin:0" class="muted">The customer started checkout but has not paid. Nothing to do.</p>' : ''}
         ${o.status !== 'cancelled' ? `<button class="btn secondary small" data-act="cancel" style="justify-self:start">Cancel order</button>` : `<p class="muted" style="margin:0">Cancelled ${date(o.cancelled_at)}</p>`}
       </div>
     </div>`, true);
@@ -216,14 +216,14 @@ async function openOrder(id) {
     const ev = { sent_to_sinalite: 'production', shipped: 'shipped', cancelled: 'cancelled' }[patch.status];
     let mailed = null;
     if (ev) { try { mailed = (await apiPost('notify-order', { order_id: o.id, event: ev })).ok; } catch { mailed = false; } }
-    toast(mailed === false ? `${msg} The email to the agent could not be sent.` : mailed ? `${msg} The agent was emailed.` : msg, mailed === false);
+    toast(mailed === false ? `${msg} The email to the customer could not be sent.` : mailed ? `${msg} The customer was emailed.` : msg, mailed === false);
     closeModal(); await refresh();
   };
   $('[data-act=send]')?.addEventListener('click', () => act({ status: 'sent_to_sinalite', sinalite_order_ref: $('#sref').value.trim() || null }, 'Sent to SinaLite. Cashback added.'));
   $('[data-act=ship]')?.addEventListener('click', () => act({ status: 'shipped', tracking_number: $('#track').value.trim() || null, tracking_url: $('#turl').value.trim() || null }, 'Marked as shipped'));
   $('[data-act=cancel]')?.addEventListener('click', () => {
     const paid = ['paid', 'sent_to_sinalite', 'shipped'].includes(o.status);
-    if (!window.confirm(`Cancel order #${o.order_number}?${paid ? ' Any cashback earned is reversed and credit used is returned. Remember to refund the payment in PayPal.' : ''}`)) return;
+    if (!window.confirm(`Cancel order #${o.order_number}?${paid ? ' Any cashback earned is reversed and credit used is returned. Remember to refund the payment in your Stripe dashboard.' : ''}`)) return;
     act({ status: 'cancelled' }, 'Order cancelled');
   });
 }
@@ -233,10 +233,10 @@ let agentFilter = 'pending', agentSearch = '';
 const tierName = (id) => S.tiers.find((t) => t.id === id)?.name || 'None';
 function agentTable(list, compact = false) {
   return `<div class="table-wrap"><table>
-    <thead><tr><th>Agent</th>${compact ? '' : '<th>RECO</th><th>Tier</th><th class="num">Credit</th>'}<th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Customer</th>${compact ? '' : '<th>City</th><th>Tier</th><th class="num">Credit</th>'}<th>Status</th><th></th></tr></thead>
     <tbody>${list.map((a) => `<tr>
       <td><b>${esc(a.full_name || '')}</b>${a.is_rep ? ' <span class="pill ok">Rep</span>' : ''}<br><span class="small muted">${esc(a.brokerage || '')} · ${esc(a.email || '')}</span>${a.referred_by ? `<br><span class="small" style="color:var(--deep)">Rep: ${esc(repName(a.referred_by))}</span>` : ''}</td>
-      ${compact ? '' : `<td>${esc(a.reco_number || '')}</td><td>${esc(tierName(a.tier_id))}${a.custom_discount_pct != null ? `<br><span class="small" style="color:var(--deep)">Special ${+a.custom_discount_pct}% off</span>` : ''}</td><td class="num">${money(S.balance[a.id] || 0)}</td>`}
+      ${compact ? '' : `<td>${esc(a.city || '')}</td><td>${esc(tierName(a.tier_id))}${a.custom_discount_pct != null ? `<br><span class="small" style="color:var(--deep)">Special ${+a.custom_discount_pct}% off</span>` : ''}</td><td class="num">${money(S.balance[a.id] || 0)}</td>`}
       <td>${a.is_admin ? '<span class="pill">Admin</span>' : `<span class="pill ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'bad' : 'warn'}">${esc(a.status)}</span>`}</td>
       <td style="white-space:nowrap">${a.status === 'pending' ? `<button class="btn small" data-approve="${a.id}">Approve</button> ` : ''}<button class="btn secondary small" data-agent="${a.id}">Edit</button></td>
     </tr>`).join('')}</tbody></table></div>`;
@@ -258,10 +258,10 @@ function drawAgents() {
   $('#tab-agents').innerHTML = `
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
       <div class="seg">${['pending', 'approved', 'rejected', 'all'].map((k) => `<button data-f="${k}" class="${agentFilter === k ? 'active' : ''}">${k[0].toUpperCase() + k.slice(1)} (${k === 'all' ? S.agents.length : S.agents.filter((a) => a.status === k).length})</button>`).join('')}</div>
-      <input type="text" id="asearch" placeholder="Search name, brokerage, email or RECO" value="${esc(agentSearch)}" style="max-width:320px">
+      <input type="text" id="asearch" placeholder="Search name, company or email" value="${esc(agentSearch)}" style="max-width:320px">
     </div>
-    <p class="small muted">Before approving, check the agent on the RECO public register at reco.on.ca.</p>
-    ${list.length ? agentTable(list) : '<p class="muted">No agents here.</p>'}`;
+    <p class="small muted">Accounts are approved automatically. Set an account to rejected to block it from ordering.</p>
+    ${list.length ? agentTable(list) : '<p class="muted">No accounts here.</p>'}`;
   $$('#tab-agents [data-f]').forEach((b) => b.addEventListener('click', () => { agentFilter = b.dataset.f; drawAgents(); }));
   $('#asearch').addEventListener('input', (e) => { agentSearch = e.target.value; clearTimeout(drawAgents.t); drawAgents.t = setTimeout(() => { drawAgents(); $('#asearch').focus(); }, 250); });
   bindAgentRows($('#tab-agents'));
@@ -273,7 +273,7 @@ async function openAgent(id) {
   const sp = Object.fromEntries((specials || []).map((s) => [s.product_id, s.markup_pct]));
   const theirOrders = S.orders.filter((o) => o.agent_id === id && o.status !== 'pending_payment');
   openModal(`
-    ${head(esc(a.full_name || a.email), `${esc(a.brokerage || '')} · RECO ${esc(a.reco_number || 'not given')} · ${esc(a.city || '')} · applied ${date(a.created_at)}`)}
+    ${head(esc(a.full_name || a.email), `${esc(a.brokerage || '')} · ${esc(a.city || '')} · applied ${date(a.created_at)}`)}
     <div class="form">
       <p class="small" style="margin:0"><a href="mailto:${esc(a.email)}">${esc(a.email)}</a> · ${esc(a.phone || '')} · ${theirOrders.length} orders · ${money(theirOrders.reduce((s, o) => s + Number(o.subtotal), 0))} lifetime</p>
       <div class="row">
@@ -281,12 +281,12 @@ async function openAgent(id) {
         <div><label for="a-tier">Pricing tier</label><select id="a-tier"><option value="">None (list price)</option>${S.tiers.map((t) => `<option value="${t.id}" ${a.tier_id === t.id ? 'selected' : ''}>${esc(t.name)} (${+t.discount_pct}% off)</option>`).join('')}</select></div>
       </div>
       <div class="row">
-        <div><label for="a-disc">Special discount for this agent (% off list)</label><input id="a-disc" type="number" min="0" max="90" step="0.5" value="${a.custom_discount_pct ?? ''}" placeholder="Leave blank to use the tier"><div class="help">Replaces the tier discount on everything.</div></div>
+        <div><label for="a-disc">Special discount for this customer (% off list)</label><input id="a-disc" type="number" min="0" max="90" step="0.5" value="${a.custom_discount_pct ?? ''}" placeholder="Leave blank to use the tier"><div class="help">Replaces the tier discount on everything.</div></div>
         <div><label for="a-note">Private note</label><input id="a-note" type="text" value="${esc(a.admin_note || '')}"></div>
       </div>
       <details>
         <summary style="cursor:pointer;font-weight:700">Special price on specific products</summary>
-        <p class="small muted">Set a markup on your SinaLite cost for this agent only. It replaces their discount for that product. Leave blank for normal pricing.</p>
+        <p class="small muted">Set a markup on your SinaLite cost for this customer only. It replaces their discount for that product. Leave blank for normal pricing.</p>
         <div class="table-wrap"><table><thead><tr><th>Product</th><th>List markup</th><th>Special markup %</th></tr></thead><tbody>
         ${S.products.map((p) => `<tr><td>${esc(p.name)}</td><td>${p.default_markup_pct ?? S.settings.default_markup_pct}%</td><td><input type="number" step="0.5" min="0" data-sp="${p.id}" value="${sp[p.id] ?? ''}" style="max-width:140px"></td></tr>`).join('')}
         </tbody></table></div>
@@ -301,7 +301,7 @@ async function openAgent(id) {
       <div class="card flat">
         <p style="margin:0 0 8px"><b>Sales rep</b></p>
         <div class="row">
-          <div><label for="a-rep">Agent brought in by</label><select id="a-rep"><option value="">Nobody (no commission)</option>${S.agents.filter((r) => r.is_rep && r.id !== a.id).map((r) => `<option value="${r.id}" ${a.referred_by === r.id ? 'selected' : ''}>${esc(r.full_name || r.email)}</option>`).join('')}</select><div class="help">That rep earns their commission on this agent's future orders.</div></div>
+          <div><label for="a-rep">Customer brought in by</label><select id="a-rep"><option value="">Nobody (no commission)</option>${S.agents.filter((r) => r.is_rep && r.id !== a.id).map((r) => `<option value="${r.id}" ${a.referred_by === r.id ? 'selected' : ''}>${esc(r.full_name || r.email)}</option>`).join('')}</select><div class="help">That rep earns their commission on this agent's future orders.</div></div>
           <div><label><input type="checkbox" id="a-isrep" ${a.is_rep ? 'checked' : ''}> This person is a sales rep</label><div class="help">Reps can approve agents and see their own commission on /rep/.</div></div>
         </div>
         <div class="row" id="a-repfields" style="${a.is_rep ? '' : 'display:none'}">
@@ -348,7 +348,7 @@ async function openAgent(id) {
     }
     let note = 'Saved';
     if (newStatus !== a.status && (newStatus === 'approved' || newStatus === 'rejected')) {
-      note = (await emailAgentStatus(id)) ? `Saved, and we emailed ${newStatus === 'approved' ? 'their approval' : 'the decline'} to the agent.` : 'Saved, but the email to the agent could not be sent.';
+      note = (await emailAgentStatus(id)) ? `Saved, and we emailed ${newStatus === 'approved' ? 'their approval' : 'the decline'} to the customer.` : 'Saved, but the email to the agent could not be sent.';
     }
     toast(note); closeModal(); await refresh();
   });
@@ -365,9 +365,9 @@ function repTotals(id) {
 function drawReps() {
   const reps = S.agents.filter((a) => a.is_rep);
   $('#tab-reps').innerHTML = `
-    <p class="small muted">To add a rep, have them create an account on the site, then open them in the Agents tab and tick "This person is a sales rep". Commission is a share of your profit (product sales minus SinaLite cost and the agent's cashback), added when an order is marked sent to SinaLite and reversed if it is cancelled.</p>
+    <p class="small muted">To add a rep, have them create an account on the site, then open them in the Customers tab and tick "This person is a sales rep". Commission is a share of your profit (product sales minus SinaLite cost and the customer's 2% credit), added when an order is marked sent to SinaLite and reversed if it is cancelled.</p>
     ${reps.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>Rep</th><th>Code</th><th class="num">Rate</th><th class="num">Agents</th><th class="num">Earned</th><th class="num">Paid</th><th class="num">Owing</th><th></th></tr></thead>
+      <thead><tr><th>Rep</th><th>Code</th><th class="num">Rate</th><th class="num">Customers</th><th class="num">Earned</th><th class="num">Paid</th><th class="num">Owing</th><th></th></tr></thead>
       <tbody>${reps.map((r) => { const t = repTotals(r.id); const n = S.agents.filter((a) => a.referred_by === r.id); return `<tr>
         <td><b>${esc(r.full_name || '')}</b><br><span class="small muted">${esc(r.email || '')}</span></td>
         <td>${esc(r.rep_code || '')}</td><td class="num">${+r.rep_commission_pct}%</td>
@@ -646,7 +646,7 @@ function drawPricing() {
       </div>
       <div class="card">
         <h3>Pricing tiers</h3>
-        <p class="small muted">A tier is a % off the list price. New agents start on the first tier named “Standard”.</p>
+        <p class="small muted">A tier is a % off the list price. New accounts start on the first tier named “Standard”.</p>
         <div class="table-wrap"><table><thead><tr><th>Name</th><th>% off list</th><th>Agents</th><th></th></tr></thead><tbody>
           ${S.tiers.map((t) => `<tr><td><input type="text" data-tn="${t.id}" value="${esc(t.name)}" style="min-height:38px"></td><td><input type="number" step="0.5" min="0" max="90" data-td="${t.id}" value="${t.discount_pct}" style="width:100px;min-height:38px"></td><td>${S.agents.filter((a) => a.tier_id === t.id).length}</td><td><button class="btn secondary small" data-tdel="${t.id}" aria-label="Delete tier">✕</button></td></tr>`).join('')}
         </tbody></table></div>
@@ -696,7 +696,7 @@ function drawPricing() {
   });
   $$('[data-tdel]').forEach((b) => b.addEventListener('click', async () => {
     const n = S.agents.filter((a) => a.tier_id === b.dataset.tdel).length;
-    if (!window.confirm(n ? `${n} agents use this tier. They will pay list price until you move them. Delete it?` : 'Delete this tier?')) return;
+    if (!window.confirm(n ? `${n} accounts use this tier. They will pay list price until you move them. Delete it?` : 'Delete this tier?')) return;
     const { error } = await db.from('pricing_tiers').delete().eq('id', b.dataset.tdel);
     if (error) return toast(error.message, true);
     await refresh();

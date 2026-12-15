@@ -10,8 +10,7 @@ $('#hello').textContent = `Hi ${(profile.full_name || '').split(' ')[0] || 'ther
 $('#sub').textContent = [profile.brokerage, profile.email].filter(Boolean).join(' · ');
 $('#logout').addEventListener('click', signOut);
 
-if (profile.status === 'pending') $('#banner').innerHTML = '<div class="notice warn">Thanks for applying! Your account is being reviewed. We will email you as soon as you are approved, usually within one business day.</div>';
-if (profile.status === 'rejected') $('#banner').innerHTML = `<div class="notice bad">We could not approve this account. If you think this is a mistake, email <a href="mailto:hello@realtyprintgroup.com">hello@realtyprintgroup.com</a>.</div>`;
+if (profile.status === 'rejected') $('#banner').innerHTML = `<div class="notice bad">This account cannot place orders right now. If you think this is a mistake, email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</div>`;
 const thanks = qs('thanks');
 
 const [{ data: orders }, { data: balance }, { data: ledger }] = await Promise.all([
@@ -28,8 +27,8 @@ if (thanks) {
 }
 
 $('#stats').innerHTML = `
-  <div class="card flat"><p class="muted small" style="margin:0">Cashback available</p><div style="font-size:30px;font-weight:800;color:var(--deep)">${money(balance)}</div></div>
-  <div class="card flat"><p class="muted small" style="margin:0">Cashback earned all time</p><div style="font-size:30px;font-weight:800">${money(lifetime)}</div></div>
+  <div class="card flat"><p class="muted small" style="margin:0">Credit available</p><div style="font-size:30px;font-weight:800;color:var(--deep)">${money(balance)}</div></div>
+  <div class="card flat"><p class="muted small" style="margin:0">Credit earned all time</p><div style="font-size:30px;font-weight:800">${money(lifetime)}</div></div>
   <div class="card flat"><p class="muted small" style="margin:0">Orders</p><div style="font-size:30px;font-weight:800">${visible.length}</div></div>`;
 
 // Orders
@@ -44,7 +43,7 @@ $('#tab-orders').innerHTML = visible.length ? `
       <td class="num">${money(o.total)}</td>
       <td><button class="btn secondary small" data-order="${o.id}">View</button></td>
     </tr>`).join('')}</tbody>
-  </table></div>` : `<div class="card"><p>No orders yet.</p>${profile.status === 'approved' ? '<a class="btn" href="/shop/">Start an order</a>' : ''}</div>`;
+  </table></div>` : `<div class="card"><p>No orders yet.</p><a class="btn" href="/shop/">Start an order</a></div>`;
 
 $$('[data-order]').forEach((b) => b.addEventListener('click', () => openOrder(visible.find((o) => o.id === b.dataset.order))));
 
