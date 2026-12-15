@@ -61,7 +61,7 @@ def hanger(x,y,w,h,rot):
 <path d="M0 0 H{w} V{h} H0 Z M{w/2} {w*.32} m-{r} 0 a{r} {r} 0 1 0 {2*r} 0 a{r} {r} 0 1 0 -{2*r} 0" fill="{MID}" fill-rule="evenodd"/>
 <path d="M{w/2-6} {w*.32+r} L{w/2-r*.6} {w*.32+r*1.8} H{w/2+r*.6} L{w/2+6} {w*.32+r} Z" fill="{MID}" opacity="0"/>
 <rect x="0" y="{h*.42}" width="{w}" height="{h*.58}" fill="{DEEP}"/>
-<text x="{w/2}" y="{h*.52}" {F} font-size="{w*.1}" fill="{W}" text-anchor="middle">OPEN HOUSE</text>
+<text x="{w/2}" y="{h*.52}" {F} font-size="{w*.1}" fill="{W}" text-anchor="middle">WE'RE OPEN</text>
 <rect x="{w*.12}" y="{h*.58}" width="{w*.76}" height="{h*.16}" fill="{SKY}"/>
 {lines(w*.12,h*.78,w*.7,3,12,W,.55,5)}
 <rect x="{w*.12}" y="{h*.92}" width="{w*.4}" height="10" rx="4" fill="{SIG}"/></g>'''
@@ -90,8 +90,8 @@ def box(x,y,s):
 bg=lambda w,h: ''
 out={}
 out['business-cards']=svg(400,300, card(70,120,190,110,-12,False)+card(140,95,190,110,-4)+card(120,150,190,110,6), 'Stack of business cards')
-out['postcards']=svg(400,300, postcard(60,70,250,170,-6,'JUST SOLD')+postcard(100,95,250,170,4), 'Just Listed postcards')
-out['signs']=svg(400,300, sign(100,40,200,'FOR SALE'), 'Real estate lawn sign with rider')
+out['postcards']=svg(400,300, postcard(60,70,250,170,-6,'20% OFF')+postcard(100,95,250,170,4,'NOW OPEN'), 'Postcards')
+out['signs']=svg(400,300, sign(100,40,200,'OPEN'), 'Lawn sign')
 out['feature-sheets']=svg(400,300, sheet(95,40,150,200,-7)+sheet(165,55,150,200,5), 'Listing feature sheets')
 out['door-hangers']=svg(400,300, hanger(120,30,100,240,-6)+hanger(190,40,100,240,5), 'Open house door hangers')
 out['magnets']=svg(400,300, magnet(95,70,210,160,-5), 'Calendar magnet')

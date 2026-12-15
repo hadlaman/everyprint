@@ -22,16 +22,17 @@ ART = {c[0]: c[4] for c in CATS}
 PHOTOS = os.path.join(ROOT, 'assets', 'photos')
 # Photo slots: key -> (SEO file name without extension, alt text)
 PHOTO = {
-    'hero': ('realty-print-group-real-estate-sign-business-cards-postcards', 'Real estate lawn sign in front of a modern Canadian home, with business cards and a postcard printed by Realty Print Group'),
-    'cat-business-cards': ('realty-print-group-real-estate-business-cards', 'Thick navy real estate business cards fanned out on a marble desk with a pen and house keys'),
-    'cat-real-estate-postcards': ('realty-print-group-just-listed-postcards-mailbox', 'Just Listed real estate postcards with a home photo in a modern mailbox'),
-    'cat-real-estate-signs': ('realty-print-group-real-estate-lawn-sign-rider', 'Real estate coroplast lawn sign with a blue rider on a front lawn in autumn'),
-    'cat-feature-sheets-brochures': ('realty-print-group-listing-feature-sheets-brochures', 'Listing feature sheets and a folded real estate brochure on a kitchen island'),
-    'cat-door-hangers': ('realty-print-group-open-house-door-hanger', 'Open house door hanger with a home photo hanging on the brass handle of a navy front door'),
-    'cat-magnets-calendars': ('realty-print-group-real-estate-calendar-magnet', 'Real estate calendar magnet on a stainless steel fridge'),
-    'cat-banners-displays': ('realty-print-group-open-house-retractable-banner', 'Retractable banner stand in the foyer of a home during an open house'),
-    'cat-brokerage-team-printing': ('realty-print-group-brokerage-team-print-order', 'Brokerage print order: branded boxes and bundled business cards on an office desk'),
-    'home-brokerage': ('realty-print-group-print-order-delivery-box', 'Realty Print Group delivery box with business cards, postcards and a rolled banner'),
+    'hero': ('everyprint-print-order-delivery-box', 'An EveryPrint order unboxed: business cards, flyers and printed pieces packed in a shipping box'),
+    'cat-business-cards': ('everyprint-real-estate-business-cards', 'Thick navy business cards fanned out on a marble desk with a pen and keys'),
+    'cat-flyers-brochures': ('everyprint-listing-feature-sheets-brochures', 'Printed flyers and a folded brochure on a kitchen island'),
+    'cat-banners-displays': ('everyprint-open-house-retractable-banner', 'Retractable pull up banner standing in a bright entryway'),
+    'cat-magnets-calendars': ('everyprint-real-estate-calendar-magnet', 'Branded calendar magnet on a stainless steel fridge'),
+    'cat-stationery': ('everyprint-brokerage-team-print-order', 'Branded boxes and bundled business cards on an office desk'),
+    'home-team': ('everyprint-brokerage-team-print-order', 'A team print order: branded boxes and bundled business cards on an office desk'),
+    're-hero': ('everyprint-real-estate-sign-business-cards-postcards', 'Real estate lawn sign in front of a modern Canadian home, with business cards and a postcard'),
+    're-postcards': ('everyprint-just-listed-postcards-mailbox', 'Just Listed postcards with a home photo in a modern mailbox'),
+    're-signs': ('everyprint-real-estate-lawn-sign-rider', 'Coroplast lawn sign with a rider on a front lawn in autumn'),
+    're-doorhangers': ('everyprint-open-house-door-hanger', 'Open house door hanger on the handle of a navy front door'),
 }
 def pic(key, fallback, alt=''):
     # Use the real photo when it exists, otherwise the drawn illustration
@@ -60,16 +61,16 @@ def og_png(name, title, art, kicker, photo=None):
     tspans = ''.join(f'<tspan x="72" dy="{0 if i == 0 else size * 1.12}">{esc(l)}</tspan>' for i, l in enumerate(lines))
     inner = open(os.path.join(ROOT, 'assets', 'art', f'{art}.svg')).read() if art else ''
     inner = re.sub(r'^<svg[^>]*>', '', inner).replace('</svg>', '')
-    logo = open(os.path.join(ROOT, 'assets', 'rpg-logo-horizontal-reversed.svg')).read()
+    logo = open(os.path.join(ROOT, 'assets', 'ep-logo-horizontal-reversed.svg')).read()
+    lvb = re.search(r'viewBox="([^"]+)"', logo).group(1)
     logo = re.sub(r'^<svg[^>]*>', '', logo).replace('</svg>', '')
-    lvb = re.search(r'viewBox="([^"]+)"', open(os.path.join(ROOT, 'assets', 'rpg-logo-horizontal-reversed.svg')).read()).group(1)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#0B1220"/><path d="M760 0 H1200 V630 H640 Z" fill="#1446F5"/>
-<svg x="66" y="58" width="420" height="60" viewBox="{lvb}">{logo}</svg>
-<text x="72" y="214" font-family="Schibsted Grotesk" font-weight="700" font-size="26" fill="#8FA8FF">{esc(kicker)}</text>
-<text x="72" y="290" font-family="Schibsted Grotesk" font-weight="800" font-size="{size}" fill="#FFFFFF">{tspans}</text>
+<rect width="1200" height="630" fill="#0B1220"/><rect x="0" y="606" width="1200" height="24" fill="#1446F5"/><rect x="0" y="606" width="120" height="24" fill="#E6007E"/>
+<svg x="68" y="56" width="320" height="64" viewBox="{lvb}">{logo}</svg>
+<text x="72" y="214" font-family="Inter Tight" font-weight="700" font-size="26" fill="#8FA8FF">{esc(kicker)}</text>
+<text x="72" y="290" font-family="Inter Tight" font-weight="800" font-size="{size}" fill="#FFFFFF">{tspans}</text>
 {f'<clipPath id="pc"><rect x="660" y="120" width="480" height="360" rx="8"/></clipPath><image href="{photo}" x="660" y="120" width="480" height="360" preserveAspectRatio="xMidYMid slice" clip-path="url(#pc)"/>' if photo else (f'<svg x="700" y="150" width="460" height="345" viewBox="0 0 400 300">{inner}</svg>' if inner else '')}
-<text x="72" y="572" font-family="Schibsted Grotesk" font-weight="500" font-size="26" fill="#C9CFDB">realtyprintgroup.com</text></svg>'''
+<text x="72" y="572" font-family="Inter Tight" font-weight="500" font-size="26" fill="#C9CFDB">everyprint.ca</text></svg>'''
     os.makedirs(os.path.join(ROOT, 'assets', 'og'), exist_ok=True)
     src = f'/tmp/og-{name}.svg'
     open(src, 'w').write(svg)
@@ -82,13 +83,12 @@ for i, p in enumerate(POSTS):
     p['og'] = og_png('post-' + p['slug'], p['title'].split(':')[0], p['art'], p['cat'])
 for c in CATS:
     ph = os.path.join(PHOTOS, PHOTO[('cat-' + c[0])][0] + '.jpg') if ('cat-' + c[0]) in PHOTO and os.path.exists(os.path.join(PHOTOS, PHOTO['cat-' + c[0]][0] + '.jpg')) else None
-    og_png('cat-' + c[0], c[2], c[4], 'Print for real estate agents', ph)
-_hp = os.path.join(PHOTOS, PHOTO['hero'][0] + '.jpg')
-og_png('og-default', 'Real estate print, priced for agents', 'business-cards', 'Agent pricing and 2% cashback', _hp if os.path.exists(_hp) else None)
+    og_png('cat-' + c[0], c[2], c[4], 'Print for every business', None)
+og_png('og-default', 'Print for every business', 'business-cards', 'Prices online, free shipping in Ontario', None)
+og_png('real-estate', 'Real estate print, made easy', 'signs', 'For agents, teams and brokerages', os.path.join(PHOTOS, PHOTO['hero'][0] + '.jpg'))
 og_png('tools', 'Free calculators for Canadian agents', 'brokerage', 'Free tools')
 og_png('freebies', 'Free printables for real estate agents', 'feature-sheets', 'Freebies')
-subprocess.run(['rsvg-convert', '-w', '180', '-h', '180', '-b', '#FFFFFF', os.path.join(ROOT, 'assets', 'rpg-mark.svg'), '-o', os.path.join(ROOT, 'assets', 'apple-touch-icon.png')], check=True)
-subprocess.run(['rsvg-convert', '-w', '600', os.path.join(ROOT, 'assets', 'rpg-logo-stacked.svg'), '-o', os.path.join(ROOT, 'assets', 'rpg-logo-stacked.png')], check=True)
+# Logo, favicon and app icon files are made by src/brand/overprint.py
 
 def post_card(p, h='h3'):
     return f'''<a class="post-card" href="/blog/{p['slug']}/" data-cat="{esc(p['cat'])}" data-text="{esc((p['title'] + ' ' + p['desc'] + ' ' + p['cat']).lower())}">
@@ -105,57 +105,57 @@ CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="cur
 
 # ---------- Home ----------
 HOME_FAQ = [
-    ('Who can order from Realty Print Group?', 'We print for licensed real estate professionals across Canada: agents, teams and brokerages. Apply once with your brokerage and registration number, and your pricing unlocks as soon as you are approved, usually within one business day.'),
-    ('How does the 2% cashback work?', 'Every time an order goes into production, 2% of what you paid for your products is added to your account as credit. Use it at checkout on any future order. See <a href="/cashback/">how cashback works</a>.'),
+    ('Who can order from EveryPrint?', 'Anyone. Businesses, non profits, teams, event organisers and real estate agents all order from us. Prices are on every product, and you can check out as a guest without making an account.'),
+    ('Do I need an account?', 'No. Guest checkout works on every order. A free account is optional and gives you 2% back as credit on every order, your order history and faster checkout. See <a href="/cashback/">how the 2% back works</a>.'),
     ('What if my file isn\'t print ready?', 'Our proof tool checks size, bleed, resolution and the safe zone the moment you upload, and shows you exactly where your piece will be trimmed. Our team reviews every order again before it goes to press.'),
-    ('Do you offer brokerage or team pricing?', 'Yes. We set up office pricing that applies to every agent on your team, and every agent still earns their own cashback. See <a href="/brokerage-pricing/">brokerage pricing</a>.'),
-    ('Is shipping really free?', 'Yes, anywhere in Ontario, on every order with no minimum. Outside Ontario we charge one flat shipping fee per order, shown at checkout before you pay. Either way, the price you see is the price you pay, plus tax.'),
-    ('Where do you ship?', 'Everywhere in Canada, to your office, home or brokerage. Shipping is free anywhere in Ontario, and orders going outside Ontario pay one flat fee per order. Turnaround is shown on every option before you order.'),
-    ('Can I see prices before I apply?', 'Pricing is reserved for approved real estate professionals, which is how we keep it sharp. Applying takes about two minutes.'),
+    ('Do you offer business or bulk pricing?', 'Yes. For teams, franchises and regular large orders we set up business pricing on one account. See <a href="/business-pricing/">business pricing</a>.'),
+    ('Is shipping really free?', 'Yes, anywhere in Ontario, on every order with no minimum. Outside Ontario we charge one flat shipping fee per order, shown at checkout before you pay.'),
+    ('How do I pay?', 'By credit or debit card, Apple Pay or Google Pay, through Stripe\'s secure checkout. We never see your card number.'),
+    ('Where are you based?', 'EveryPrint Inc. is based in Guelph, Ontario, and ships across Canada.'),
 ]
 home = f'''
 <section class="hero"><div class="container">
   <div>
-    <p class="kicker" style="color:#8FA8FF">Print for Canadian real estate professionals</p>
-    <h1>Real estate print that wins the <em>next</em> listing.</h1>
-    <p class="lead">Business cards, signs, Just Listed postcards and feature sheets, printed on premium stocks and priced for agents. Built by a team that ran marketing inside a Canadian brokerage.</p>
-    <div class="actions"><a class="btn light" href="/register/">Apply for agent pricing</a><a class="btn ghost-light" href="/shop/">Shop all products</a></div>
-    <div class="proof-points"><span>{CHECK}Agent only pricing</span><span>{CHECK}2% back on every order</span><span>{CHECK}Every file checked twice</span><span>{CHECK}Free shipping across Ontario</span></div>
+    <p class="kicker">Print for every business</p>
+    <h1>Print that makes your business look <em>established</em>.</h1>
+    <p class="lead">Business cards, flyers, postcards, signs and banners on premium stocks. See your price on every option, check your file instantly and order in minutes, no account needed.</p>
+    <div class="actions"><a class="btn" href="/shop/">Shop all products</a><a class="btn secondary" href="/shop/?wizard=1">Help me choose</a></div>
+    <div class="proof-points"><span>{CHECK}Prices for everyone</span><span>{CHECK}Every file checked twice</span><span>{CHECK}Free shipping in Ontario</span><span>{CHECK}2% back with a free account</span></div>
   </div>
-  <div class="hero-art"><a class="cb-badge" href="#cashback" aria-label="2% cashback on every order"><b>2%</b><span>back on<br>every order</span></a><img class="{'photo' if pic('hero', '')[1] else ''}" src="{pic('hero', '/assets/art/hero.svg')[0]}" alt="{esc(pic('hero', '', 'A real estate lawn sign with a Just Listed rider, a Just Sold postcard and business cards')[1])}" width="1500" height="1001" fetchpriority="high"></div>
+  <div class="hero-art"><img class="photo" src="{pic('hero', '/assets/art/hero.svg')[0]}" alt="{esc(pic('hero', '', 'Printed business cards and flyers')[1])}" width="1500" height="1001" fetchpriority="high"></div>
 </div></section>
 
-<section class="strip" aria-label="Why agents choose us"><div class="container">
-  <div class="item"><b>2% cashback</b><span>On every order, as credit for the next one</span></div>
-  <div class="item"><b>Brokerage rates</b><span>Office and team pricing on one account</span></div>
-  <div class="item"><b>Instant proof check</b><span>Size, bleed and resolution checked on upload</span></div>
+<section class="strip" aria-label="Why businesses choose EveryPrint"><div class="container">
+  <div class="item"><b>Prices up front</b><span>On every size, stock and quantity</span></div>
+  <div class="item"><b>Guest checkout</b><span>Order in minutes, no account needed</span></div>
+  <div class="item"><b>Instant proof check</b><span>Size, bleed and resolution on upload</span></div>
   <div class="item"><b>Free shipping</b><span>On every order, anywhere in Ontario</span></div>
 </div></section>
 
 <section class="section"><div class="container">
-  <div class="section-head"><div><p class="kicker">Print products</p><h2>Everything a listing needs, from first impression to Just Sold.</h2></div><div style="display:flex;gap:18px;flex-wrap:wrap"><a class="textlink" href="/shop/?wizard=1">Not sure what to order? Take the quiz</a><a class="textlink" href="/shop/">Shop all products</a></div></div>
+  <div class="section-head"><div><p class="kicker">Products</p><h2>Everything your business prints, in one place.</h2></div><div style="display:flex;gap:18px;flex-wrap:wrap"><a class="textlink" href="/shop/?wizard=1">Not sure what to order? Take the quiz</a><a class="textlink" href="/shop/">Shop all products</a></div></div>
   <div class="grid cols-4">{''.join(cat_card(c) for c in CATS)}</div>
 </div></section>
 
 <section class="section bg-mist"><div class="container split">
   <div>
-    <p class="kicker">Built inside a brokerage</p>
-    <h2>We have sat on your side of the desk.</h2>
-    <p>Before Realty Print Group, our team ran marketing for a real estate brokerage. We designed feature sheets the night before a listing launched, rushed sign riders the morning of an open house and watched agents overpay for print that didn't look like their brand.</p>
-    <p>So we built the print shop we always wanted: agent pricing, files checked before they print, and a reward for being loyal.</p>
-    <ul class="ticks"><li>Pricing reserved for real estate professionals, with brokerage rates for teams</li><li>Every order proofed by software the moment you upload, then by a person before press</li><li>2% back on every order as credit toward the next one</li><li>Free tools, templates and guides that make your marketing easier</li></ul>
+    <p class="kicker">Built by marketers</p>
+    <h2>We know what print has to do for you.</h2>
+    <p>EveryPrint is run by a team that has spent years on the other side of the counter, running marketing for busy Ontario businesses. We have rushed signs the morning of an event, redone menus with a typo in the phone number and watched good businesses overpay for print that did not look like them.</p>
+    <p>So we built the print shop we always wanted: clear prices, files checked before they print, real people who answer and a reward for coming back.</p>
+    <ul class="ticks"><li>Prices on every option, for everyone</li><li>Every order proofed by software when you upload, then by a person before press</li><li>2% back as credit on every order with a free account</li><li>Business pricing for teams, franchises and repeat orders</li></ul>
     <a class="btn" href="/about/">Our story</a>
   </div>
-  <div><img src="{pic('home-brokerage', '/assets/art/brokerage.svg')[0]}" alt="{esc(pic('home-brokerage', '', 'Boxed print order with business cards')[1])}" width="1200" height="900" loading="lazy" style="width:100%;height:auto;border-radius:6px"></div>
+  <div><img src="{pic('home-team', '/assets/art/brokerage.svg')[0]}" alt="{esc(pic('home-team', '', 'Boxed print order with business cards')[1])}" width="1200" height="900" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
 </div></section>
 
 <section class="section"><div class="container">
-  <div class="section-head"><div><p class="kicker">How it works</p><h2>From upload to your doorstep in four steps.</h2></div><a class="textlink" href="/how-it-works/">Full details</a></div>
+  <div class="section-head"><div><p class="kicker">How it works</p><h2>From upload to your door in four steps.</h2></div><a class="textlink" href="/how-it-works/">Full details</a></div>
   <div class="steps-row">
-    <div><h3>Apply once</h3><p>Tell us your brokerage and registration number. Once approved, your agent pricing unlocks.</p></div>
-    <div><h3>Choose and upload</h3><p>Pick your product, size, stock and quantity, then drop in your PDF or image.</p></div>
+    <div><h3>Choose</h3><p>Pick your product, size, stock and quantity. Your price updates as you go.</p></div>
+    <div><h3>Upload</h3><p>Drop in your PDF or image, or start from our free template for that size.</p></div>
     <div><h3>Approve your proof</h3><p>Our proof tool checks your file and shows exactly how it will be trimmed.</p></div>
-    <div><h3>We print and ship</h3><p>Pay securely, we check it again, then it goes to press and ships to you.</p></div>
+    <div><h3>We print and ship</h3><p>Pay securely, we check it again by hand, then it goes to press and ships to you.</p></div>
   </div>
 </div></section>
 
@@ -163,8 +163,8 @@ home = f'''
   <div>
     <p class="kicker">The proof tool</p>
     <h2>See problems before you pay for them.</h2>
-    <p>Upload a PDF, JPG or PNG and our proof tool checks it instantly. It flags a missing bleed, a blurry photo or a phone number too close to the edge, then shows a preview of exactly how your piece will be trimmed.</p>
-    <ul class="ticks"><li>Size and bleed checked against the product you chose</li><li>Resolution check for photos and headshots</li><li>Warnings when text sits too close to the trim</li><li>Front and back from one 2 page PDF, plus a free template for every size</li></ul>
+    <p>Upload a PDF, JPG or PNG and our proof tool checks it instantly. It flags a missing bleed, a blurry logo or a phone number too close to the edge, then shows a preview of exactly how your piece will be trimmed.</p>
+    <ul class="ticks"><li>Size and bleed checked against the product you chose</li><li>Resolution check for photos and logos</li><li>Warnings when text sits too close to the trim</li><li>Front and back from one 2 page PDF, plus a free template for every size</li></ul>
   </div>
   <div class="cashback-visual">
     <p style="margin:0;color:#8FA8FF;font-weight:600">File check</p>
@@ -178,15 +178,15 @@ home = f'''
 <section class="section cb-section" id="cashback"><div class="container">
   <div class="cb-wrap">
     <div class="cb-copy">
-      <p class="kicker" style="color:#8FA8FF">Cashback calculator</p>
+      <p class="kicker">Free account perk</p>
       <div class="cb-two" aria-hidden="true">2%</div>
       <h2>back on every single order.</h2>
-      <p>Every order you place puts 2% of your product total back in your wallet as credit. No points, no hoops, and shipping is free across Ontario. Slide to see what your print is worth to you.</p>
-      <div class="cb-chips" role="group" aria-label="Example agents">
-        <button type="button" data-cb="150">New agent</button>
-        <button type="button" data-cb="600" class="on">Busy solo agent</button>
-        <button type="button" data-cb="1500">Farming every month</button>
-        <button type="button" data-cb="4000">Team or brokerage</button>
+      <p>Create a free account and every order puts 2% of your product total back in your account as credit for the next one. No points, no hoops. Slide to see what your print is worth to you.</p>
+      <div class="cb-chips" role="group" aria-label="Example businesses">
+        <button type="button" data-cb="150">Solo business</button>
+        <button type="button" data-cb="600" class="on">Busy shop</button>
+        <button type="button" data-cb="1500">Monthly mailers</button>
+        <button type="button" data-cb="4000">Multi location</button>
       </div>
     </div>
     <div class="cb-card">
@@ -194,38 +194,35 @@ home = f'''
       <input type="range" id="cb-range" min="50" max="5000" step="50" value="600" aria-describedby="cb-year-out">
       <div class="cb-scale"><span>$50</span><span>$5,000</span></div>
       <div class="cb-results">
-        <div><span>Cashback this year</span><b id="cb-year-out">$144</b></div>
+        <div><span>Credit this year</span><b id="cb-year-out">$144</b></div>
         <div><span>Over 5 years</span><b id="cb-five">$720</b></div>
       </div>
       <div class="cb-meter"><i id="cb-meter"></i></div>
       <p class="cb-note" id="cb-note">That's enough credit to cover a full order of business cards, on us.</p>
-      <a class="btn block" href="/register/">Apply free and start earning</a>
-      <p class="cb-fine">Cashback is 2% of what you pay for products, added when your order goes to production. <a href="/cashback/">How it works</a></p>
+      <a class="btn block" href="/register/">Create my free account</a>
+      <p class="cb-fine">Credit is 2% of what you pay for products, added when your order goes into production. <a href="/cashback/">How it works</a></p>
     </div>
   </div>
 </div></section>
 
-<section class="section bg-mist"><div class="container">
-  <div class="section-head"><div><p class="kicker">Free for agents</p><h2>Tools and freebies you will actually use.</h2><p class="muted">Calculators for buyer meetings, printables for open houses and copy you can paste in seconds. No sign up needed.</p></div><a class="textlink" href="/resources/">All resources</a></div>
-  <div class="grid cols-3">
-    {''.join(f'<a class="card" style="text-decoration:none;color:inherit" href="/free-tools/{s}/"><h3>{esc(n)}</h3><p class="muted small" style="margin:0 0 12px">{esc(d)}</p><span class="textlink">Open the calculator</span></a>' for s, n, d in TOOLS[:3])}
-    {''.join(f'<a class="card" style="text-decoration:none;color:inherit" href="/freebies/{s}/"><h3>{esc(n)}</h3><p class="muted small" style="margin:0 0 12px">{esc(d)}</p><span class="textlink">Get it free</span></a>' for s, n, d in [FREEBIES[0], FREEBIES[4], FREEBIES[6]])}
+<section class="section bg-mist"><div class="container split">
+  <div><img src="{pic('re-hero', '/assets/art/signs.svg')[0]}" alt="{esc(pic('re-hero', '', 'Real estate sign')[1])}" width="1200" height="800" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
+  <div>
+    <p class="kicker">Real estate</p>
+    <h2>Realty Print Group is now EveryPrint.</h2>
+    <p>Agents, teams and brokerages still get everything they relied on: lawn signs, feature sheets, Just Listed postcards, door hangers and brokerage pricing, plus our free calculators, printables and marketing guides.</p>
+    <a class="btn" href="/real-estate/">Real estate print</a>
   </div>
 </div></section>
 
-<section class="section"><div class="container">
-  <div class="section-head"><div><p class="kicker">From the blog</p><h2>Marketing ideas that win listings.</h2></div><a class="textlink" href="/blog/">Read the blog</a></div>
-  <div class="grid cols-3">{''.join(post_card(p) for p in POSTS[:3])}</div>
-</div></section>
-
-<section class="section bg-mist"><div class="container split" style="align-items:start">
+<section class="section"><div class="container split" style="align-items:start">
   <div><p class="kicker">Questions</p><h2>Good to know.</h2><p class="muted">Can't find your answer? <a href="/contact/">Talk to us</a>, a real person will reply.</p></div>
   <div>{faq_html(HOME_FAQ)}</div>
 </div></section>
 {cta_band()}
 '''
-write('/', page('/', NAME, 'Real estate printing for Canadian agents: business cards, signs, Just Listed postcards and feature sheets. Agent pricing, instant proof checks and 2% cashback.', home,
-     schema=[faq_schema(HOME_FAQ)], full_title='Real Estate Printing for Canadian Agents | Realty Print Group'), priority='1.0')
+write('/', page('/', NAME, 'EveryPrint prints business cards, postcards, flyers, signs and banners for every business. See prices online, order as a guest, every file checked twice and free shipping in Ontario.', home,
+     schema=[faq_schema(HOME_FAQ)], full_title='EveryPrint | Business Cards, Flyers, Signs and Banners Printed in Canada'), priority='1.0')
 
 # ---------- Category pages ----------
 for c in CATS:
@@ -238,19 +235,19 @@ for c in CATS:
     body = f'''
 <section class="page-head dark"><div class="container split">
   <div>{crumbs_html([('Print products', '/shop/'), (m.capitalize(), None)], True)}<h1>{esc(d['h1'])}</h1><p class="lead">{esc(d['lead'])}</p>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?c={esc(shop)}">Order {esc(m.lower())}</a><a class="btn ghost-light" href="/register/">Apply for pricing</a></div></div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?c={esc(shop)}">Shop {esc(m.lower())}</a><a class="btn ghost-light" href="/shop/?wizard=1">Help me choose</a></div></div>
   <div><img src="{pic('cat-' + s, f'/assets/art/{art}.svg')[0]}" alt="{esc(pic('cat-' + s, '', pname)[1])}" width="1200" height="900" fetchpriority="high" style="width:100%;height:auto;border-radius:6px"></div>
 </div></section>
 <section class="section"><div class="container split" style="align-items:start">
-  <div class="prose">{d['body']}<h2>What agents order most</h2><ul class="ticks">{''.join(f'<li>{esc(x)}</li>' for x in d['popular'])}</ul></div>
+  <div class="prose">{d['body']}<h2>What businesses order most</h2><ul class="ticks">{''.join(f'<li>{esc(x)}</li>' for x in d['popular'])}</ul></div>
   <div><div class="table-wrap"><table><caption class="sr-only">Specifications</caption><tbody>{specs}</tbody></table></div>
-  <div class="card flat" style="margin-top:20px"><h3>Agent pricing, free shipping, 2% back</h3><p class="muted small">Approved agents see their price on every option. Shipping is free across Ontario, and every order earns 2% back as credit.</p><a class="btn block" href="/shop/?c={esc(shop)}">See options and prices</a></div></div>
+  <div class="card flat" style="margin-top:20px"><h3>Prices up front, free shipping</h3><p class="muted small">See your price on every option and order as a guest. Shipping is free anywhere in Ontario, and free account holders earn 2% back.</p><a class="btn block" href="/shop/?c={esc(shop)}">See options and prices</a></div></div>
 </div></section>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Pro tips</p><h2>Get more from your {esc(m.lower())}.</h2></div></div><div class="steps-row" style="grid-template-columns:repeat(3,minmax(0,1fr))">{tips}</div></div></section>
 <section class="section"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>{esc(m.capitalize())} FAQ</h2></div><div>{faq_html(d['faqs'])}</div></div></section>
-<section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Learn more</p><h2>Guides for agents.</h2></div><a class="textlink" href="/blog/">All articles</a></div><div class="grid cols-3">{related}</div></div></section>
+<section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Learn more</p><h2>Guides and tips.</h2></div><a class="textlink" href="/blog/">All articles</a></div><div class="grid cols-3">{related}</div></div></section>
 {cta_band()}'''
-    schema = [faq_schema(d['faqs']), {'@type': 'Service', 'name': pname, 'serviceType': 'Commercial printing', 'provider': {'@id': BASE + '/#org'}, 'areaServed': {'@type': 'Country', 'name': 'Canada'}, 'audience': {'@type': 'BusinessAudience', 'name': 'Real estate agents'}, 'description': d['desc']}]
+    schema = [faq_schema(d['faqs']), {'@type': 'Service', 'name': pname, 'serviceType': 'Commercial printing', 'provider': {'@id': BASE + '/#org'}, 'areaServed': {'@type': 'Country', 'name': 'Canada'}, 'description': d['desc']}]
     write(f'/print/{s}/', page(f'/print/{s}/', d['title'], d['desc'], body, schema=schema, crumbs=[('Print products', '/shop/'), (m.capitalize(), None)], og_image=f'/assets/og/cat-{s}.png'), priority='0.9')
 
 # ---------- Blog ----------
@@ -264,7 +261,7 @@ blog_body = f'''{head_block('Real estate marketing tips for agents', 'Practical,
   <div class="grid cols-3" id="posts" style="margin-top:24px">{''.join(post_card(p, 'h2') for p in POSTS)}</div>
   <div class="card flat hidden" id="empty" style="margin-top:24px"><p style="margin:0">No articles match that search yet. Try another word, or <a href="/contact/">suggest a topic</a>.</p></div>
 </div></section>
-{cta_band('Put these ideas to work.', 'Agent pricing on every product, and 2% back on every order.')}
+{cta_band('Put these ideas to work.', 'Real estate print with prices up front, free shipping in Ontario and 2% back with a free account.', ('Real estate print', '/real-estate/'))}
 <script>
 (function(){{var q=document.getElementById('q'),cards=[].slice.call(document.querySelectorAll('#posts .post-card')),cat='',count=document.getElementById('count'),empty=document.getElementById('empty');
 var p=new URLSearchParams(location.search);if(p.get('q'))q.value=p.get('q');
@@ -272,7 +269,7 @@ function run(){{var t=q.value.trim().toLowerCase().split(/\\s+/).filter(Boolean)
 q.addEventListener('input',run);document.querySelectorAll('.chips button').forEach(function(b){{b.addEventListener('click',function(){{document.querySelectorAll('.chips button').forEach(function(x){{x.classList.toggle('active',x===b)}});cat=b.dataset.cat;run();}});}});run();}})();
 </script>'''
 write('/blog/', page('/blog/', 'Real Estate Marketing Blog for Agents', 'Searchable real estate marketing tips for Canadian agents: farming, Just Listed postcards, open houses, signs, Canva hacks and print file setup.', blog_body, crumbs=[('Blog', None)],
-     schema=[{'@type': 'Blog', 'name': 'Realty Print Group Blog', 'url': BASE + '/blog/', 'publisher': {'@id': BASE + '/#org'}}]), priority='0.8')
+     schema=[{'@type': 'Blog', 'name': 'EveryPrint Real Estate Marketing Blog', 'url': BASE + '/blog/', 'publisher': {'@id': BASE + '/#org'}}]), priority='0.8')
 
 md = markdown.Markdown(extensions=['tables', 'toc', 'sane_lists'])
 for p in POSTS:
@@ -282,12 +279,12 @@ for p in POSTS:
     related = [x for x in POSTS if x['slug'] != p['slug'] and x['cat'] == p['cat']][:2]
     related += [x for x in POSTS if x['slug'] != p['slug'] and x not in related][:3 - len(related)]
     body = f'''<header class="article-head"><div class="container">{crumbs_html([('Blog', '/blog/'), (p['cat'], None)])}
-<h1>{esc(p['title'])}</h1><div class="meta"><span class="tag">{esc(p['cat'])}</span><span>{p['nice_date']}</span><span>{p['mins']} min read</span><span>By the Realty Print Group team</span></div></div></header>
+<h1>{esc(p['title'])}</h1><div class="meta"><span class="tag">{esc(p['cat'])}</span><span>{p['nice_date']}</span><span>{p['mins']} min read</span><span>By the EveryPrint team</span></div></div></header>
 <div class="container"><div class="article-wrap">
 <article class="prose"><img src="/assets/covers/{p['slug']}.svg" alt="" width="800" height="450" style="margin-top:0">{html_body}
-<div class="callout" style="margin-top:2.4em"><p><strong>Print it with Realty Print Group.</strong> Agent pricing, instant proof checks and 2% back on every order. <a href="/register/">Apply for pricing</a> or <a href="/shop/">browse products</a>.</p></div></article>
+<div class="callout" style="margin-top:2.4em"><p><strong>Print it with EveryPrint.</strong> Prices up front, instant proof checks and free shipping in Ontario. <a href="/real-estate/">Real estate print</a> or <a href="/shop/">browse all products</a>.</p></div></article>
 <aside class="toc">{f'<nav aria-label="On this page"><p style="margin:0 0 8px;font-weight:700;color:var(--ink)">On this page</p>' + ''.join(f'<a href="#{i}">{t}</a>' for i, t in toc) + '</nav>' if toc else ''}
-<div class="cta-box"><h3>2% back on every order</h3><p>Apply once for agent pricing. Most applications are approved within a business day.</p><a class="btn light small" href="/register/">Apply for pricing</a></div></aside>
+<div class="cta-box"><h3>2% back on every order</h3><p>Create a free account and every order earns credit toward the next one.</p><a class="btn light small" href="/register/">Create a free account</a></div></aside>
 </div></div>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Keep reading</p><h2>More for agents.</h2></div><a class="textlink" href="/blog/">All articles</a></div><div class="grid cols-3">{''.join(post_card(x) for x in related)}</div></div></section>'''
     schema = [{'@type': 'BlogPosting', 'headline': p['title'], 'description': p['desc'], 'datePublished': p['date'], 'dateModified': p['date'], 'image': BASE + p['og'],
@@ -324,7 +321,7 @@ for s, n, dsc in FREEBIES:
 <section class="section"><div class="container"><div class="article-wrap" style="padding:0">
 <div>{top}{f['body']}</div>
 <aside class="toc no-print"><div class="card"><h3>More freebies</h3><ul class="ticks" style="margin:0">{others}</ul></div>
-<div class="cta-box"><h3>Need it printed?</h3><p>Turn your checklists into branded handouts and leave behinds, with agent pricing and 2% back.</p><a class="btn light small" href="/shop/">Shop products</a></div></aside>
+<div class="cta-box"><h3>Need it printed?</h3><p>Turn your checklists into branded handouts and leave behinds, with free shipping in Ontario.</p><a class="btn light small" href="/shop/">Shop products</a></div></aside>
 </div></div></section>'''
     write(f'/freebies/{s}/', page(f'/freebies/{s}/', f['title'], f['desc'], body, crumbs=[('Freebies', '/freebies/'), (n, None)], og_image='/assets/og/freebies.png'), priority='0.7')
 
@@ -341,111 +338,134 @@ write('/resources/', page('/resources/', 'Free Resources for Real Estate Agents'
 def simple(path, title, desc, h1, lead, inner, crumbs, dark=False, schema=None, cta=True, noindex=False):
     write(path, page(path, title, desc, head_block(h1, lead, crumbs, dark) + inner + (cta_band() if cta else ''), crumbs=crumbs, schema=schema, noindex=noindex), sitemap=not noindex)
 
-simple('/how-it-works/', 'How It Works', 'How ordering real estate print works at Realty Print Group: apply for agent pricing, choose and upload, approve your proof, pay and earn 2% cashback.',
+simple('/how-it-works/', 'How It Works', 'How ordering print works at EveryPrint: choose your product, upload your file, approve your proof, pay securely and we print and ship.',
  'How it works', 'Four simple steps, and real people behind every one of them.', f'''
 <section class="section"><div class="container"><div class="steps-row">
-<div><h3>Apply for agent pricing</h3><p>Register with your brokerage, city and registration number. We review every application, usually within one business day, and your prices unlock automatically.</p></div>
-<div><h3>Choose and upload</h3><p>Pick your product, size, stock, finish and quantity. Upload a print ready PDF or a high resolution image. Need a starting point? Download a free template on any product.</p></div>
-<div><h3>Approve your proof</h3><p>The proof tool checks size, bleed, resolution and the safe zone instantly and previews exactly how your piece will be trimmed. Approve it, add it to your cart.</p></div>
-<div><h3>Pay, print and earn</h3><p>Pay securely with PayPal or a card. We review your files again, send them to press and ship to your door for free. 2% of your product total comes back as credit.</p></div>
+<div><h3>Choose your product</h3><p>Pick the product, size, stock, finish and quantity. Your price shows on every option, no account needed.</p></div>
+<div><h3>Upload your file</h3><p>Upload a print ready PDF or a high resolution image. Need a starting point? Download the free template on any product.</p></div>
+<div><h3>Approve your proof</h3><p>The proof tool checks size, bleed, resolution and the safe zone instantly and previews exactly how your piece will be trimmed.</p></div>
+<div><h3>Pay, print and ship</h3><p>Pay securely by card, Apple Pay or Google Pay. We check your files again by hand, send them to press and ship to your door, free anywhere in Ontario.</p></div>
 </div></div></section>
-<section class="section bg-mist"><div class="container split" style="align-items:start"><div><h2>What happens after you pay</h2><p>Every order is reviewed by a person before it goes to production. If we spot something the proof tool can't, like a typo in your phone number or a brokerage name that doesn't match, we contact you before printing. You can follow each order's status in your account, from review to production to shipped with tracking.</p></div>
-<div>{faq_html([('How long does printing take?', 'Turnaround depends on the product and is shown on each option before you order. Delivery time is added on top, and shipping is free anywhere in Ontario.'), ('Can I change my order after paying?', 'Contact us right away. If your order hasn\'t gone to production yet, we can usually update files or cancel it for a full refund.'), ('What file types can I upload?', 'PDF is best. High resolution JPG and PNG files also work. The proof tool tells you instantly if a file is not suitable.')])}</div></div></section>''', [('How it works', None)])
+<section class="section bg-mist"><div class="container split" style="align-items:start"><div><h2>What happens after you pay</h2><p>Every order is reviewed by a person before it goes to production. If we spot something the proof tool can't, like a typo in your phone number or a logo cut off at the edge, we contact you before printing. You get an email when your order goes to press and another with tracking when it ships. Account holders can also follow every order in their account.</p></div>
+<div>{faq_html([('How long does printing take?', 'Turnaround depends on the product and is shown on each option before you order. Delivery time is added on top, and shipping is free anywhere in Ontario.'), ('Can I change my order after paying?', 'Reply to your order email right away. If your order hasn\'t gone to production yet, we can usually update files or cancel it for a full refund.'), ('What file types can I upload?', 'PDF is best. High resolution JPG and PNG files also work. The proof tool tells you instantly if a file is not suitable.'), ('Do I need an account?', 'No. Guest checkout works on every order. A free account adds 2% back as credit and your order history.')])}</div></div></section>''', [('How it works', None)])
 
-simple('/cashback/', '2% Cashback on Every Order', 'Earn 2% cashback on every real estate print order with Realty Print Group. Credit is added when your order goes into production and can be used at checkout.',
- '2% back on every order', 'A thank you for every order you place, credited automatically and ready for your next one.', f'''
+simple('/cashback/', '2% Back on Every Order', 'Create a free EveryPrint account and earn 2% back as credit on every print order. Credit is added when your order goes into production and can be used at checkout.',
+ '2% back on every order', 'A thank you for every order you place with a free account, credited automatically and ready for your next one.', f'''
 <section class="section"><div class="container split" style="align-items:start">
-<div class="prose"><h2>How it works</h2><ol><li>Place any order as usual.</li><li>When your order goes into production, 2% of what you paid for your products is added to your account as credit.</li><li>At checkout, tick "Use my cashback credit" to apply your balance. If your credit covers the whole order, there is nothing to pay.</li></ol>
-<h2>The fine print, in plain English</h2><ul><li>Cashback is calculated on the products you paid for, after any credit you used, before tax and shipping.</li><li>Credit has no cash value and can't be transferred, but it never sits idle: every order can use it.</li><li>If an order is cancelled, the cashback for that order is removed and any credit you used on it is returned.</li><li>You can see every credit and redemption in your account wallet.</li></ul></div>
-<div class="cashback-visual" style="background:var(--midnight)"><p style="margin:0;color:#8FA8FF;font-weight:600">Example</p><div class="row"><span>Order of postcards and signs</span><b>$500.00</b></div><div class="row"><span>Cashback earned</span><b>$10.00</b></div><div class="row"><span>Twelve orders like this</span><b>$120.00 credit</b></div></div>
-</div></section>''', [('2% cashback', None)])
+<div class="prose"><h2>How it works</h2><ol><li><a href="/register/">Create a free account</a>. It takes about thirty seconds.</li><li>Order as usual while logged in.</li><li>When your order goes into production, 2% of what you paid for your products is added to your account as credit.</li><li>At checkout, tick "Use my credit" to apply your balance. If your credit covers the whole order, there is nothing to pay.</li></ol>
+<h2>The fine print, in plain English</h2><ul><li>Credit is calculated on the products you paid for, after any credit you used, before tax and shipping.</li><li>Guest orders do not earn credit, so log in before you check out.</li><li>Credit has no cash value and can't be transferred, but every order can use it.</li><li>If an order is cancelled, the credit for that order is removed and any credit you used on it is returned.</li><li>You can see every credit and redemption in your account.</li></ul></div>
+<div class="cashback-visual" style="background:var(--midnight)"><p style="margin:0;color:#8FA8FF;font-weight:600">Example</p><div class="row"><span>Order of flyers and a banner</span><b>$500.00</b></div><div class="row"><span>Credit earned</span><b>$10.00</b></div><div class="row"><span>Twelve orders like this</span><b>$120.00 credit</b></div></div>
+</div></section>''', [('2% back', None)])
 
-simple('/brokerage-pricing/', 'Brokerage and Team Pricing', 'Office pricing for real estate brokerages and teams: one account, consistent branding, special rates for every agent and 2% cashback on every order.',
- 'Brokerage and team pricing', 'Special rates for your whole office, applied automatically when your agents log in.', f'''
+simple('/business-pricing/', 'Business, Team and Brokerage Pricing', 'Business pricing at EveryPrint for teams, franchises, brokerages and repeat orders: one account, consistent branding, special rates and 2% back on every order.',
+ 'Business, team and brokerage pricing', 'Special rates for your whole company, applied automatically when your team logs in.', f'''
 <section class="section"><div class="container split" style="align-items:start">
-<div class="prose"><h2>Built for offices</h2><p>We ran marketing inside a brokerage, so we know how messy print can get: different versions of the logo, the brokerage name missing from a postcard, and invoices nobody can reconcile. Brokerage pricing fixes that.</p>
-<ul><li>Office wide rates for every approved agent</li><li>Consistent, compliant branding on every order</li><li>Each agent keeps their own login, order history and 2% cashback</li><li>New agent starter kits and sign programs</li><li>Free bundling in bands of 100 on postcard orders of 500 or more for Partner accounts, ready to hand out to your team or door knock</li><li>A real person who knows your account</li></ul></div>
-<div class="card"><h3>Request brokerage pricing</h3><p class="muted small">Tell us about your office and what you order most. We will reply within one business day.</p>
-<form class="form" name="brokerage" method="POST" data-netlify="true" netlify-honeypot="company2" action="/thanks/"><input type="hidden" name="form-name" value="brokerage"><p class="hidden"><label>Leave empty <input name="company2"></label></p>
+<div class="prose"><h2>Built for teams</h2><p>When several people order print for one company, things get messy: different versions of the logo, the wrong phone number on a card and invoices nobody can match up. Business pricing fixes that.</p>
+<ul><li>Special rates for every person on your account</li><li>Consistent branding on every order</li><li>Each person keeps their own login, order history and 2% back</li><li>Starter kits for new hires and new locations</li><li>Brokerage and team pricing for real estate offices</li><li>A real person who knows your account</li></ul></div>
+<div class="card"><h3>Request business pricing</h3><p class="muted small">Tell us about your team and what you order most. We will reply within one business day.</p>
+<form class="form" data-form="business"><p class="hidden"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
 <div><label for="b-name">Your name</label><input id="b-name" name="name" type="text" required autocomplete="name"></div>
-<div><label for="b-brok">Brokerage</label><input id="b-brok" name="brokerage" type="text" required autocomplete="organization"></div>
-<div class="row"><div><label for="b-email">Email</label><input id="b-email" name="email" type="email" required autocomplete="email"></div><div><label for="b-agents">Number of agents</label><input id="b-agents" name="agents" type="number" min="1"></div></div>
-<div><label for="b-msg">What does your office order most?</label><textarea id="b-msg" name="message"></textarea></div>
+<div><label for="b-co">Company or brokerage</label><input id="b-co" name="company_name" type="text" required autocomplete="organization"></div>
+<div class="row"><div><label for="b-email">Email</label><input id="b-email" name="email" type="email" required autocomplete="email"></div><div><label for="b-size">How many people order print?</label><input id="b-size" name="size" type="number" min="1"></div></div>
+<div><label for="b-msg">What do you order most?</label><textarea id="b-msg" name="message"></textarea></div>
 <button class="btn" type="submit">Request pricing</button></form></div>
-</div></section>''', [('Brokerage pricing', None)])
+</div></section>''', [('Business pricing', None)])
 
-simple('/about/', 'About Us', 'Realty Print Group was built by a team that ran marketing inside a Canadian real estate brokerage. Professional print, agent pricing and 2% cashback.',
- 'Built by brokerage marketers, for agents', 'We know what agents order, how fast they need it and what it should cost, because we were there.', f'''
+simple('/about/', 'About Us', 'EveryPrint Inc. is a Guelph, Ontario print company for every business: business cards, flyers, postcards, signs and banners with prices up front and free Ontario shipping.',
+ 'Print for every business', 'We know what print has to do for a business, because we have spent years doing the marketing ourselves.', f'''
 <section class="section"><div class="container split">
-<div class="prose"><p>Realty Print Group started with a simple frustration. While running marketing for a real estate brokerage, we watched talented agents spend too much on print that didn't represent them well, wait too long for it and hope the files were right.</p>
-<p>We knew there was a better way. Agents deserve pricing that respects their budget, print that looks as professional as they are and a partner who understands the rush of a listing launch.</p>
-<p>So we built it: a print company only for real estate professionals, with a proof tool that catches problems before you pay, agent and brokerage pricing, and a reward on every order.</p>
-<blockquote>Every agent deserves marketing that looks like a top producer's.</blockquote>
-<h2>What we believe</h2><ul><li><strong>People over profit.</strong> Fair pricing and honest advice, even when it means a smaller order.</li><li><strong>Get it right the first time.</strong> Every file is checked by software and by a person.</li><li><strong>Make agents better marketers.</strong> That is why our guides, tools and printables are free.</li></ul></div>
-<div><img src="/assets/art/hero.svg" alt="" width="1000" height="720" style="width:100%;height:auto;background:var(--midnight);border-radius:4px;padding:24px"></div>
+<div class="prose"><p>EveryPrint started with a simple frustration. Running marketing for busy Ontario businesses, we watched good owners overpay for print that didn't represent them well, wait too long for it and hope the files were right.</p>
+<p>We started by printing for real estate agents as Realty Print Group. Business owners kept asking us for the same thing, so we opened the doors to everyone and became EveryPrint.</p>
+<p>The idea is the same as day one: prices you can see before you commit, a proof tool that catches problems before you pay, real people who check every file and a reward for coming back.</p>
+<blockquote>Every business deserves print that makes it look established.</blockquote>
+<h2>What we believe</h2><ul><li><strong>People over profit.</strong> Fair pricing and honest advice, even when it means a smaller order.</li><li><strong>Get it right the first time.</strong> Every file is checked by software and by a person.</li><li><strong>Make marketing easier.</strong> That is why our guides, templates and tools are free.</li></ul>
+<p>EveryPrint Inc. · 42 Carden Street, Guelph, ON N1H 3A2</p></div>
+<div><img src="{pic('home-team', '/assets/art/brokerage.svg')[0]}" alt="{esc(pic('home-team', '', '')[1])}" width="1200" height="900" loading="lazy" style="width:100%;height:auto;border-radius:var(--radius)"></div>
 </div></section>''', [('About', None)])
 
+RE_LINKS = [('real-estate-signs', 'Lawn signs and A frames', '/shop/?c=Signs', 're-signs', 'Coroplast lawn signs, H stands, open house A frames and aluminum signs.'),
+            ('postcards', 'Just Listed and Just Sold postcards', '/shop/?c=Postcards', 're-postcards', 'Farm your area with thick, glossy postcards from 100 to 5,000.'),
+            ('door-hangers', 'Open house door hangers', '/shop/?c=Door%20Hangers', 're-doorhangers', 'Invite the whole street without postage.'),
+            ('feature-sheets', 'Feature sheets and brochures', '/shop/?c=Flyers%20and%20Brochures', None, 'Gloss or matte feature sheets and folded listing brochures.')]
+re_cards = ''.join(f'''<a class="cat-card" href="{u}"><div class="art"><img src="{pic(k, '/assets/art/feature-sheets.svg')[0] if k else '/assets/art/feature-sheets.svg'}" alt="" width="400" height="300" loading="lazy"></div><div class="body"><h3>{esc(n)}</h3><p>{esc(d)}</p><span class="textlink">Shop now</span></div></a>''' for _, n, u, k, d in RE_LINKS)
+write('/real-estate/', page('/real-estate/', 'Real Estate Print for Agents, Teams and Brokerages', 'Real estate print from EveryPrint, formerly Realty Print Group: lawn signs, feature sheets, Just Listed postcards, door hangers and brokerage pricing, plus free agent tools.', f'''
+<section class="page-head dark"><div class="container split">
+  <div>{crumbs_html([('Real estate', None)], True)}<h1>Real estate print, made easy.</h1><p class="lead">Realty Print Group is now EveryPrint. Same team, same agent friendly print, with prices up front and free shipping across Ontario.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn light" href="/shop/?wizard=1">What should I order?</a><a class="btn ghost-light" href="/business-pricing/">Brokerage pricing</a></div></div>
+  <div><img src="{pic('re-hero', '/assets/art/hero.svg')[0]}" alt="{esc(pic('re-hero', '', '')[1])}" width="1200" height="800" fetchpriority="high" style="width:100%;height:auto;border-radius:var(--radius)"></div>
+</div></section>
+<section class="section"><div class="container"><div class="section-head"><div><p class="kicker">For listings</p><h2>Everything a listing needs.</h2></div><a class="textlink" href="/shop/">All products</a></div><div class="grid cols-4">{re_cards}</div></div></section>
+<section class="section bg-mist"><div class="container grid cols-3">
+<a class="card" style="text-decoration:none;color:inherit" href="/blog/"><h3>Agent marketing blog</h3><p class="muted">Farming, open houses, signs, Canva and file setup.</p><span class="textlink">Read the blog</span></a>
+<a class="card" style="text-decoration:none;color:inherit" href="/free-tools/"><h3>Free calculators</h3><p class="muted">Mortgage, land transfer tax, CMHC, affordability and commission.</p><span class="textlink">Open the tools</span></a>
+<a class="card" style="text-decoration:none;color:inherit" href="/freebies/"><h3>Free printables</h3><p class="muted">Sign in sheets, checklists, scripts and a farming calendar.</p><span class="textlink">Get them free</span></a>
+</div></section>
+<section class="section"><div class="container split" style="align-items:start"><div><p class="kicker">Questions</p><h2>For Realty Print Group customers</h2></div><div>{faq_html([('What happened to Realty Print Group?', 'Realty Print Group is now part of EveryPrint. Same team and the same products, now open to every business.'), ('Do I still have my account and credit?', 'Yes. Log in with the same email and password. Any credit you earned is still in your account.'), ('Do agents still get special pricing?', 'Prices are now shown to everyone. Teams and brokerages can still get special rates on one account through <a href="/business-pricing/">brokerage pricing</a>.')])}</div></div></section>
+{cta_band()}''', crumbs=[('Real estate', None)], og_image='/assets/og/real-estate.png'), priority='0.9')
+
 FAQS_ALL = HOME_FAQ + [
-    ('What does it cost to open an account?', 'Nothing. Accounts are free for approved real estate professionals.'),
-    ('Can I order without a file?', 'Right now we print from your files. Use our free templates and <a href="/blog/canva-hacks-for-real-estate-agents/">Canva guide</a> to create one, or contact us if you need design help.'),
-    ('What payment methods do you accept?', 'We accept PayPal and major credit and debit cards through PayPal\'s secure checkout. You do not need a PayPal account to pay by card.'),
+    ('What does an account cost?', 'Nothing. Accounts are free and optional.'),
+    ('Can I order without a file?', 'Right now we print from your files. Use our free templates and <a href="/blog/canva-hacks-for-real-estate-agents/">Canva guide</a> to create one, or <a href="/contact/">contact us</a> if you need design help.'),
     ('Do you charge tax?', 'Yes. HST or GST is charged based on the province you ship to and shown before you pay.'),
     ('What if something is wrong with my order?', 'If there is a printing error on our side, we will reprint it. Let us know within 7 days of delivery with photos. See our <a href="/refunds/">refunds and reprints policy</a>.'),
+    ('I used to order from Realty Print Group. What changed?', 'Realty Print Group is now EveryPrint. Your login and any credit you earned still work. See <a href="/real-estate/">real estate print</a>.'),
 ]
-simple('/faq/', 'Frequently Asked Questions', 'Answers about Realty Print Group: agent accounts, pricing, 2% cashback, proofs, file setup, payment, tax, shipping and reprints.',
- 'Frequently asked questions', 'Everything agents ask us, in one place.', f'<section class="section"><div class="container narrow">{faq_html(FAQS_ALL)}</div></section>', [('FAQ', None)], schema=[faq_schema(FAQS_ALL)])
+simple('/faq/', 'Frequently Asked Questions', 'Answers about ordering from EveryPrint: guest checkout, free accounts, 2% back, proofs, file setup, payment, tax, shipping and reprints.',
+ 'Frequently asked questions', 'Everything people ask us, in one place.', f'<section class="section"><div class="container narrow">{faq_html(FAQS_ALL)}</div></section>', [('FAQ', None)], schema=[faq_schema(FAQS_ALL)])
 
-simple('/contact/', 'Contact Us', 'Contact Realty Print Group about real estate print orders, brokerage pricing or your account. A real person replies within one business day.',
+simple('/contact/', 'Contact Us', 'Contact EveryPrint about a print order, business pricing or a file. A real person replies within one business day.',
  'Talk to a real person', 'Questions about an order, pricing or a file? Send us a note and we will reply within one business day.', f'''
 <section class="section"><div class="container split" style="align-items:start">
-<form class="card form" name="contact" method="POST" data-netlify="true" netlify-honeypot="company3" action="/thanks/"><input type="hidden" name="form-name" value="contact"><p class="hidden"><label>Leave empty <input name="company3"></label></p>
+<form class="card form" data-form="contact"><p class="hidden"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
 <div class="row"><div><label for="c-name">Name</label><input id="c-name" name="name" type="text" required autocomplete="name"></div><div><label for="c-email">Email</label><input id="c-email" name="email" type="email" required autocomplete="email"></div></div>
-<div class="row"><div><label for="c-brok">Brokerage</label><input id="c-brok" name="brokerage" type="text" autocomplete="organization"></div><div><label for="c-topic">Topic</label><select id="c-topic" name="topic"><option>Question about an order</option><option>Pricing or my account</option><option>Brokerage or team pricing</option><option>File or design help</option><option>Something else</option></select></div></div>
+<div class="row"><div><label for="c-co">Company <span class="muted">(optional)</span></label><input id="c-co" name="company_name" type="text" autocomplete="organization"></div><div><label for="c-topic">Topic</label><select id="c-topic" name="topic"><option>Question about an order</option><option>Pricing or my account</option><option>Business or team pricing</option><option>File or design help</option><option>Something else</option></select></div></div>
 <div><label for="c-msg">Message</label><textarea id="c-msg" name="message" required></textarea></div>
 <button class="btn" type="submit">Send message</button></form>
-<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Existing order? Log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How cashback works</a></li></ul></div>
+<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Mail: EveryPrint Inc., 42 Carden Street, Guelph, ON N1H 3A2</p><p>Existing order? Reply to your order email, or log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How the 2% back works</a></li></ul></div>
 </div></section>''', [('Contact', None)])
 
-simple('/thanks/', 'Thank You', 'Thanks for getting in touch with Realty Print Group.', 'Thank you!', 'We have your message and will reply within one business day.',
- '<section class="section"><div class="container"><a class="btn" href="/">Back to home</a> <a class="btn secondary" href="/blog/">Read the blog</a></div></section>', [('Thank you', None)], cta=False, noindex=True)
+simple('/thanks/', 'Thank You', 'Thanks for getting in touch with EveryPrint.', 'Thank you!', 'We have your message and will reply within one business day.',
+ '<section class="section"><div class="container"><a class="btn" href="/">Back to home</a> <a class="btn secondary" href="/shop/">Shop products</a></div></section>', [('Thank you', None)], cta=False, noindex=True)
 
-LEGAL_NOTE = f'<p class="muted small">Last updated {datetime.date.today().strftime("%B %-d, %Y")}. Questions about this policy? Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>'
-simple('/terms/', 'Terms of Service', 'Terms of service for using the Realty Print Group website and ordering print.', 'Terms of service', '', f'''<section class="section"><div class="container narrow prose">{LEGAL_NOTE}
-<h2>Who can order</h2><p>Accounts are for licensed real estate professionals and brokerages in Canada. We may approve or decline any application and close accounts that misuse the service.</p>
-<h2>Your files and content</h2><p>You are responsible for the content you upload, including spelling, contact details, pricing, photos and compliance with your regulator's advertising rules. You confirm you have the right to use every image, logo and text in your files. We may refuse to print content that is unlawful, misleading or infringes others' rights.</p>
-<h2>Proofs</h2><p>Our proof tool checks technical aspects of your file. It does not check spelling, accuracy or regulatory compliance. When you approve a proof, you confirm the order is ready to print exactly as shown.</p>
-<h2>Prices and payment</h2><p>Prices are in Canadian dollars and shown to approved accounts. Shipping within Ontario is free. Orders shipping outside Ontario pay one flat shipping fee per order, shown before payment. Applicable taxes are shown before payment. Payment is processed securely by PayPal.</p>
-<h2>Cashback credit</h2><p>Cashback credit is earned and redeemed as described on our <a href="/cashback/">cashback page</a>. Credit has no cash value, is not transferable and may be adjusted if an order is cancelled or refunded. We may change the cashback program with notice; credit already earned will be honoured.</p>
+LEGAL_NOTE = f'<p class="muted small">Last updated {datetime.date.today().strftime("%B %-d, %Y")}. EveryPrint Inc., 42 Carden Street, Guelph, ON N1H 3A2. Questions about this policy? Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>'
+simple('/terms/', 'Terms of Service', 'Terms of service for using the EveryPrint website and ordering print.', 'Terms of service', '', f'''<section class="section"><div class="container narrow prose">{LEGAL_NOTE}
+<h2>Who we are</h2><p>This website is run by EveryPrint Inc., an Ontario corporation. "We" and "us" mean EveryPrint Inc.</p>
+<h2>Ordering</h2><p>Anyone can order, with or without an account. We may refuse or cancel an order, for example when content is unlawful or a payment fails, and we refund anything you paid for a cancelled order.</p>
+<h2>Your files and content</h2><p>You are responsible for the content you upload, including spelling, contact details, prices, photos and any advertising rules that apply to your business or profession. You confirm you have the right to use every image, logo and text in your files. We may refuse to print content that is unlawful, misleading or infringes others' rights.</p>
+<h2>Proofs</h2><p>Our proof tool checks technical aspects of your file. It does not check spelling, accuracy or legal compliance. When you approve a proof, you confirm the order is ready to print exactly as shown.</p>
+<h2>Prices and payment</h2><p>Prices are in Canadian dollars and shown on every product. Shipping within Ontario is free. Orders shipping outside Ontario pay one flat shipping fee per order, shown before payment. Applicable taxes are shown before payment. Payment is processed securely by Stripe.</p>
+<h2>Accounts and credit</h2><p>Accounts are free and optional. Account holders earn credit as described on our <a href="/cashback/">2% back page</a>. Credit has no cash value, is not transferable and may be adjusted if an order is cancelled or refunded. We may change the credit program with notice; credit already earned will be honoured.</p>
 <h2>Production and delivery</h2><p>Turnaround times are estimates. We are not responsible for delays caused by carriers, weather or events outside our control. Risk passes to you on delivery.</p>
 <h2>Reprints and refunds</h2><p>See our <a href="/refunds/">refunds and reprints policy</a>.</p>
 <h2>Limitation of liability</h2><p>To the extent permitted by law, our liability for any order is limited to the amount you paid for that order. We are not liable for indirect or consequential losses, such as lost business.</p>
 <h2>Governing law</h2><p>These terms are governed by the laws of Ontario and the federal laws of Canada that apply there.</p></div></section>''', [('Terms', None)], cta=False)
 
-simple('/privacy/', 'Privacy Policy', 'How Realty Print Group collects, uses and protects personal information, in line with Canadian privacy law.', 'Privacy policy', '', f'''<section class="section"><div class="container narrow prose">{LEGAL_NOTE}
+simple('/privacy/', 'Privacy Policy', 'How EveryPrint collects, uses and protects personal information, in line with Canadian privacy law.', 'Privacy policy', '', f'''<section class="section"><div class="container narrow prose">{LEGAL_NOTE}
 <p>We respect your privacy and handle personal information in line with Canada's Personal Information Protection and Electronic Documents Act (PIPEDA).</p>
-<h2>What we collect</h2><ul><li>Account details: name, email, phone, brokerage, city and registration number.</li><li>Order details: shipping address, files you upload, proofs and order history.</li><li>Payment confirmation from PayPal. We never see or store your full card number.</li><li>Messages you send us through forms or email.</li><li>Basic technical data needed to run the site securely.</li></ul>
-<h2>How we use it</h2><ul><li>To review your application and run your account.</li><li>To print, ship and support your orders, including sending files to our production partners.</li><li>To track your cashback credit.</li><li>To send account and order messages. Marketing emails are only sent with your consent, and you can unsubscribe at any time.</li></ul>
-<h2>Who we share it with</h2><p>We share only what is needed with service providers who help us run the business: our database and hosting providers, PayPal for payments, print production partners and shipping carriers. Some providers may store data outside Canada. We do not sell personal information.</p>
+<h2>What we collect</h2><ul><li>Order details: your name, email, phone, shipping address, the files you upload and your proofs.</li><li>Account details if you create an account: name, email, phone and company.</li><li>Payment confirmation from Stripe. We never see or store your full card number.</li><li>Messages you send us through forms or email.</li><li>Basic technical data needed to run the site securely, including a private session in your browser that keeps your uploads and cart together.</li></ul>
+<h2>How we use it</h2><ul><li>To print, ship and support your orders, including sending files to our production partners.</li><li>To run your account and track your credit.</li><li>To send order messages. Marketing emails are only sent with your consent, and you can unsubscribe at any time.</li></ul>
+<h2>Who we share it with</h2><p>We share only what is needed with service providers who help us run the business: our database and hosting providers, Stripe for payments, Resend for email, print production partners and shipping carriers. Some providers may store data outside Canada. We do not sell personal information.</p>
 <h2>Your files</h2><p>Uploaded artwork is stored privately and is only accessible to you and our team. We keep files so you can reorder easily; ask us anytime to delete them.</p>
 <h2>Your choices</h2><p>You can ask to see, correct or delete your personal information by emailing <a href="mailto:{EMAIL}">{EMAIL}</a>. We keep order records as long as required for tax and accounting purposes.</p>
-<h2>Cookies and storage</h2><p>We use your browser's storage to keep you logged in and remember your cart. We do not use advertising cookies.</p></div></section>''', [('Privacy', None)], cta=False)
+<h2>Cookies and storage</h2><p>We use your browser's storage to keep your session, your cart and your login. We do not use advertising cookies.</p></div></section>''', [('Privacy', None)], cta=False)
 
-simple('/refunds/', 'Refunds and Reprints Policy', 'Realty Print Group refunds, cancellations and reprints policy for custom real estate print orders.', 'Refunds and reprints', 'Custom print is made just for you, so here is exactly how we handle problems.', f'''<section class="section"><div class="container narrow prose">{LEGAL_NOTE}
-<h2>Cancelling an order</h2><p>If your order hasn't been sent to production, contact us and we will cancel it for a full refund. Once production has started, orders can't be cancelled.</p>
+simple('/refunds/', 'Refunds and Reprints Policy', 'EveryPrint refunds, cancellations and reprints policy for custom print orders.', 'Refunds and reprints', 'Custom print is made just for you, so here is exactly how we handle problems.', f'''<section class="section"><div class="container narrow prose">{LEGAL_NOTE}
+<h2>Cancelling an order</h2><p>If your order hasn't been sent to production, reply to your order email or contact us and we will cancel it for a full refund to your original payment method. Once production has started, orders can't be cancelled.</p>
 <h2>If we made a mistake</h2><p>If your order arrives with a printing defect, damage from shipping or doesn't match your approved proof, we will reprint it at no cost or refund you. Email us within 7 days of delivery with your order number and clear photos.</p>
 <h2>If the file had a problem</h2><p>We print exactly what you approve. Errors in approved files, such as spelling mistakes, wrong phone numbers, low resolution images you chose to print or content too close to the trim after a warning, are not eligible for a free reprint. We are always happy to help you reorder quickly.</p>
 <h2>Colour</h2><p>Screens and printers show colour differently, and slight variation between screens and print, or between print runs, is normal and not a defect.</p>
-<h2>Cashback on refunds</h2><p>When an order is cancelled or refunded, the cashback earned on it is removed, and any credit you used on it is returned to your wallet.</p></div></section>''', [('Refunds and reprints', None)], cta=False)
+<h2>Credit on refunds</h2><p>When an order is cancelled or refunded, the credit earned on it is removed, and any credit you used on it is returned to your account.</p></div></section>''', [('Refunds and reprints', None)], cta=False)
 
 # ---------- App pages (shop, account, admin) ----------
 APP = [
-    ('products', '/shop/', 'Shop Real Estate Print', 'Shop real estate print products: business cards, postcards, signs, feature sheets, door hangers, magnets and banners. Agent pricing and 2% cashback.', False),
-    ('product', '/shop/product/', 'Product', 'Order real estate print with agent pricing, an instant proof check and 2% cashback.', False),
-    ('cart', '/cart/', 'Your Cart', 'Your Realty Print Group cart.', True),
+    ('products', '/shop/', 'Shop Print Products', 'Shop business cards, postcards, flyers, signs, banners, door hangers, magnets and stationery. Prices for everyone and free shipping in Ontario.', False),
+    ('product', '/shop/product/', 'Product', 'Order print with prices up front, an instant proof check and free shipping in Ontario.', False),
+    ('cart', '/cart/', 'Your Cart', 'Your EveryPrint cart.', True),
     ('checkout', '/checkout/', 'Checkout', 'Secure checkout.', True),
-    ('account', '/account/', 'My Account', 'Your orders, cashback wallet and profile.', True),
-    ('login', '/login/', 'Log In', 'Log in to your Realty Print Group agent account.', False),
-    ('register', '/register/', 'Apply for Agent Pricing', 'Apply for a Realty Print Group agent account to unlock agent pricing and earn 2% cashback on every order.', False),
+    ('success', '/checkout/success/', 'Thank You', 'Your order is confirmed.', True),
+    ('account', '/account/', 'My Account', 'Your orders, credit and profile.', True),
+    ('login', '/login/', 'Log In', 'Log in to your EveryPrint account.', False),
+    ('register', '/register/', 'Create a Free Account', 'Create a free EveryPrint account to earn 2% back as credit on every order and keep your order history in one place.', False),
     ('reset', '/reset/', 'Reset Password', 'Reset your password.', True),
     ('admin', '/admin/', 'Admin', 'Admin', True),
     ('rep', '/rep/', 'Rep dashboard', 'Rep dashboard', True),
@@ -457,7 +477,7 @@ for name, path, title, desc, noindex in APP:
     middle = raw[a:b].strip()
     middle = re.sub(r'^<main[^>]*>', '', middle, count=1)
     middle = re.sub(r'</main>', '', middle, count=1)
-    if name in ('login', 'register', 'reset', 'checkout', 'cart', 'account', 'admin', 'products', 'rep'):
+    if name in ('login', 'register', 'reset', 'checkout', 'cart', 'account', 'admin', 'products', 'rep', 'success'):
         middle = middle.replace('<div class="container"', '<div class="container"', 1)
     wrapped = f'<div class="{"section tight" if name not in ("products", "product") else ""}">{middle}</div>'
     scripts = raw[b + len('<div id="site-footer"></div>'):raw.index('</body>')]
@@ -466,11 +486,11 @@ for name, path, title, desc, noindex in APP:
 
 # ---------- 404 ----------
 nf = page('/404.html', 'Page not found', 'This page could not be found.', f'''<section class="section"><div class="container narrow"><p class="kicker">404</p><h1>We couldn't find that page.</h1><p class="lead">It may have moved. Try one of these instead.</p>
-<div class="grid cols-2" style="margin-top:24px"><a class="card" href="/shop/" style="text-decoration:none">Shop products</a><a class="card" href="/blog/" style="text-decoration:none">Read the blog</a><a class="card" href="/free-tools/" style="text-decoration:none">Free tools</a><a class="card" href="/contact/" style="text-decoration:none">Contact us</a></div></div></section>''', noindex=True)
+<div class="grid cols-2" style="margin-top:24px"><a class="card" href="/shop/" style="text-decoration:none">Shop products</a><a class="card" href="/real-estate/" style="text-decoration:none">Real estate print</a><a class="card" href="/faq/" style="text-decoration:none">FAQ</a><a class="card" href="/contact/" style="text-decoration:none">Contact us</a></div></div></section>''', noindex=True)
 open(os.path.join(ROOT, '404.html'), 'w').write(nf)
 
 # ---------- Sitemap and robots ----------
-IMG = {'/': ['hero', 'home-brokerage']}
+IMG = {'/': ['hero', 'home-team'], '/real-estate/': ['re-hero']}
 for c in CATS: IMG[f'/print/{c[0]}/'] = ['cat-' + c[0]]
 def img_tags(p):
     out = ''
@@ -480,5 +500,5 @@ def img_tags(p):
     return out
 urls = ''.join(f'<url><loc>{BASE}{p}</loc><lastmod>{TODAY}</lastmod><priority>{pr}</priority>{img_tags(p)}</url>' for p, pr in SITEMAP)
 open(os.path.join(ROOT, 'sitemap.xml'), 'w').write(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">{urls}</urlset>\n')
-open(os.path.join(ROOT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /account/\nDisallow: /checkout/\nDisallow: /cart/\nDisallow: /api/\nDisallow: /rep/\nDisallow: /email-signature.html\n\nSitemap: {BASE}/sitemap.xml\n')
+open(os.path.join(ROOT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /account/\nDisallow: /checkout/\nDisallow: /cart/\nDisallow: /checkout/success/\nDisallow: /rep/\n\nSitemap: {BASE}/sitemap.xml\n')
 print(f'Built {len(SITEMAP)} indexed pages')

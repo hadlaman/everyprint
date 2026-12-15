@@ -4,8 +4,7 @@ Disallow: /admin/
 Disallow: /account/
 Disallow: /checkout/
 Disallow: /cart/
-Disallow: /api/
+Disallow: /checkout/success/
 Disallow: /rep/
-Disallow: /email-signature.html
 
-Sitemap: https://www.realtyprintgroup.com/sitemap.xml
+Sitemap: https://everyprint.ca/sitemap.xml

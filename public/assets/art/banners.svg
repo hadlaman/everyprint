@@ -6,7 +6,7 @@
 <g filter="url(#sh)"><rect x="0" y="0" width="110" height="265" fill="#0B1220"/>
 <path d="M0 145.75 L110 100.7 V265 H0 Z" fill="#1446F5"/>
 <g transform="translate(19.8 21.2)"><rect width="70.4" height="70.4" rx="5.632000000000001" fill="#FFFFFF"/><path d="M12.672 39.42400000000001 L35.2 18.304000000000002 L57.728 39.42400000000001" fill="none" stroke="#1446F5" stroke-width="7.040000000000001" stroke-linejoin="round" stroke-linecap="round"/><rect x="21.12" y="39.42400000000001" width="28.160000000000004" height="15.488000000000001" fill="#1446F5"/></g>
-<text x="55.0" y="148.4" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">OPEN</text>
-<text x="55.0" y="169.6" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">HOUSE</text>
+<text x="55.0" y="148.4" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">GRAND</text>
+<text x="55.0" y="169.6" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">OPENING</text>
 <rect x="15.400000000000002" y="190.79999999999998" width="79.2" height="6" rx="3.0" fill="#FFFFFF" opacity="0.5"/><rect x="15.400000000000002" y="206.79999999999998" width="79.2" height="6" rx="3.0" fill="#FFFFFF" opacity="0.5"/><rect x="15.400000000000002" y="222.79999999999998" width="49.104" height="6" rx="3.0" fill="#FFFFFF" opacity="0.5"/>
 <rect x="15.400000000000002" y="233.2" width="79.2" height="13.25" fill="#4D74FF"/></g></g></svg>

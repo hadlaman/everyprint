@@ -4,24 +4,27 @@ import hashlib as _h, os as _os
 _PUB = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'public')
 ASSET_V = _h.md5((open(_os.path.join(_PUB, 'css', 'styles.css'), 'rb').read() + open(_os.path.join(_PUB, 'js', 'site.js'), 'rb').read())).hexdigest()[:10]
 
-BASE = 'https://www.realtyprintgroup.com'
-NAME = 'Realty Print Group'
-EMAIL = 'hello@realtyprintgroup.com'
+BASE = 'https://everyprint.ca'
+NAME = 'EveryPrint'
+EMAIL = 'hello@everyprint.ca'
+ADDRESS = '42 Carden Street, Guelph, ON N1H 3A2'
 YEAR = datetime.date.today().year
 TODAY = datetime.date.today().isoformat()
+SUPABASE_URL = 'https://nhgxheotxqiaolfzxkvz.supabase.co'
+SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oZ3hoZW90eHFpYW9sZnp4a3Z6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMDkzOTEsImV4cCI6MjExMTU4NTM5MX0.wNNpNrK9MY0csQJYk2PhP8aX3p2EXdTVnkSCW6KXZwU'
 
 esc = lambda s: H.escape(str(s or ''), quote=True)
 
 CATS = [
     # slug, menu name, page name, short, art, shop category
-    ('business-cards', 'Business cards', 'Real Estate Business Cards', 'Thick premium stocks and finishes that feel like your brand.', 'business-cards', 'Business Cards'),
-    ('real-estate-postcards', 'Postcards', 'Just Listed and Just Sold Postcards', 'Farm your area and win the next listing on the street.', 'postcards', 'Postcards'),
-    ('real-estate-signs', 'Signs and riders', 'Real Estate Signs and Riders', 'Lawn signs, riders and open house signs built for weather.', 'signs', 'Signs'),
-    ('feature-sheets-brochures', 'Feature sheets', 'Feature Sheets and Listing Brochures', 'Make every property look its best at showings.', 'feature-sheets', 'Feature Sheets'),
-    ('door-hangers', 'Door hangers', 'Real Estate Door Hangers', 'Reach every home on the street without postage.', 'door-hangers', 'Door Hangers'),
-    ('magnets-calendars', 'Magnets and calendars', 'Real Estate Magnets and Calendars', 'Stay on the fridge, and top of mind, all year.', 'magnets', 'Magnets'),
-    ('banners-displays', 'Banners and displays', 'Real Estate Banners and Displays', 'Retractable stands and vinyl banners for events.', 'banners', 'Banners'),
-    ('brokerage-team-printing', 'Brokerage and team orders', 'Brokerage and Team Printing', 'One account, office pricing, consistent branding.', 'brokerage', 'Brokerage'),
+    ('business-cards', 'Business cards', 'Business Cards', 'Thick premium stocks and finishes that feel established.', 'business-cards', 'Business Cards'),
+    ('postcards', 'Postcards and mailers', 'Postcards and Direct Mail', 'Promos, announcements and Canada Post mailers.', 'postcards', 'Postcards'),
+    ('flyers-brochures', 'Flyers and brochures', 'Flyers, Sell Sheets and Brochures', 'Menus, sell sheets and folded brochures on 100lb paper.', 'feature-sheets', 'Flyers and Brochures'),
+    ('signs', 'Signs', 'Signs and A Frames', 'Coroplast, aluminum, foam board and sidewalk A frames.', 'signs', 'Signs'),
+    ('banners-displays', 'Banners and displays', 'Banners and Event Displays', 'Pull up banners, vinyl banners and table covers.', 'banners', 'Banners'),
+    ('door-hangers', 'Door hangers', 'Door Hangers', 'Reach every home on the street without postage.', 'door-hangers', 'Door Hangers'),
+    ('magnets-calendars', 'Magnets and calendars', 'Magnets and Calendars', 'Stay on the fridge, and top of mind, all year.', 'magnets', 'Magnets'),
+    ('stationery', 'Stationery', 'Letterhead, Folders and Notepads', 'Letterhead, presentation folders and notepads.', 'brokerage', 'Stationery'),
 ]
 
 TOOLS = [
@@ -60,53 +63,53 @@ ICONS = {
 def nav_html():
     cats = ''.join(f'''<a class="mega-link" href="/print/{s}/"><span class="ico"><img src="/assets/art/{a}.svg" alt="" width="40" height="30" loading="lazy"></span><span><b>{esc(m)}</b><span>{esc(short)}</span></span></a>''' for s, m, p, short, a, c in CATS)
     tools = ''.join(f'<li><a href="/free-tools/{s}/">{esc(n)}</a></li>' for s, n, d in TOOLS)
-    frees = ''.join(f'<li><a href="/freebies/{s}/">{esc(n)}</a></li>' for s, n, d in FREEBIES[:6])
+    frees = ''.join(f'<li><a href="/freebies/{s}/">{esc(n)}</a></li>' for s, n, d in FREEBIES[:5])
     return f'''
 <a class="skip" href="#main">Skip to content</a>
-<div class="topbar"><div class="container"><span><b>Free shipping</b> across Ontario &nbsp;·&nbsp; <b>2% back</b> on every order</span><span>Questions? <a href="mailto:{EMAIL}">{EMAIL}</a></span></div></div>
+<div class="topbar"><div class="container"><span><b>Free shipping</b> anywhere in Ontario &nbsp;·&nbsp; <b>No account needed</b> to order</span><span>Questions? <a href="mailto:{EMAIL}">{EMAIL}</a></span></div></div>
 <header class="site-header">
   <div class="container bar">
-    <a class="logo" href="/" aria-label="{NAME} home"><img src="/assets/rpg-logo-horizontal.svg" alt="{NAME}" width="252" height="36"></a>
+    <a class="logo" href="/" aria-label="{NAME} home"><img src="/assets/ep-logo-horizontal.svg" alt="{NAME}" width="215" height="40"></a>
     <button class="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav">{ICON_MENU}</button>
     <nav class="nav" id="main-nav" aria-label="Main">
       <div class="has-mega">
-        <button type="button" aria-expanded="false">Print products {ICON_CHEV}</button>
+        <button type="button" aria-expanded="false">Products {ICON_CHEV}</button>
         <div class="mega"><div class="container">
           <div class="mega-grid">{cats}</div>
-          <div class="mega-feature"><h3>Agent pricing on everything</h3><p>Apply once, get approved, and see your rates. Every order earns 2% back as credit.</p><a class="btn light small" href="/shop/">Shop all products</a></div>
+          <div class="mega-feature"><h3>Prices for everyone</h3><p>See your price on every option, check your file instantly and order as a guest. A free account adds 2% back on every order.</p><a class="btn light small" href="/shop/">Shop all products</a></div>
         </div></div>
       </div>
       <div class="has-mega">
-        <button type="button" aria-expanded="false">Resources {ICON_CHEV}</button>
+        <button type="button" aria-expanded="false">Real estate {ICON_CHEV}</button>
         <div class="mega"><div class="container" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr)">
-          <div class="mega-col"><h4>Learn</h4>
-            <a class="mega-link" href="/blog/"><span class="ico">{ICONS['blog']}</span><span><b>Agent marketing blog</b><span>Searchable tips that win listings.</span></span></a>
-            <a class="mega-link" href="/blog/canva-hacks-for-real-estate-agents/"><span class="ico">{ICONS['canva']}</span><span><b>Canva hacks</b><span>Faster, print ready designs.</span></span></a>
-            <a class="mega-link" href="/blog/print-file-setup-bleed-safe-zone-resolution/"><span class="ico">{ICONS['file']}</span><span><b>Print file guide</b><span>Bleed, safe zone and resolution.</span></span></a>
+          <div class="mega-col"><h4>For agents</h4>
+            <a class="mega-link" href="/real-estate/"><span class="ico">{ICONS['info']}</span><span><b>Real estate print</b><span>Signs, feature sheets and farming mail.</span></span></a>
+            <a class="mega-link" href="/blog/"><span class="ico">{ICONS['blog']}</span><span><b>Agent marketing blog</b><span>Tips that win listings.</span></span></a>
+            <a class="mega-link" href="/business-pricing/"><span class="ico">{ICONS['calc']}</span><span><b>Brokerage and team pricing</b><span>One account for the office.</span></span></a>
           </div>
           <div class="mega-col mega-list"><h4>Free tools</h4><ul class="mega-ul">{tools}<li><a class="textlink" href="/free-tools/">All free tools</a></li></ul></div>
           <div class="mega-col mega-list"><h4>Freebies</h4><ul class="mega-ul">{frees}<li><a class="textlink" href="/freebies/">All freebies</a></li></ul></div>
-          <div class="mega-feature"><h3>New this week</h3><p>Our 12 month farming calendar: one postcard idea for every month of the year.</p><a class="btn light small" href="/freebies/farming-calendar/">Get the calendar</a></div>
+          <div class="mega-feature"><h3>Realty Print Group is now EveryPrint</h3><p>Same team, same agent friendly print, now open to every business.</p><a class="btn light small" href="/real-estate/">Real estate print</a></div>
         </div></div>
       </div>
       <div class="has-mega">
-        <button type="button" aria-expanded="false">Why RPG {ICON_CHEV}</button>
+        <button type="button" aria-expanded="false">Why EveryPrint {ICON_CHEV}</button>
         <div class="mega"><div class="container">
           <div class="mega-grid">
-            <a class="mega-link" href="/how-it-works/"><span class="ico">{ICONS['info']}</span><span><b>How it works</b><span>Apply, upload, proof, done.</span></span></a>
-            <a class="mega-link" href="/cashback/"><span class="ico">{ICONS['gift']}</span><span><b>2% cashback</b><span>Credit on every order you place.</span></span></a>
-            <a class="mega-link" href="/brokerage-pricing/"><span class="ico">{ICONS['calc']}</span><span><b>Brokerage pricing</b><span>Office and team rates.</span></span></a>
-            <a class="mega-link" href="/about/"><span class="ico">{ICONS['info']}</span><span><b>About us</b><span>Built by brokerage marketers.</span></span></a>
+            <a class="mega-link" href="/how-it-works/"><span class="ico">{ICONS['info']}</span><span><b>How it works</b><span>Choose, upload, proof, done.</span></span></a>
+            <a class="mega-link" href="/cashback/"><span class="ico">{ICONS['gift']}</span><span><b>2% back</b><span>Credit on every order, free account.</span></span></a>
+            <a class="mega-link" href="/business-pricing/"><span class="ico">{ICONS['calc']}</span><span><b>Business pricing</b><span>Bulk, team and repeat orders.</span></span></a>
+            <a class="mega-link" href="/about/"><span class="ico">{ICONS['info']}</span><span><b>About us</b><span>A Guelph print company.</span></span></a>
             <a class="mega-link" href="/faq/"><span class="ico">{ICONS['blog']}</span><span><b>FAQ</b><span>Pricing, proofs, shipping.</span></span></a>
             <a class="mega-link" href="/contact/"><span class="ico">{ICONS['file']}</span><span><b>Contact</b><span>Talk to a real person.</span></span></a>
           </div>
-          <div class="mega-feature"><h3>Running an office?</h3><p>Set up brokerage pricing for your whole team with one account.</p><a class="btn light small" href="/brokerage-pricing/">See brokerage pricing</a></div>
+          <div class="mega-feature"><h3>Ordering for a team?</h3><p>Set up business pricing for your whole company on one account.</p><a class="btn light small" href="/business-pricing/">See business pricing</a></div>
         </div></div>
       </div>
       <a href="/shop/" data-nav="shop">Shop</a>
       <div class="actions" data-auth-links>
         <a href="/login/" class="btn secondary small">Log in</a>
-        <a href="/register/" class="btn small">Apply for pricing</a>
+        <a href="/shop/" class="btn small">Shop now</a>
       </div>
       <a href="/cart/" class="cart-link" aria-label="Cart">{ICON_CART}<span class="badge hidden" data-cart-count>0</span></a>
     </nav>
@@ -115,35 +118,34 @@ def nav_html():
 
 def footer_html():
     cats = ''.join(f'<li><a href="/print/{s}/">{esc(m)}</a></li>' for s, m, *_ in CATS)
-    tools = ''.join(f'<li><a href="/free-tools/{s}/">{esc(n)}</a></li>' for s, n, d in TOOLS)
     return f'''
 <footer class="site-footer">
   <div class="container">
     <div class="cols">
       <div class="brand">
-        <img src="/assets/rpg-logo-horizontal-reversed.svg" alt="{NAME}" width="266" height="38" loading="lazy">
-        <p>Professional print for Canadian real estate agents, teams and brokerages. Agent pricing, careful proofing and 2% back on every order.</p>
-        <form class="newsletter" name="tips" method="POST" data-netlify="true" netlify-honeypot="company" action="/thanks/">
-          <input type="hidden" name="form-name" value="tips"><p class="hidden"><label>Company <input name="company"></label></p>
-          <label class="sr-only" for="tips-email">Email for marketing tips</label>
-          <input id="tips-email" type="email" name="email" placeholder="Your email for monthly tips" required>
+        <img src="/assets/ep-logo-horizontal-reversed.svg" alt="{NAME}" width="236" height="44" loading="lazy">
+        <p>Print for every business, from business cards to banners. Prices for everyone, every file checked by a person and free shipping anywhere in Ontario.</p>
+        <form class="newsletter" data-form="tips">
+          <p class="hidden"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
+          <label class="sr-only" for="tips-email">Email for print tips</label>
+          <input id="tips-email" type="email" name="email" placeholder="Your email for monthly print tips" required>
           <button class="btn small" type="submit">Join</button>
         </form>
       </div>
-      <div><h4>Print products</h4><ul>{cats}</ul></div>
-      <div><h4>Free tools</h4><ul>{tools}<li><a href="/freebies/">Freebies</a></li></ul></div>
-      <div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/blog/canva-hacks-for-real-estate-agents/">Canva hacks</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">Print file guide</a></li><li><a href="/blog/reco-advertising-rules-checklist/">Advertising rules checklist</a></li><li><a href="/resources/">All resources</a></li></ul></div>
-      <div><h4>Company</h4><ul><li><a href="/about/">About us</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/cashback/">2% cashback</a></li><li><a href="/brokerage-pricing/">Brokerage pricing</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/contact/">Contact</a></li><li><a href="/account/">My account</a></li></ul></div>
+      <div><h4>Products</h4><ul>{cats}</ul></div>
+      <div><h4>Real estate</h4><ul><li><a href="/real-estate/">Real estate print</a></li><li><a href="/blog/">Agent marketing blog</a></li><li><a href="/free-tools/">Free calculators</a></li><li><a href="/freebies/">Freebies</a></li><li><a href="/resources/">All resources</a></li></ul></div>
+      <div><h4>Company</h4><ul><li><a href="/about/">About us</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/contact/">Contact</a></li><li><a href="/account/">My account</a></li></ul></div>
     </div>
-    <div class="legal"><span>© {YEAR} {NAME}. All prices in Canadian dollars.</span><nav aria-label="Legal"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Refunds and reprints</a><a href="/sitemap.xml">Sitemap</a></nav></div>
+    <div class="legal"><span>© {YEAR} EveryPrint Inc. · {ADDRESS} · All prices in Canadian dollars.</span><nav aria-label="Legal"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Refunds and reprints</a><a href="/sitemap.xml">Sitemap</a></nav></div>
   </div>
 </footer>'''
 
 ORG = {
     '@type': 'Organization', '@id': BASE + '/#org', 'name': NAME, 'url': BASE + '/',
-    'logo': BASE + '/assets/rpg-logo-stacked.png', 'email': EMAIL,
+    'logo': BASE + '/assets/ep-logo.png', 'email': EMAIL,
+    'address': {'@type': 'PostalAddress', 'streetAddress': '42 Carden Street', 'addressLocality': 'Guelph', 'addressRegion': 'ON', 'postalCode': 'N1H 3A2', 'addressCountry': 'CA'},
     'areaServed': {'@type': 'Country', 'name': 'Canada'},
-    'description': 'Print for Canadian real estate agents: business cards, postcards, signs, feature sheets and more, with agent pricing and 2% cashback.',
+    'description': 'EveryPrint is a Canadian print company in Guelph, Ontario: business cards, postcards, flyers, signs, banners and more, with prices for everyone and free shipping in Ontario.',
 }
 
 def crumbs_html(crumbs, dark=False):
@@ -186,13 +188,14 @@ def page(path, title, desc, body, *, schema=None, og_image='/assets/og/og-defaul
 <meta property="og:locale" content="en_CA">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1220">
-<link rel="icon" href="/assets/favicon.png">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700;800&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/css/styles.css?v={ASSET_V}">
 <script type="application/ld+json">{ld}</script>
+<script>window.EP_API='{SUPABASE_URL}/functions/v1/api';window.EP_ANON='{SUPABASE_ANON}';</script>
 {head_extra}
 </head>
 <body>
@@ -213,7 +216,7 @@ def faq_schema(faqs):
     import re
     return {'@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': re.sub(r'<[^>]+>', '', a)}} for q, a in faqs]}
 
-def cta_band(title='Ready when your next listing is.', text='Apply once for agent pricing. Most applications are approved within one business day.', btn=('Apply for agent pricing', '/register/'), btn2=('Browse products', '/shop/')):
+def cta_band(title='Ready when you are.', text='See your price on every option, check your file instantly and order as a guest. Free shipping anywhere in Ontario.', btn=('Shop all products', '/shop/'), btn2=('Create a free account', '/register/')):
     return f'''<section class="cta-band"><div class="container"><div><h2>{title}</h2><p>{text}</p></div>
 <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn light" href="{btn[1]}">{btn[0]}</a>{f'<a class="btn ghost-light" href="{btn2[1]}">{btn2[0]}</a>' if btn2 else ''}</div></div></section>'''
 

@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DCE6F8"/><stop offset="1" stop-color="#B9CBEE"/></linearGradient></defs>
-<rect width="800" height="450" fill="url(#bg)"/><path d="M560 0 H800 V450 H480 Z" fill="#133A8C" opacity=".1"/><svg x="160" y="30" width="480" height="390" viewBox="0 0 400 300"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E4E7EE"/><stop offset="1" stop-color="#B9CBEE"/></linearGradient></defs>
+<rect width="800" height="450" fill="url(#bg)"/><path d="M560 0 H800 V450 H480 Z" fill="#1446F5" opacity=".1"/><svg x="160" y="30" width="480" height="390" viewBox="0 0 400 300"><defs>
 <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="sh2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="4"/><feOffset dy="4"/><feComponentTransfer><feFuncA type="linear" slope=".18"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
-</defs><g transform="translate(150 20)"><rect x="11.0" y="255" width="88.0" height="14" rx="6" fill="#7A8AA8"/>
-<g filter="url(#sh)"><rect x="0" y="0" width="110" height="265" fill="#0A1F44"/>
-<path d="M0 145.75 L110 100.7 V265 H0 Z" fill="#133A8C"/>
-<g transform="translate(19.8 21.2)"><rect width="70.4" height="70.4" rx="5.632000000000001" fill="#FFFFFF"/><path d="M12.672 39.42400000000001 L35.2 18.304000000000002 L57.728 39.42400000000001" fill="none" stroke="#133A8C" stroke-width="7.040000000000001" stroke-linejoin="round" stroke-linecap="round"/><rect x="21.12" y="39.42400000000001" width="28.160000000000004" height="15.488000000000001" fill="#133A8C"/></g>
-<text x="55.0" y="148.4" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">OPEN</text>
-<text x="55.0" y="169.6" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">HOUSE</text>
+</defs><g transform="translate(150 20)"><rect x="11.0" y="255" width="88.0" height="14" rx="6" fill="#7A8396"/>
+<g filter="url(#sh)"><rect x="0" y="0" width="110" height="265" fill="#0B1220"/>
+<path d="M0 145.75 L110 100.7 V265 H0 Z" fill="#1446F5"/>
+<g transform="translate(19.8 21.2)"><rect width="70.4" height="70.4" rx="5.632000000000001" fill="#FFFFFF"/><path d="M12.672 39.42400000000001 L35.2 18.304000000000002 L57.728 39.42400000000001" fill="none" stroke="#1446F5" stroke-width="7.040000000000001" stroke-linejoin="round" stroke-linecap="round"/><rect x="21.12" y="39.42400000000001" width="28.160000000000004" height="15.488000000000001" fill="#1446F5"/></g>
+<text x="55.0" y="148.4" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">GRAND</text>
+<text x="55.0" y="169.6" font-family="Arial Black, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="15.400000000000002" fill="#FFFFFF" text-anchor="middle">OPENING</text>
 <rect x="15.400000000000002" y="190.79999999999998" width="79.2" height="6" rx="3.0" fill="#FFFFFF" opacity="0.5"/><rect x="15.400000000000002" y="206.79999999999998" width="79.2" height="6" rx="3.0" fill="#FFFFFF" opacity="0.5"/><rect x="15.400000000000002" y="222.79999999999998" width="49.104" height="6" rx="3.0" fill="#FFFFFF" opacity="0.5"/>
-<rect x="15.400000000000002" y="233.2" width="79.2" height="13.25" fill="#2F6BFF"/></g></g></svg></svg>
+<rect x="15.400000000000002" y="233.2" width="79.2" height="13.25" fill="#4D74FF"/></g></g></svg></svg>

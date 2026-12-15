@@ -326,7 +326,7 @@ Screens show colour in RGB. Printers use CMYK inks. Very bright greens and elect
 - Exported as a print PDF
 - Spelling, phone numbers and brokerage name checked twice
 
-> When you upload to Realty Print Group, our proof tool checks size, bleed, resolution and the safe zone instantly, then shows you exactly where your piece will be trimmed.
+> When you upload to EveryPrint, our proof tool checks size, bleed, resolution and the safe zone instantly, then shows you exactly where your piece will be trimmed.
 
 Want a head start? Every product page has a free blank template with the bleed and safe zone already marked.
 '''),
@@ -517,7 +517,7 @@ Many agents also set aside a percentage of each commission for marketing, so the
 - **Order in larger runs** for pieces you use all year, like business cards and riders.
 - **Use templates** so new listing pieces take minutes, not hours.
 - **Track every campaign** with its own QR code to see what is working.
-- **Use your cashback.** With Realty Print Group, 2% of every order comes back as credit. Over a year of farming and listings, that adds up to free print.
+- **Use your cashback.** With a free EveryPrint account, 2% of every order comes back as credit. Over a year of farming and listings, that adds up to free print.
 
 > A planned budget turns marketing from a monthly expense into a system that brings listings.
 
