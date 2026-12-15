@@ -799,3 +799,77 @@ html.a11y-motion .rotator .rot { transition: none; }
 .ft-social a:hover, .ft-social a:focus-visible { background: var(--magenta); }
 .site-footer ul.ft-social { display: flex; flex-direction: row; gap: 10px; margin: 16px 0 18px; padding: 0; }
 .site-footer ul.ft-social li { margin: 0; padding: 0; }
+
+/* ---------- Zoe, the EveryPrint AI assistant ---------- */
+.rpg-chat { right: 20px; bottom: 20px; }
+.zoe-av { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.zoe-av img { width: 22px; height: 22px; display: block; }
+.zoe-av.big { width: 40px; height: 40px; } .zoe-av.big img { width: 26px; height: 26px; }
+.rpg-chat-fab { gap: 10px; padding: 8px 18px 8px 8px; font: 700 15.5px var(--head); background: var(--deep); }
+.rpg-chat-fab .zoe-av { box-shadow: none; }
+.rpg-chat.open .rpg-chat-fab .lbl { display: none; }
+.rpg-chat.open .rpg-chat-fab { padding: 8px; }
+.zoe-tease { position: absolute; right: 0; bottom: 64px; width: max-content; max-width: min(300px, calc(100vw - 32px)); animation: zoeIn .35s cubic-bezier(.2,.8,.2,1); }
+.zoe-tease[hidden] { display: none; }
+.zoe-tease-msg { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border: 1px solid #E3E6EE; border-radius: 16px 16px 4px 16px; padding: 12px 34px 12px 12px; box-shadow: 0 16px 40px rgba(10,31,68,.22); cursor: pointer; font: inherit; color: var(--body); }
+.zoe-tease-msg .zoe-av { box-shadow: 0 0 0 1px #E3E6EE; }
+.zoe-tease-msg b { display: block; font: 700 14.5px var(--head); color: var(--ink); line-height: 1.25; }
+.zoe-tease-msg span span { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+.zoe-tease-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #F1F2F6; color: #5B6475; font-size: 16px; line-height: 1; cursor: pointer; z-index: 1; }
+@keyframes zoeIn { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .zoe-tease { animation: none; } }
+.rpg-chat-panel { width: min(390px, calc(100vw - 32px)); bottom: 64px; overflow: hidden; overscroll-behavior: contain; }
+.rpg-chat-panel * { min-width: 0; }
+.rpg-chat-head { padding: 12px 14px; }
+.rpg-chat-head b { font-size: 17px; line-height: 1.15; }
+.rpg-chat-head span { font-size: 12.5px; color: #B8C6F7; }
+/* tight, no sideways scrolling anywhere */
+.rpg-chat-quick { overflow: hidden; flex-wrap: wrap; padding: 8px 12px; gap: 6px; }
+.rpg-chat-quick a, .rpg-chat-quick button { padding: 6px 11px; font-size: 12.5px; }
+.rpg-chat-body { overflow-x: hidden; padding: 14px; overscroll-behavior: contain; }
+.rpg-chat-body .m { overflow-wrap: anywhere; font-size: 14.5px; }
+.rpg-chat-chips { flex-wrap: wrap; overflow: hidden; padding: 0 12px; gap: 6px; }
+.rpg-chat-chips button { white-space: normal; padding: 6px 11px; font-size: 12.5px; }
+.rpg-chat-form { padding: 10px 12px; align-items: flex-end; }
+.rpg-chat-form textarea { font-size: 16px; padding: 10px 12px; min-height: 44px; }   /* 16px stops iOS zooming in */
+.rpg-chat-form button { height: 44px; width: 44px; flex: none; }
+.rpg-chat-foot { padding: 6px 12px 8px; }
+@media (max-width: 560px) {
+  .rpg-chat { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .rpg-chat-fab .lbl { display: none; }
+  .rpg-chat-fab { padding: 8px; }
+  .zoe-tease { bottom: 60px; }
+  .rpg-chat.open .rpg-chat-fab { display: none; }
+  .rpg-chat-panel { position: fixed; left: 0; right: 0; top: 0; bottom: auto; width: 100%; height: 100dvh; max-height: none; border-radius: 0; }
+  .rpg-chat-head { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .rpg-chat-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .rpg-chat-foot span { display: none; }
+}
+html.zoe-lock, html.zoe-lock body { overflow: hidden; }
+
+/* ---------- 3D proof preview ---------- */
+.stage.is3d { background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #EEF1F8 55%, #E2E7F2 100%); overflow: hidden; }
+.c3d { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 12px 16px; }
+.c3d-scene { position: relative; width: 100%; display: grid; place-items: center; padding: 34px 0 40px; perspective: 1100px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; outline: none; }
+.c3d-scene:active { cursor: grabbing; }
+.c3d-scene:focus-visible .c3d-card { box-shadow: 0 0 0 3px var(--signal); }
+.c3d-card { position: relative; transform-style: preserve-3d; will-change: transform; border-radius: 6px; }
+.c3d-face { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 0 0 1px rgba(11,18,32,.08); }
+.c3d-face img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.c3d-back { transform: rotateY(180deg); }
+.c3d-blank { width: 100%; height: 100%; display: grid; place-items: center; background: repeating-linear-gradient(135deg, #fff 0 12px, #F6F7FA 12px 24px); }
+.c3d-blank span { font-size: 13px; font-weight: 600; color: #8A93A6; padding: 0 12px; text-align: center; }
+.c3d-shine { position: absolute; inset: 0; border-radius: 6px; pointer-events: none; mix-blend-mode: soft-light; transform: translateZ(1px); }
+.c3d-shadow { position: absolute; left: 50%; bottom: 8px; width: 62%; height: 22px; transform: translateX(-50%); background: radial-gradient(ellipse at center, rgba(11,18,32,.28), rgba(11,18,32,0) 70%); filter: blur(4px); pointer-events: none; }
+.c3d-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.c3d-thumbs { display: flex; gap: 12px; justify-content: center; width: 100%; }
+.c3d-thumb { flex: 0 1 160px; display: flex; flex-direction: column; gap: 6px; align-items: center; background: #fff; border: 1.5px solid #E3E1DA; border-radius: 10px; padding: 8px; cursor: pointer; font: 600 12.5px var(--text); color: var(--body); transition: border-color .2s, box-shadow .2s; }
+.c3d-thumb img, .c3d-thumb-blank { width: 100%; max-height: 110px; object-fit: contain; border-radius: 3px; box-shadow: 0 0 0 1px rgba(11,18,32,.08); background: #fff; }
+.c3d-thumb-blank { display: block; background: repeating-linear-gradient(135deg, #fff 0 8px, #F3F4F8 8px 16px); }
+.c3d-thumb.on { border-color: var(--deep); box-shadow: 0 0 0 3px rgba(20,70,245,.14); }
+@media (max-width: 640px) { .c3d-scene { padding: 24px 0 32px; } .c3d-thumb { flex-basis: 140px; } }
+@media (prefers-reduced-motion: reduce) { .c3d-card { transition: none !important; } }
+.stage.is3d { padding: 0; }
+.rpg-chat-fab .zoe-av, .rpg-chat.open .rpg-chat-fab .zoe-av { display: grid !important; }
+.rpg-chat-fab { min-height: 50px; }
+.zoe-tease { max-width: min(320px, calc(100vw - 32px)); }

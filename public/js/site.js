@@ -257,42 +257,74 @@ try {
     return h.replace(/\n/g, '<br>');
   }
   var ICON_CHAT = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+  var LOGO = '<img src="/assets/ep-mark.svg" alt="" width="26" height="26">';
   var root = document.createElement('div');
   root.className = 'rpg-chat';
   root.innerHTML =
-    '<button class="rpg-chat-fab" type="button" aria-label="Chat with the EveryPrint assistant" aria-expanded="false">' + ICON_CHAT + '<span>Questions?</span></button>' +
-    '<div class="rpg-chat-panel" role="dialog" aria-label="EveryPrint assistant" hidden>' +
-      '<div class="rpg-chat-head"><div class="who"><span class="av" aria-hidden="true">EP</span><div><b>EveryPrint Assistant</b><span><i class="dot" aria-hidden="true"></i> Online now, replies in seconds</span></div></div><div class="acts"><button type="button" class="rpg-chat-reset" aria-label="Start a new conversation" title="New conversation">&#8635;</button><button type="button" class="rpg-chat-close" aria-label="Close chat">&times;</button></div></div>' +
-      '<div class="rpg-chat-quick"><a href="tel:+15483258998">Call 24/7</a><button type="button" data-wiz>Send us a message</button><a href="/help-me-choose/">Help me choose</a></div>' +
+    '<div class="zoe-tease" hidden><button type="button" class="zoe-tease-x" aria-label="Dismiss">&times;</button><button type="button" class="zoe-tease-msg"><span class="zoe-av">' + LOGO + '</span><span><b>Hey, it’s Zoe from EveryPrint 👋</b><span>Need a hand with sizes, prices or your file?</span></span></button></div>' +
+    '<button class="rpg-chat-fab" type="button" aria-label="Chat with Zoe, our AI assistant" aria-expanded="false"><span class="zoe-av">' + LOGO + '</span><span class="lbl">Chat with Zoe</span></button>' +
+    '<div class="rpg-chat-panel" role="dialog" aria-label="Chat with Zoe, the EveryPrint AI assistant" hidden>' +
+      '<div class="rpg-chat-head"><div class="who"><span class="zoe-av big" aria-hidden="true">' + LOGO + '</span><div><b>Zoe</b><span><i class="dot" aria-hidden="true"></i> EveryPrint AI Assistant</span></div></div><div class="acts"><button type="button" class="rpg-chat-reset" aria-label="Start a new conversation" title="New conversation">&#8635;</button><button type="button" class="rpg-chat-close" aria-label="Close chat">&times;</button></div></div>' +
+      '<div class="rpg-chat-quick"><a href="tel:+15483258998">Call 24/7</a><button type="button" data-wiz>Message us</button><a href="/help-me-choose/">Help me choose</a></div>' +
       '<div class="rpg-chat-body" aria-live="polite"></div>' +
       '<div class="rpg-chat-wiz" hidden></div>' +
       '<div class="rpg-chat-chips"></div>' +
-      '<form class="rpg-chat-form"><label class="sr-only" for="ep-chat-in">Your message</label><textarea id="ep-chat-in" rows="1" maxlength="1500" placeholder="Ask us anything…" autocomplete="off"></textarea><button type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
+      '<form class="rpg-chat-form"><label class="sr-only" for="ep-chat-in">Your message</label><textarea id="ep-chat-in" rows="1" maxlength="1500" placeholder="Ask Zoe anything…" autocomplete="off" enterkeyhint="send"></textarea><button type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
       '<p class="rpg-chat-foot"><a href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=chat" target="_blank" rel="noopener">Powered by <b>HADLAMAN</b> Artificial Intelligence</a><span>AI can make mistakes. A real person checks every order.</span></p>' +
     '</div>';
   document.body.appendChild(root);
   var fab = root.querySelector('.rpg-chat-fab'), panel = root.querySelector('.rpg-chat-panel'), body = root.querySelector('.rpg-chat-body'),
       form = root.querySelector('form'), input = form.querySelector('textarea'), chips = root.querySelector('.rpg-chat-chips'), wizBox = root.querySelector('.rpg-chat-wiz');
-  var START = ['Which business card is best?', 'I need a custom size', 'What should I bring to a trade show?', 'How do I set up my file in Canva?', 'Do I need an account?'];
+  var START = ['Which business card is best?', 'I need a custom size', 'Can you design it for me?'];
   var AFTER = ['Get a quote', 'Talk to a person', 'Help me choose'];
   function greeting() {
     var p = location.pathname;
-    if (/\/shop\/product\//.test(p)) return 'Hi! Questions about this product? I can help with sizes, stocks, quantities, custom sizes and file setup.';
-    if (/\/print\//.test(p)) return 'Hi! I can help you pick the right option here, explain stocks and finishes, or set up your file.';
-    if (/\/(cart|checkout)\//.test(p)) return 'Hi! Need a hand with checkout, shipping or taxes? Ask away.';
-    return 'Hi! I am the EveryPrint assistant. I can help you pick the right print, price a custom size, set up your files or answer questions about ordering. What are you working on?';
+    if (/\/shop\/product\//.test(p)) return 'Hey, it’s Zoe from EveryPrint! Questions about this product? I can help with sizes, stocks, quantities, custom sizes and file setup.';
+    if (/\/print\//.test(p)) return 'Hey, it’s Zoe from EveryPrint! I can help you pick the right option here, explain stocks and finishes, or set up your file.';
+    if (/\/(cart|checkout)\//.test(p)) return 'Hey, it’s Zoe from EveryPrint! Need a hand with checkout, shipping or taxes? Ask away.';
+    return 'Hey, it’s Zoe from EveryPrint! 👋 I can help you pick the right print, price a custom size, set up your file or get a free design started. What are you working on?';
   }
   function draw() {
     var html = '<div class="m bot">' + escH(greeting()) + '</div>';
     msgs.forEach(function (m) { html += '<div class="m ' + (m.role === 'user' ? 'me' : 'bot') + (m.err ? ' err' : '') + '">' + (m.role === 'user' ? escH(m.content) : fmt(m.content)) + (m.err ? '<button type="button" class="retry" data-retry>Try again</button>' : '') + '</div>'; });
-    if (root.classList.contains('busy')) html += '<div class="m bot typing" aria-label="Assistant is typing"><i></i><i></i><i></i></div>';
+    if (root.classList.contains('busy')) html += '<div class="m bot typing" aria-label="Zoe is typing"><i></i><i></i><i></i></div>';
     body.innerHTML = html;
     body.scrollTop = body.scrollHeight;
     var list = root.classList.contains('busy') ? [] : (msgs.length ? AFTER : START);
     chips.innerHTML = list.map(function (c) { return '<button type="button">' + escH(c) + '</button>'; }).join('');
   }
-  function open() { panel.hidden = false; root.classList.add('open'); fab.setAttribute('aria-expanded', 'true'); draw(); setTimeout(function () { input.focus(); }, 50); }
-  function close() { panel.hidden = true; root.classList.remove('open'); fab.setAttribute('aria-expanded', 'false'); fab.focus(); }
+  var mq = window.matchMedia('(max-width: 560px)'), fine = window.matchMedia('(pointer: fine)');
+  var tease = root.querySelector('.zoe-tease');
+  function hideTease(forever) { tease.hidden = true; if (forever) try { sessionStorage.setItem('ep_zoe_tease', '1'); } catch (e) {} }
+  // Keep the sheet above the on screen keyboard on phones
+  function fitViewport() {
+    if (panel.hidden || !mq.matches || !window.visualViewport) { panel.style.height = ''; panel.style.top = ''; return; }
+    var vv = window.visualViewport;
+    panel.style.top = vv.offsetTop + 'px';
+    panel.style.height = vv.height + 'px';
+    body.scrollTop = body.scrollHeight;
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitViewport); window.visualViewport.addEventListener('scroll', fitViewport); }
+  function open() {
+    hideTease(true);
+    panel.hidden = false; root.classList.add('open'); fab.setAttribute('aria-expanded', 'true');
+    if (mq.matches) document.documentElement.classList.add('zoe-lock');
+    draw(); fitViewport();
+    if (fine.matches) setTimeout(function () { input.focus(); }, 50); // phones: no surprise keyboard
+  }
+  function close() {
+    input.blur(); panel.hidden = true; root.classList.remove('open'); fab.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('zoe-lock'); panel.style.height = ''; panel.style.top = '';
+    fab.focus({ preventScroll: true });
+  }
+  input.addEventListener('focus', function () { setTimeout(fitViewport, 250); });
+  tease.querySelector('.zoe-tease-msg').addEventListener('click', function () { open(); });
+  tease.querySelector('.zoe-tease-x').addEventListener('click', function () { hideTease(true); });
+  try {
+    var seen = sessionStorage.getItem('ep_zoe_tease');
+    var calm = /\/(cart|checkout|account|login|register|reset|success)\//.test(location.pathname);
+    if (!seen && !calm && !msgs.length) setTimeout(function () { if (panel.hidden) { tease.hidden = false; setTimeout(function () { hideTease(false); }, 14000); } }, 3500);
+  } catch (e) {}
   function showWizard(on) {
     wizBox.hidden = !on; body.hidden = on; chips.hidden = on; form.hidden = on;
     if (on) {

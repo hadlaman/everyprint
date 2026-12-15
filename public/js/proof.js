@@ -109,7 +109,7 @@ export class ProofTool {
     this.root = root;
     this.onChange = onChange;
     this.files = {};          // side -> analysis
-    this.view = 'guides';
+    this.view = '3d';
     this.zoom = 'fit';
     this.active = 'front';
     this.setProduct({ trimW, trimH, sides }, true);
@@ -152,11 +152,12 @@ export class ProofTool {
           </div>
           <div class="stage-tools ${f ? '' : 'hidden'}">
             <div class="seg" aria-label="View">
-              <button type="button" data-view="guides" class="${this.view === 'guides' ? 'active' : ''}">Show guides</button>
+              <button type="button" data-view="3d" class="${this.view === '3d' ? 'active' : ''}">3D view</button>
+              <button type="button" data-view="guides" class="${this.view === 'guides' ? 'active' : ''}">Guides</button>
               <button type="button" data-view="trimmed" class="${this.view === 'trimmed' ? 'active' : ''}">As trimmed</button>
               <button type="button" data-view="plain" class="${this.view === 'plain' ? 'active' : ''}">Original</button>
             </div>
-            <div class="seg" aria-label="Zoom">
+            <div class="seg ${this.view === '3d' ? 'hidden' : ''}" aria-label="Zoom">
               <button type="button" data-zoom="fit" class="${this.zoom === 'fit' ? 'active' : ''}">Fit</button>
               <button type="button" data-zoom="1.5" class="${this.zoom === '1.5' ? 'active' : ''}">150%</button>
               <button type="button" data-zoom="2.5" class="${this.zoom === '2.5' ? 'active' : ''}">250%</button>
@@ -164,7 +165,7 @@ export class ProofTool {
             <button type="button" class="btn secondary small" data-replace>Replace file</button>
             <button type="button" class="btn secondary small" data-remove>Remove</button>
           </div>
-          <div class="stage" aria-live="polite">${f ? '<canvas></canvas>' : `<div class="empty">${sizeKnown ? `Your ${this.active} preview will show here.` : 'Choose your options to start.'}</div>`}</div>
+          <div class="stage${f && this.view === '3d' ? ' is3d' : ''}" aria-live="polite">${f ? (this.view === '3d' && !f.failed ? this.card3dHtml() : '<canvas></canvas>') : `<div class="empty">${sizeKnown ? `Your ${this.active} preview will show here.` : 'Choose your options to start.'}</div>`}</div>
           <div class="legend ${f && this.view === 'guides' ? '' : 'hidden'}" style="margin-top:10px">
             <span><i style="background:rgba(180,35,24,.55)"></i>Bleed, trimmed off</span>
             <span><i style="background:#111"></i>Trim line</span>
@@ -182,7 +183,7 @@ export class ProofTool {
         </div>
       </div>`;
     this.bind();
-    if (f) this.draw();
+    if (f && this.view === '3d' && !f.failed) this.mount3d(); else if (f) this.draw();
     this.onChange(this.status());
   }
 
@@ -245,6 +246,7 @@ export class ProofTool {
       this.files[side] = { file, name: file.name, size: file.size, checks: [{ level: 'bad', text: 'We could not read this file. Try exporting it again as a PDF.' }], failed: true };
     }
     this.reconcileBack();
+    this.view = '3d'; this._spin = true;
     this.render();
   }
 
@@ -303,6 +305,7 @@ export class ProofTool {
 
   evaluate(a) {
     if (a.failed) return;
+    a._face = null;
     const checks = [];
     const tw = this.trimW, th = this.trimH, bw = this.bleedW, bh = this.bleedH;
     a.mode = 'bad'; a.rot = false; a.scaled = false;
@@ -442,6 +445,110 @@ export class ProofTool {
       }
     }
     return n && hits / n > 0.004 ? 'close' : 'clear';
+  }
+
+  // ---------- 3D card preview ----------
+  // Trimmed artwork as an image, cached per file
+  face(a) {
+    if (!a || a.failed || !a.canvas) return null;
+    if (a._face) return a._face;
+    let sx = 0, sy = 0, sw = a.canvas.width, sh = a.canvas.height;
+    if (a.mode === 'bleed' || a.mode === 'trim') { const g = this.geometry(a); sx = g.trim.x; sy = g.trim.y; sw = g.trim.w; sh = g.trim.h; }
+    const k = Math.min(1, 1100 / Math.max(sw, sh));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(a.canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    a._face = { url: c.toDataURL('image/jpeg', 0.9), ar: c.width / c.height };
+    return a._face;
+  }
+
+  card3dHtml() {
+    const front = this.face(this.files.front) || this.face(this.files[this.active]);
+    const two = this.sides.length > 1;
+    const back = two ? this.face(this.files.back) : null;
+    const ar = front ? front.ar : (this.trimW && this.trimH ? this.trimW / this.trimH : 1.6);
+    const img = (f, label) => f ? `<img src="${f.url}" alt="" draggable="false">` : `<div class="c3d-blank"><span>${label}</span></div>`;
+    const backLabel = two ? 'Back: upload your back file' : 'Back is blank';
+    const thumb = (side, f, label) => `<button type="button" class="c3d-thumb" data-face="${side}" aria-label="Show the ${side}">${f ? `<img src="${f.url}" alt="" style="aspect-ratio:${f.ar}">` : `<span class="c3d-thumb-blank" style="aspect-ratio:${ar}"></span>`}<span>${label}</span></button>`;
+    return `<div class="c3d">
+      <div class="c3d-scene" tabindex="0" role="img" aria-label="3D preview of your print. Drag or use the arrow keys to turn it, press Enter to flip.">
+        <div class="c3d-card" style="--ar:${ar}">
+          <div class="c3d-face c3d-front">${img(front, 'Front')}</div>
+          <div class="c3d-face c3d-back">${img(back, backLabel)}</div>
+          <i class="c3d-shine" aria-hidden="true"></i>
+        </div>
+        <div class="c3d-shadow" aria-hidden="true"></div>
+      </div>
+      <div class="c3d-bar"><button type="button" class="btn secondary small" data-flip>Flip it over</button><span class="small muted c3d-hint">Hover to tilt, drag to spin</span></div>
+      <div class="c3d-thumbs">${thumb('front', front, 'Front')}${thumb('back', back, two ? 'Back' : 'Back (blank)')}</div>
+    </div>`;
+  }
+
+  mount3d() {
+    const scene = this.root.querySelector('.c3d-scene'), card = this.root.querySelector('.c3d-card');
+    if (!scene || !card) return;
+    const shine = card.querySelector('.c3d-shine');
+    const ar = parseFloat(getComputedStyle(card).getPropertyValue('--ar')) || 1.6;
+    const fitSize = () => {
+      const maxW = Math.min(scene.clientWidth - 40, 460), maxH = window.innerWidth < 640 ? 300 : 360;
+      const w = Math.max(140, Math.min(maxW, maxH * ar));
+      card.style.width = w + 'px'; card.style.height = (w / ar) + 'px';
+    };
+    fitSize();
+    if (this._ro) this._ro.disconnect();
+    if (window.ResizeObserver) { this._ro = new ResizeObserver(fitSize); this._ro.observe(scene); }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let rot = this._rot || 0, tx = 0, ty = 0, drag = null;
+    const paint = (anim) => {
+      card.style.transition = anim ? 'transform .7s cubic-bezier(.2,.8,.2,1)' : 'none';
+      card.style.transform = `rotateX(${tx}deg) rotateY(${rot + ty}deg)`;
+      const show = Math.abs(Math.round(rot / 180)) % 2 === 1 ? 'back' : 'front';
+      this.root.querySelectorAll('.c3d-thumb').forEach((b) => b.classList.toggle('on', b.dataset.face === show));
+      this._rot = Math.round(rot / 180) * 180;
+    };
+    const flipTo = (side) => {
+      const want = side === 'back' ? 1 : 0;
+      const k = Math.round(rot / 180);
+      if (Math.abs(k) % 2 !== want) rot = (k + 1) * 180;
+      tx = 0; ty = 0; paint(true);
+    };
+    // intro spin when a file arrives
+    if (this._spin && !reduce) {
+      this._spin = false;
+      const target = this.active === 'back' && this.files.back ? 180 : 0;
+      rot = target - 540; tx = 8; card.style.transition = 'none'; card.style.transform = `rotateX(${tx}deg) rotateY(${rot}deg)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { rot = target; tx = 0; card.style.transition = 'transform 1.6s cubic-bezier(.16,.84,.24,1)'; card.style.transform = `rotateX(0deg) rotateY(${rot}deg)`; this._rot = rot; this.root.querySelectorAll('.c3d-thumb').forEach((b) => b.classList.toggle('on', b.dataset.face === (target ? 'back' : 'front'))); }));
+    } else { this._spin = false; paint(false); }
+    const fine = window.matchMedia('(pointer: fine)').matches;
+    scene.addEventListener('pointermove', (e) => {
+      const r = scene.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      if (shine) shine.style.background = `radial-gradient(circle at ${px * 100}% ${py * 100}%, rgba(255,255,255,.38), rgba(255,255,255,0) 55%)`;
+      if (drag) { rot = drag.rot + (e.clientX - drag.x) * 0.7; tx = 0; ty = 0; paint(false); return; }
+      if (fine && !reduce) { ty = (px - 0.5) * 34; tx = -(py - 0.5) * 24; paint(false); }
+    });
+    scene.addEventListener('pointerleave', () => { if (!drag) { tx = 0; ty = 0; paint(true); if (shine) shine.style.background = ''; } });
+    scene.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, rot, moved: false }; scene.setPointerCapture?.(e.pointerId); });
+    const end = (e) => {
+      if (!drag) return;
+      const moved = Math.abs(e.clientX - drag.x) > 6;
+      drag = null;
+      if (!moved) { rot = Math.round(rot / 180) * 180 + 180; } else { rot = Math.round(rot / 180) * 180; }
+      tx = 0; ty = 0; paint(true);
+    };
+    scene.addEventListener('pointerup', end);
+    scene.addEventListener('pointercancel', () => { if (drag) { drag = null; rot = Math.round(rot / 180) * 180; paint(true); } });
+    scene.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rot = Math.round(rot / 180) * 180 + 180; paint(true); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); rot += e.key === 'ArrowLeft' ? -30 : 30; paint(true); }
+    });
+    this.root.querySelector('[data-flip]')?.addEventListener('click', () => { rot = Math.round(rot / 180) * 180 + 180; tx = 0; ty = 0; paint(true); });
+    this.root.querySelectorAll('.c3d-thumb').forEach((b) => b.addEventListener('click', () => {
+      const side = b.dataset.face;
+      if (this.sides.includes(side) && !this.files[side]) { this.active = side; this.render(); return; }   // no back yet: open the back upload
+      flipTo(side);
+    }));
+    if (!fine) { const h = this.root.querySelector('.c3d-hint'); if (h) h.textContent = 'Swipe sideways to spin, tap to flip'; }
   }
 
   // ---------- Drawing ----------
