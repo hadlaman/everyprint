@@ -32,7 +32,7 @@ How EveryPrint works:
 - Business, team and bulk pricing is available on request: ${SITE_URL}/business-pricing/
 - Real estate agents have their own section with guides, free tools and printables: ${SITE_URL}/real-estate/
 - If something arrives damaged or not as approved, we reprint or refund. Email within 7 days.
-- Not sure what to order? The quick quiz is at ${SITE_URL}/shop/?wizard=1
+- Not sure what to order? The help me choose tool is at ${SITE_URL}/help-me-choose/
 
 File setup (print ready files):
 - Best: a PDF in CMYK colour, photos at 300 DPI, fonts embedded or outlined, black text as 100% K.
@@ -56,7 +56,7 @@ Rules:
 export default async (req: Request): Promise<Response> => {
   const pre = preflight(req); if (pre) return pre;
   const key = Deno.env.get('ANTHROPIC_API_KEY');
-  if (!key) return json({ reply: `Our chat assistant is being set up. In the meantime, email ${CONTACT_EMAIL} and a real person will help you right away.` });
+  if (!key) return json({ reply: `Our chat assistant is being set up. In the meantime, call or text (548) 325-8998 or email ${CONTACT_EMAIL} and a real person will help you right away.` });
 
   const body = await req.json().catch(() => ({}));
   const raw = Array.isArray(body.messages) ? body.messages.slice(-12) : [];

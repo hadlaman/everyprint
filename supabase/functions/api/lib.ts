@@ -66,7 +66,7 @@ export async function requireUser(req: Request, db: SupabaseClient) {
 
 export async function requireAdmin(req: Request, db: SupabaseClient) {
   const { user, profile } = await requireUser(req, db);
-  if (!profile?.is_admin) throw json({ error: 'Not allowed' }, 403);
+  if (!profile?.is_admin && !profile?.is_super_admin) throw json({ error: 'Not allowed' }, 403);
   return { user, profile };
 }
 
