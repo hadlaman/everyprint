@@ -676,6 +676,9 @@ APP = [
 ]
 for name, path, title, desc, noindex in APP:
     raw = open(os.path.join(SRC, 'app', f'{name}.html')).read()
+    if name == 'admin':  # the back office is its own full screen app, not wrapped in the site layout
+        write(path, raw, sitemap=False)
+        continue
     a = raw.index('<div id="site-header"></div>') + len('<div id="site-header"></div>')
     b = raw.index('<div id="site-footer"></div>')
     middle = raw[a:b].strip()

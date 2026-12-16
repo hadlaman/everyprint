@@ -6,6 +6,6 @@ export default async (req: Request): Promise<Response> => {
   const db = admin();
   try { await requireAdmin(req, db); } catch (r) { return r as Response; }
   const { order_id, event } = await req.json().catch(() => ({}));
-  if (!order_id || !['production', 'shipped', 'cancelled'].includes(event)) return json({ error: 'Bad request' }, 400);
+  if (!order_id || !['received', 'production', 'shipped', 'cancelled'].includes(event)) return json({ error: 'Bad request' }, 400);
   return json({ ok: await sendOrderEmail(db, order_id, event) });
 };

@@ -1,10 +1,13 @@
-import { chrome, sb, requireLogin, money, esc, $, $$, qs, date, statusPill, optionText, signOut, toast, me } from '/js/common.js';
+import { chrome, sb, requireLogin, money, esc, $, $$, qs, date, statusPill, optionText, signOut, toast, me, apiPost } from '/js/common.js';
 
 chrome('account');
 const m = await requireLogin();
 if (!m) throw new Error('redirecting');
 const { profile } = m;
 const db = await sb();
+
+// First visit after confirming a new account: send the welcome email (the server makes sure it only goes once).
+if (profile.email && !profile.welcomed_at) apiPost('welcome', {}).catch(() => {});
 
 $('#hello').textContent = `Hi ${(profile.full_name || '').split(' ')[0] || 'there'}`;
 $('#sub').textContent = [profile.brokerage, profile.email].filter(Boolean).join(' · ');

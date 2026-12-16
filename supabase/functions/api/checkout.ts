@@ -1,6 +1,7 @@
 // Creates an order from the cart and starts a Stripe Checkout payment.
 // Every price is worked out here on the server, so nobody can change prices in their browser.
 // Works for guests (anonymous sessions) and for signed in accounts.
+import { adminNewOrderEmail } from './emails.ts';
 import { admin, requireUser, json, preflight, stripe, money, TAX, CURRENCY, SITE_URL, notify, esc, topTierPerks, BUNDLE_MIN_QTY, BUNDLE_LABEL, sendOrderEmail } from './lib.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -112,7 +113,8 @@ export default async (req: Request): Promise<Response> => {
   if (total <= 0) {
     await db.from('orders').update({ status: 'paid' }).eq('id', order.id);
     await db.from('credit_ledger').insert({ agent_id: user.id, order_id: order.id, amount: -creditUsed, kind: 'redeem', note: `Used on order #${order.order_number}` });
-    await notify(`New order #${order.order_number} (paid with credit)`, `<p>${esc(ship.name)} placed order #${order.order_number}, paid fully with credit.</p>`, settings?.admin_email);
+    const alert = adminNewOrderEmail({ ...order, status: 'paid', order_items: lines });
+    await notify(alert.subject.replace('New paid order', 'New order (paid with credit)'), alert.html, settings?.admin_email, { replyTo: email });
     await sendOrderEmail(db, order.id, 'received');
     return json({ orderId: order.id, orderNumber: order.order_number, paid: true });
   }

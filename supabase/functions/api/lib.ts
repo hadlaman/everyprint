@@ -1,9 +1,14 @@
 // Shared server helpers for the EveryPrint Supabase Edge Functions.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
 
-export const SITE_URL = Deno.env.get('SITE_URL') || 'https://everyprint.ca';
-export const CONTACT_EMAIL = Deno.env.get('CONTACT_EMAIL') || 'hello@everyprint.ca';
-export const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') || 'EveryPrint <orders@everyprint.ca>';
+import { orderEmail, adminNewOrderEmail } from './emails.ts';
+
+// Old Realty Print Group values may still sit in the project secrets, so only trust EveryPrint ones.
+const envEP = (k: string, fallback: string) => { const v = Deno.env.get(k) || ''; return /everyprint/i.test(v) ? v : fallback; };
+export const SITE_URL = envEP('SITE_URL', 'https://everyprint.ca');
+export const CONTACT_EMAIL = envEP('CONTACT_EMAIL', 'hello@everyprint.ca');
+export const NOTIFY_FROM = envEP('NOTIFY_FROM', 'EveryPrint <orders@everyprint.ca>');
+export const HELLO_FROM = 'EveryPrint <hello@everyprint.ca>';
 export const CURRENCY = 'CAD';
 
 // Sales tax by ship-to province. Confirm with your accountant.
@@ -129,25 +134,6 @@ export async function notify(subject: string, html: string, to: string | null | 
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
-export function brandEmail({ preheader = '', heading, body, cta, url, after = '' }: { preheader?: string; heading: string; body: string; cta?: string; url?: string; after?: string }) {
-  const logo = `${SITE_URL}/assets/email/ep-logo-email.png`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title></head>
-<body style="margin:0;padding:0;background:#F6F4EF;font-family:Inter,Arial,Helvetica,sans-serif;color:#0B1220">
-<div style="display:none;max-height:0;overflow:hidden">${preheader}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F4EF"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #E3E1DA">
-<tr><td style="background:#0B1220;padding:24px 32px"><img src="${logo}" width="200" height="40" alt="EveryPrint" style="display:block;border:0"></td></tr>
-<tr><td style="padding:36px 32px 8px">
-<h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#0B1220">${heading}</h1>
-<div style="font-size:17px;line-height:1.55;color:#3A4252">${body}</div>
-${cta ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:24px"><tr><td style="background:#1446F5;border-radius:10px"><a href="${url}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none">${cta}</a></td></tr></table>` : ''}
-${after ? `<p style="margin:24px 0 0;font-size:15px;line-height:1.55;color:#5B6475">${after}</p>` : ''}
-</td></tr>
-<tr><td style="padding:28px 32px 32px"><hr style="border:0;border-top:1px solid #E3E1DA;margin:0 0 20px">
-<p style="margin:0;font-size:13px;line-height:1.6;color:#5B6475">EveryPrint Inc. · (548) 325-8998 · everyprint.ca<br>Print for every business. Free shipping in Ontario, and 2% back on every order for account holders.<br>Questions? Reply to this email or write to <a href="mailto:${CONTACT_EMAIL}" style="color:#1446F5">${CONTACT_EMAIL}</a></p>
-</td></tr></table></td></tr></table></body></html>`;
-}
-
 // ---------- Account perks ----------
 export const BUNDLE_MIN_QTY = 500;
 export const BUNDLE_LABEL = 'Bands of 100 (free)';
@@ -159,79 +145,16 @@ export async function topTierPerks(db: SupabaseClient, profile: { tier_id?: stri
 }
 
 // ---------- Order emails ----------
-const cad = (n: unknown) => '$' + Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-// deno-lint-ignore no-explicit-any
-function itemsTable(items: any[]) {
-  const rows = (items || []).map((i) => {
-    const opts = Object.values(i.options || {}).filter(Boolean).join(' · ');
-    return `<tr><td style="padding:10px 0;border-bottom:1px solid #EEECE6;vertical-align:top"><b style="color:#0B1220">${esc(i.product_name)}</b><br><span style="font-size:14px;color:#5B6475">${esc(opts)}${opts ? ' · ' : ''}${Number(i.quantity).toLocaleString('en-CA')} pcs${i.job_name ? ` · ${esc(i.job_name)}` : ''}</span></td><td style="padding:10px 0 10px 12px;border-bottom:1px solid #EEECE6;text-align:right;vertical-align:top;white-space:nowrap">${cad(i.unit_price)}</td></tr>`;
-  }).join('');
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;font-size:15px">${rows}</table>`;
-}
-// deno-lint-ignore no-explicit-any
-function totalsTable(o: any) {
-  const line = (l: string, v: string, strong = false) => `<tr><td style="padding:4px 0;color:${strong ? '#0B1220' : '#5B6475'};${strong ? 'font-weight:700' : ''}">${l}</td><td style="padding:4px 0;text-align:right;${strong ? 'font-weight:700;color:#0B1220' : ''}">${v}</td></tr>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 0;font-size:15px">
-    ${line('Products', cad(o.subtotal))}
-    ${Number(o.credit_used) > 0 ? line('Credit used', '−' + cad(o.credit_used)) : ''}
-    ${line('Shipping', Number(o.shipping) > 0 ? cad(o.shipping) : '<span style="color:#0E7A4F;font-weight:700">Free</span>')}
-    ${line(esc(o.tax_label || 'Tax'), cad(o.tax))}
-    ${line('Total paid', cad(o.total) + ' CAD', true)}</table>`;
-}
-
 export async function sendOrderEmail(db: SupabaseClient, orderId: string, event: 'received' | 'production' | 'shipped' | 'cancelled') {
   try {
     const { data: o } = await db.from('orders').select('*, order_items(*), profiles!agent_id(email, full_name)').eq('id', orderId).single();
     const to = o?.profiles?.email || o?.email;
     if (!to) return false;
-    const first = esc((o.profiles?.full_name || o.ship_name || '').trim().split(/\s+/)[0] || 'there');
-    const n = o.order_number;
     const isGuest = !o.profiles?.email;
-    const myOrder = isGuest ? `${SITE_URL}/contact/` : `${SITE_URL}/account/`;
     const { data: s } = await db.from('settings').select('cashback_pct').eq('id', 1).single();
-    const cb = Math.round(Math.max(0, o.subtotal - o.credit_used) * Number(s?.cashback_pct || 0)) / 100;
-    let subject = '', html = '';
-    if (event === 'received') {
-      subject = `Order #${n} confirmed`;
-      html = brandEmail({
-        preheader: `Thanks ${first}, we have your order and your files.`,
-        heading: `Thanks, ${first}! Order #${n} is in.`,
-        body: `<p style="margin:0">We have your payment and your artwork. Our team checks every file by hand, then sends your order to production, usually within one business day. We will email you at each step.</p>${itemsTable(o.order_items)}${totalsTable(o)}
-          ${!isGuest && cb > 0 ? `<p style="margin:18px 0 0;background:#ECEFF6;border-radius:8px;padding:12px 14px;font-size:15px"><b>${cad(cb)} credit</b> lands in your account as soon as this order goes into production.</p>` : ''}
-          ${isGuest ? `<p style="margin:18px 0 0;background:#ECEFF6;border-radius:8px;padding:12px 14px;font-size:15px">Ordering again? <a href="${SITE_URL}/register/" style="color:#1446F5;font-weight:700">Create a free account</a> to track orders and earn 2% back as credit on every order.</p>` : ''}`,
-        cta: isGuest ? undefined : 'View my order', url: myOrder,
-        after: `Spot a typo or need a change? Reply to this email right away, before it goes to press. Your order number is #${n}.`,
-      });
-    } else if (event === 'production') {
-      subject = `Order #${n} is in production`;
-      html = brandEmail({
-        preheader: 'Your files passed our check and are going to press.',
-        heading: `Order #${n} is going to press`,
-        body: `<p style="margin:0">Good news, ${first}. Your files passed our final check and your order is now in production. We will send you tracking as soon as it ships.</p>${itemsTable(o.order_items)}
-          ${Number(o.cashback_earned) > 0 ? `<p style="margin:18px 0 0;background:#ECEFF6;border-radius:8px;padding:12px 14px;font-size:15px"><b>${cad(o.cashback_earned)} credit</b> was just added to your account. Use it on your next order.</p>` : ''}`,
-        cta: isGuest ? undefined : 'View my order', url: myOrder,
-      });
-    } else if (event === 'shipped') {
-      subject = `Order #${n} has shipped`;
-      const track = o.tracking_url || (o.tracking_number ? `https://www.google.com/search?q=${encodeURIComponent(o.tracking_number)}` : '');
-      html = brandEmail({
-        preheader: 'Your print is on its way.',
-        heading: `Your order is on its way, ${first}!`,
-        body: `<p style="margin:0">Order #${n} has shipped${o.ship_city ? ` to ${esc(o.ship_city)}` : ''}. Thanks for ordering with us.</p>
-          ${o.tracking_number ? `<p style="margin:16px 0 0;font-size:15px">Tracking number: <b>${esc(o.tracking_number)}</b></p>` : ''}${itemsTable(o.order_items)}`,
-        cta: track ? 'Track my package' : (isGuest ? undefined : 'View my order'), url: track || myOrder,
-        after: 'If anything arrives damaged or not as approved, reply within 7 days and we will make it right.',
-      });
-    } else if (event === 'cancelled') {
-      subject = `Order #${n} was cancelled`;
-      html = brandEmail({
-        preheader: 'Your order was cancelled.',
-        heading: `Order #${n} was cancelled`,
-        body: `<p style="margin:0">Hi ${first}, your order #${n} has been cancelled.${o.stripe_payment_intent || o.paypal_capture_id ? ' Your payment is being refunded to your original payment method, which usually takes 5 to 10 business days to show up.' : ''}${Number(o.credit_used) > 0 ? ' Any credit you used has been returned to your account.' : ''}</p>`,
-        after: 'Questions about this? Just reply to this email.',
-      });
-    } else return false;
-    return await notify(subject, html, to, { replyTo: CONTACT_EMAIL });
+    const cashback = Math.round(Math.max(0, o.subtotal - o.credit_used) * Number(s?.cashback_pct || 0)) / 100;
+    const mail = orderEmail(event, o, { isGuest, cashback });
+    return await notify(mail.subject, mail.html, to, { replyTo: CONTACT_EMAIL });
   } catch (e) {
     console.error('sendOrderEmail failed', e);
     return false;
@@ -271,11 +194,9 @@ export async function markPaid(db: SupabaseClient, session: any) {
   }
 
   const { data: settings } = await db.from('settings').select('admin_email').eq('id', 1).single();
-  await notify(
-    `New paid order #${order.order_number} ($${Number(order.total).toFixed(2)})`,
-    `<p><b>${esc(order.ship_name)}</b>${order.ship_company ? ` (${esc(order.ship_company)})` : ''} paid order #${order.order_number} for $${Number(order.total).toFixed(2)} CAD by card.</p><p>Email: ${esc(order.email || '')}</p><p>Open the admin panel to review the files and send it to production.</p>`,
-    settings?.admin_email,
-  );
+  const { data: items } = await db.from('order_items').select('*').eq('order_id', order.id);
+  const alert = adminNewOrderEmail({ ...updated, order_items: items || [] });
+  await notify(alert.subject, alert.html, settings?.admin_email, { replyTo: updated.email || undefined });
   await sendOrderEmail(db, order.id, 'received');
   return { ok: true, order: updated };
 }

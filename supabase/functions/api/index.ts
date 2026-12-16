@@ -10,6 +10,8 @@ import notifyOrder from './notify-order.ts';
 import perks from './perks.ts';
 import deleteAgent from './delete-agent.ts';
 import customPrice from './custom-price.ts';
+import welcome from './welcome.ts';
+import adminTools from './admin-tools.ts';
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   checkout,
@@ -21,6 +23,8 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   perks,
   'delete-agent': deleteAgent,
   'custom-price': customPrice,
+  welcome,
+  'admin-tools': adminTools,
 };
 
 Deno.serve(async (req) => {

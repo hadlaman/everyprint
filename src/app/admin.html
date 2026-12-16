@@ -1,39 +1,46 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-CA">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B1220">
 <title>Admin | EveryPrint</title>
-<link rel="icon" href="/assets/favicon.png">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/admin.css">
 </head>
-<body>
-<div id="site-header"></div>
-<main class="section tight">
-  <div class="container">
-    <h1 style="font-size:40px">Admin</h1>
-    <div id="gate"></div>
-    <div id="app" class="hidden">
-      <div class="tabs" role="tablist">
-        <button class="active" data-tab="dash">Overview</button>
-        <button data-tab="orders">Orders</button>
-        <button data-tab="agents">Customers</button>
-        <button data-tab="reps">Sales reps</button>
-        <button data-tab="products">Products</button>
-        <button data-tab="pricing">Pricing and settings</button>
-      </div>
-      <div id="tab-dash"></div>
-      <div id="tab-orders" class="hidden"></div>
-      <div id="tab-agents" class="hidden"></div>
-      <div id="tab-reps" class="hidden"></div>
-      <div id="tab-products" class="hidden"></div>
-      <div id="tab-pricing" class="hidden"></div>
+<body class="adm">
+<div class="adm-shell">
+  <aside class="adm-side" id="side" aria-label="Admin menu">
+    <a class="adm-logo" href="/admin/"><img src="/assets/ep-logo-horizontal-reversed.svg" alt="EveryPrint" width="150" height="30"><span>Admin</span></a>
+    <nav class="adm-nav" id="nav"></nav>
+    <div class="adm-side-foot">
+      <a class="adm-side-link" href="/" target="_blank" rel="noopener">View the website <span aria-hidden="true">↗</span></a>
+      <div class="adm-me" id="me"></div>
+      <button class="adm-side-link" id="signout" type="button">Sign out</button>
     </div>
+  </aside>
+  <div class="adm-scrim" id="scrim"></div>
+  <div class="adm-main">
+    <header class="adm-top">
+      <button class="adm-burger" id="burger" type="button" aria-label="Open menu" aria-controls="side" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="adm-titles"><p class="adm-crumb">EveryPrint admin</p><h1 id="title">Overview</h1></div>
+      <div class="adm-top-r">
+        <div class="adm-search">
+          <label class="sr-only" for="gsearch">Search everything</label>
+          <input id="gsearch" type="search" placeholder="Search orders, customers, messages" autocomplete="off">
+          <div class="adm-results" id="gresults" hidden></div>
+        </div>
+        <button class="adm-icon" id="reload" type="button" title="Refresh data" aria-label="Refresh data">↻</button>
+      </div>
+    </header>
+    <div id="gate" class="adm-gate"><div class="adm-loading"><span></span>Loading your store…</div></div>
+    <main id="view" class="adm-view" hidden></main>
   </div>
-</main>
+</div>
 <div id="modal"></div>
-<div id="site-footer"></div>
 <script type="module" src="/js/admin.js"></script>
 </body>
 </html>

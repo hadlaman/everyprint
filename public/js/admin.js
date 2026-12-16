@@ -1,43 +1,63 @@
-import { chrome, sb, requireLogin, money, round2, esc, $, $$, date, statusPill, optionText, toast, STATUS, apiPost } from '/js/common.js';
+// EveryPrint admin. One page app: Overview, Orders, Customers, Messages, Sales reps, Products, Emails, Settings.
+import { sb, requireLogin, money, round2, esc, $, $$, date, optionText, toast, STATUS, apiPost, signOut } from '/js/common.js';
 
-// Email the agent when their account is approved or declined
-async function emailAgentStatus(id) {
-  try { const r = await apiPost('notify-status', { agent_id: id }); return r.ok !== false; } catch { return false; }
-}
-
-chrome('admin');
+// ---------- Access ----------
 const m = await requireLogin();
 if (!m) throw new Error('redirecting');
 if (!m.profile?.is_admin) {
-  $('#gate').innerHTML = '<div class="notice bad">This page is for EveryPrint staff only.</div>';
+  $('#gate').innerHTML = `<div class="panel" style="max-width:520px"><h2>This area is for the EveryPrint team</h2><p class="muted">You are signed in as ${esc(m.session.user.email || '')}. If you should have access, ask a super admin to turn it on for you.</p><a class="btn" href="/">Back to the website</a></div>`;
   throw new Error('not admin');
 }
-$('#app').classList.remove('hidden');
 const db = await sb();
+const ME = m.profile;
 
-const S = { settings: null, tiers: [], products: [], agents: [], orders: [], ledger: [], costs: {}, comm: [] };
+// ---------- Icons ----------
+const I = {
+  dash: '<path d="M3 13h7V3H3zm11 8h7V11h-7zM3 21h7v-5H3zm11-18v5h7V3z"/>',
+  orders: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  customers: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M22 21c0-3-2-5-4-5.6"/>',
+  messages: '<path d="M21 12a8 8 0 01-11.6 7.1L3 21l1.9-6.4A8 8 0 1121 12z"/>',
+  reps: '<path d="M8 12l3 3 6-6"/><path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0z"/>',
+  products: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
+  emails: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const NAV = [['dash', 'Overview'], ['orders', 'Orders'], ['customers', 'Customers'], ['messages', 'Messages'], null, ['reps', 'Sales reps'], ['products', 'Products'], ['emails', 'Emails'], ['settings', 'Settings']];
 
-// ---------- Loading ----------
-async function load() {
-  const [st, tiers, products, agents, orders, ledger, costs, comm] = await Promise.all([
-    db.from('settings').select('*').eq('id', 1).single(),
-    db.from('pricing_tiers').select('*').order('discount_pct'),
-    db.from('products').select('*, product_variants(*)').order('sort').order('name'),
-    db.from('profiles').select('*').order('created_at', { ascending: false }),
-    db.from('orders').select('*, order_items(*), profiles!agent_id(full_name, brokerage, email, phone)').order('created_at', { ascending: false }).limit(1000),
-    db.from('credit_ledger').select('agent_id, amount'),
-    db.from('order_item_costs').select('*'),
-    db.from('rep_commissions').select('*').order('created_at', { ascending: false }),
-  ]);
-  for (const r of [st, tiers, products, agents, orders, ledger, costs]) if (r.error) throw r.error;
-  S.comm = comm.error ? [] : comm.data;
-  S.settings = st.data; S.tiers = tiers.data; S.products = products.data; S.agents = (agents.data || []).filter((a) => a.email || a.is_admin); S.orders = orders.data; // guest checkout sessions have no email, so they stay off the customer list
-  S.balance = {};
-  ledger.data.forEach((l) => (S.balance[l.agent_id] = round2((S.balance[l.agent_id] || 0) + Number(l.amount))));
-  S.costs = Object.fromEntries(costs.data.map((c) => [c.order_item_id, Number(c.cost)]));
+// ---------- Helpers ----------
+const S = { settings: null, tiers: [], products: [], people: [], orders: [], messages: [], balance: {}, costs: {}, comm: [] };
+const LIVE = ['paid', 'sent_to_sinalite', 'shipped'];
+const sales = (o) => Number(o.subtotal) - Number(o.credit_used);
+const orderCost = (o) => o.order_items.reduce((t, i) => t + (S.costs[i.id] || 0), 0);
+const ago = (d) => {
+  if (!d) return '';
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)}m ago`; if (s < 86400) return `${Math.floor(s / 3600)}h ago`; if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+  return date(d);
+};
+const when = (d) => (d ? new Date(d).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+const initials = (s) => String(s || '?').trim().split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+const COLORS = ['#1446F5', '#E6007E', '#0E7A4F', '#7A3FF2', '#C2410C', '#0B1220', '#0E7490'];
+const tint = (s) => COLORS[[...String(s || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const avatar = (name, email) => `<span class="avatar" style="background:${tint(email || name)}" aria-hidden="true">${esc(initials(name || email))}</span>`;
+const pill = (txt, cls = '') => `<span class="pill ${cls}">${esc(txt)}</span>`;
+const statusPill = (s) => pill(STATUS[s]?.[0] || s, STATUS[s]?.[1] || '');
+const personName = (p) => p?.full_name || p?.email || 'Unknown';
+const custOf = (o) => S.people.find((p) => p.id === o.agent_id);
+const isGuestOrder = (o) => !custOf(o)?.email;
+const FORMS = { contact: ['Contact', ''], business: ['Business pricing', 'ok'], wizard: ['Quote request', 'warn'], chat: ['Chat', ''], tips: ['Newsletter', ''] };
+function csv(name, rows) {
+  const out = rows.map((r) => r.map((c) => { const v = String(c ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([out], { type: 'text/csv' }));
+  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+const empty = (title, text = '') => `<div class="empty"><b>${title}</b>${text}</div>`;
+function debounce(fn, ms = 200) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
-// ---------- Pricing math (mirror of the database function) ----------
+// Pricing math (mirror of the database function)
 function roundPrice(raw) {
   const r = S.settings.price_rounding;
   if (r === 'dollar') return Math.ceil(raw);
@@ -52,298 +72,455 @@ function priceFor(cost, productMarkup, { discount = 0, special = null } = {}) {
   return roundPrice(Math.max(raw, floor));
 }
 
+// ---------- Data ----------
+async function load() {
+  const [st, tiers, products, people, orders, ledger, costs, comm, msgs] = await Promise.all([
+    db.from('settings').select('*').eq('id', 1).single(),
+    db.from('pricing_tiers').select('*').order('discount_pct'),
+    db.from('products').select('*, product_variants(*)').eq('product_variants.is_custom', false).order('sort').order('name'),
+    db.from('profiles').select('*').order('created_at', { ascending: false }),
+    db.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(2000),
+    db.from('credit_ledger').select('agent_id, amount'),
+    db.from('order_item_costs').select('*'),
+    db.from('rep_commissions').select('*').order('created_at', { ascending: false }),
+    db.from('messages').select('*').order('created_at', { ascending: false }).limit(2000),
+  ]);
+  for (const r of [st, tiers, products, people, orders, ledger, costs]) if (r.error) throw r.error;
+  S.settings = st.data; S.tiers = tiers.data; S.products = products.data; S.people = people.data || []; S.orders = orders.data;
+  S.comm = comm.error ? [] : comm.data; S.messages = msgs.error ? [] : msgs.data;
+  S.balance = {};
+  ledger.data.forEach((l) => (S.balance[l.agent_id] = round2((S.balance[l.agent_id] || 0) + Number(l.amount))));
+  S.costs = Object.fromEntries(costs.data.map((c) => [c.order_item_id, Number(c.cost)]));
+}
+const customers = () => S.people.filter((p) => p.email); // guest checkout sessions have no email
+const newMessages = () => S.messages.filter((x) => !x.handled_at && x.form !== 'tips');
+
+// ---------- Shell ----------
+let current = 'dash';
+function drawNav() {
+  const badge = { orders: S.orders.filter((o) => o.status === 'paid').length, messages: newMessages().length };
+  $('#nav').innerHTML = NAV.map((n) => n ? `<button type="button" data-tab="${n[0]}" class="${current === n[0] ? 'active' : ''}" ${current === n[0] ? 'aria-current="page"' : ''}>${icon(n[0])}<span>${n[1]}</span>${badge[n[0]] ? `<span class="badge">${badge[n[0]]}</span>` : ''}</button>` : '<div class="sep"></div>').join('');
+  $$('#nav [data-tab]').forEach((b) => b.addEventListener('click', () => { go(b.dataset.tab); menu(false); }));
+}
+function menu(open) {
+  $('#side').classList.toggle('open', open); $('#scrim').classList.toggle('open', open);
+  $('#burger').setAttribute('aria-expanded', String(open));
+}
+$('#burger').addEventListener('click', () => menu(!$('#side').classList.contains('open')));
+$('#scrim').addEventListener('click', () => menu(false));
+$('#signout').addEventListener('click', async () => { await signOut(); location.href = '/login/'; });
+$('#me').innerHTML = `<i>${esc(initials(ME.full_name || ME.email))}</i><div>${esc(ME.full_name || 'Team member')}<small>${ME.is_super_admin ? 'Super admin' : 'Admin'}</small></div>`;
+
+const VIEWS = { dash: ['Overview', drawDash], orders: ['Orders', drawOrders], customers: ['Customers', drawCustomers], messages: ['Messages', drawMessages], reps: ['Sales reps', drawReps], products: ['Products', drawProducts], emails: ['Emails', drawEmails], settings: ['Settings', drawSettings] };
+function go(tab, { push = true } = {}) {
+  if (!VIEWS[tab]) tab = 'dash';
+  current = tab;
+  if (push && location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+  $('#title').textContent = VIEWS[tab][0];
+  document.title = `${VIEWS[tab][0]} | EveryPrint admin`;
+  drawNav();
+  VIEWS[tab][1]();
+  window.scrollTo(0, 0);
+}
+async function refresh() {
+  const b = $('#reload'); b.classList.add('spin');
+  try { await load(); VIEWS[current][1](); drawNav(); } catch (e) { toast(e.message, true); }
+  b.classList.remove('spin');
+}
+$('#reload').addEventListener('click', refresh);
+const V = () => $('#view');
+
 // ---------- Modal ----------
 function openModal(html, wide = false) {
-  $('#modal').innerHTML = `<div class="modal-back" data-close><div class="modal" role="dialog" aria-modal="true" style="${wide ? 'max-width:1180px' : ''}">${html}</div></div>`;
+  $('#modal').innerHTML = `<div class="modal-back"><div class="modal" role="dialog" aria-modal="true" style="max-width:${wide ? '1100px' : '720px'}">${html}</div></div>`;
   $('.modal-back').addEventListener('mousedown', (e) => { if (e.target.classList.contains('modal-back')) closeModal(); });
   $$('#modal [data-x]').forEach((b) => b.addEventListener('click', closeModal));
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => $('#modal [data-x]')?.focus(), 30);
 }
-const closeModal = () => ($('#modal').innerHTML = '');
-const head = (title, sub = '') => `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:16px"><div><h2 style="font-size:26px;margin:0 0 4px">${title}</h2>${sub ? `<p class="muted small" style="margin:0">${sub}</p>` : ''}</div><button class="btn secondary small" data-x>Close</button></div>`;
+function closeModal() { $('#modal').innerHTML = ''; document.body.style.overflow = ''; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#modal').innerHTML) closeModal(); });
+const head = (title, sub = '', extra = '') => `<div class="drawer-h"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><div class="actions">${extra}<button class="btn quiet small" data-x type="button">Close</button></div></div>`;
 
-// ---------- Tabs ----------
-let current = 'dash';
-function show(tab) {
-  current = tab;
-  $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  ['dash', 'orders', 'agents', 'reps', 'products', 'pricing'].forEach((t) => $('#tab-' + t).classList.toggle('hidden', t !== tab));
-  ({ dash: drawDash, orders: drawOrders, agents: drawAgents, reps: drawReps, products: drawProducts, pricing: drawPricing })[tab]();
-}
-$$('.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
-async function refresh() { await load(); show(current); }
+// ---------- Global search ----------
+const gs = $('#gsearch'), gr = $('#gresults');
+gs.addEventListener('input', debounce(() => {
+  const q = gs.value.trim().toLowerCase();
+  if (q.length < 2) { gr.hidden = true; return; }
+  const os = S.orders.filter((o) => `#${o.order_number} ${o.order_number} ${o.ship_name} ${o.email} ${o.ship_company} ${personName(custOf(o))}`.toLowerCase().includes(q)).slice(0, 6);
+  const cs = customers().filter((p) => `${p.full_name} ${p.email} ${p.brokerage} ${p.phone}`.toLowerCase().includes(q)).slice(0, 6);
+  const ms = S.messages.filter((x) => `${x.name} ${x.email} ${x.company} ${x.message}`.toLowerCase().includes(q)).slice(0, 5);
+  const grp = (t, items) => items ? `<div class="grp">${t}</div>${items}` : '';
+  gr.innerHTML = (grp('Orders', os.map((o) => `<button type="button" data-o="${o.id}"><b>#${o.order_number}</b> · ${esc(o.ship_name || '')}<small>${STATUS[o.status]?.[0] || o.status} · ${money(o.total)} · ${date(o.created_at)}</small></button>`).join('')) +
+    grp('Customers', cs.map((p) => `<button type="button" data-c="${p.id}"><b>${esc(personName(p))}</b><small>${esc(p.email)}${p.brokerage ? ' · ' + esc(p.brokerage) : ''}</small></button>`).join('')) +
+    grp('Messages', ms.map((x) => `<button type="button" data-m="${x.id}"><b>${esc(x.name || x.email)}</b><small>${esc(FORMS[x.form]?.[0] || x.form)} · ${esc((x.message || '').slice(0, 60))}</small></button>`).join(''))) || '<div class="empty" style="padding:18px">Nothing matches that.</div>';
+  gr.hidden = false;
+  $$('[data-o]', gr).forEach((b) => b.addEventListener('click', () => { gr.hidden = true; gs.value = ''; openOrder(b.dataset.o); }));
+  $$('[data-c]', gr).forEach((b) => b.addEventListener('click', () => { gr.hidden = true; gs.value = ''; openCustomer(b.dataset.c); }));
+  $$('[data-m]', gr).forEach((b) => b.addEventListener('click', () => { gr.hidden = true; gs.value = ''; openMessage(b.dataset.m); }));
+}, 150));
+document.addEventListener('click', (e) => { if (!e.target.closest('.adm-search')) gr.hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); gs.focus(); } });
 
 // ---------- Overview ----------
 function drawDash() {
-  const pending = S.agents.filter((a) => a.status === 'pending');
+  const now = new Date();
+  const mStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const pStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const pSame = new Date(now.getFullYear(), now.getMonth() - 1, Math.min(now.getDate(), 28), 23, 59);
+  const live = S.orders.filter((o) => LIVE.includes(o.status));
+  const at = (o) => new Date(o.paid_at || o.created_at);
+  const month = live.filter((o) => at(o) >= mStart);
+  const prev = live.filter((o) => at(o) >= pStart && at(o) <= pSame);
+  const mSales = month.reduce((s, o) => s + sales(o), 0), pSales = prev.reduce((s, o) => s + sales(o), 0);
+  const delta = pSales > 0 ? Math.round(((mSales - pSales) / pSales) * 100) : null;
+  const profit = mSales - month.reduce((s, o) => s + orderCost(o), 0) - month.reduce((s, o) => s + sales(o) * Number(S.settings.cashback_pct) / 100, 0);
   const toSend = S.orders.filter((o) => o.status === 'paid');
-  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-  const live = S.orders.filter((o) => ['paid', 'sent_to_sinalite', 'shipped'].includes(o.status) && new Date(o.paid_at || o.created_at) >= monthStart);
-  const sales = live.reduce((s, o) => s + Number(o.subtotal) - Number(o.credit_used), 0);
-  const cost = live.reduce((s, o) => s + o.order_items.reduce((t, i) => t + (S.costs[i.id] || 0), 0), 0);
-  const cashback = live.reduce((s, o) => s + Number(o.subtotal - o.credit_used) * Number(S.settings.cashback_pct) / 100, 0);
-  $('#tab-dash').innerHTML = `
-    <div class="grid cols-4" style="margin-bottom:28px">
-      <div class="card flat"><p class="muted small" style="margin:0">Accounts to review</p><div style="font-size:30px;font-weight:800">${pending.length}</div></div>
-      <div class="card flat"><p class="muted small" style="margin:0">Orders to send to SinaLite</p><div style="font-size:30px;font-weight:800">${toSend.length}</div></div>
-      <div class="card flat"><p class="muted small" style="margin:0">Product sales this month</p><div style="font-size:30px;font-weight:800">${money(sales)}</div><p class="small muted" style="margin:0">before tax and shipping</p></div>
-      <div class="card flat"><p class="muted small" style="margin:0">Gross profit this month</p><div style="font-size:30px;font-weight:800;color:var(--ok)">${money(sales - cost - cashback)}</div><p class="small muted" style="margin:0">after SinaLite cost and cashback</p></div>
+  const msgs = newMessages();
+  const stuck = S.orders.filter((o) => o.status === 'sent_to_sinalite' && Date.now() - new Date(o.sent_at || o.paid_at || o.created_at) > 6 * 864e5);
+  const abandoned = S.orders.filter((o) => o.status === 'pending_payment' && Date.now() - new Date(o.created_at) < 7 * 864e5);
+  const newCust = customers().filter((p) => Date.now() - new Date(p.created_at) < 30 * 864e5);
+
+  // last 30 days
+  const days = [...Array(30)].map((_, i) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (29 - i)); return { d, v: 0, n: 0 }; });
+  live.forEach((o) => { const t = at(o); t.setHours(0, 0, 0, 0); const k = days.find((x) => +x.d === +t); if (k) { k.v += sales(o); k.n++; } });
+  const max = Math.max(50, ...days.map((x) => x.v));
+  const W = 600, H = 170, bw = W / 30;
+  const bars = days.map((x, i) => { const h = Math.max(x.v ? 3 : 1, (x.v / max) * (H - 30)); return `<rect class="cbar${i === 29 ? ' today' : ''}" x="${i * bw + 3}" y="${H - 18 - h}" width="${bw - 6}" height="${h}" rx="3"><title>${x.d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}: ${money(x.v)} from ${x.n} order${x.n === 1 ? '' : 's'}</title></rect>`; }).join('');
+  const labels = [0, 7, 14, 21, 29].map((i) => `<text x="${i === 0 ? 2 : i === 29 ? W - 2 : i * bw + bw / 2}" y="${H - 2}" text-anchor="${i === 0 ? 'start' : i === 29 ? 'end' : 'middle'}">${days[i].d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</text>`).join('');
+  const thirty = days.reduce((s, x) => s + x.v, 0), thirtyN = days.reduce((s, x) => s + x.n, 0);
+
+  const todo = [
+    toSend.length && `<button type="button" data-go="orders" data-f="paid"><span class="n m">${toSend.length}</span><span>Paid order${toSend.length === 1 ? '' : 's'} to check and send to SinaLite<small>Oldest ${ago(toSend[toSend.length - 1].paid_at || toSend[toSend.length - 1].created_at)}</small></span><span class="go">›</span></button>`,
+    msgs.length && `<button type="button" data-go="messages"><span class="n m">${msgs.length}</span><span>New message${msgs.length === 1 ? '' : 's'} to answer<small>Latest from ${esc(msgs[0].name || msgs[0].email)}, ${ago(msgs[0].created_at)}</small></span><span class="go">›</span></button>`,
+    stuck.length && `<button type="button" data-go="orders" data-f="sent_to_sinalite"><span class="n">${stuck.length}</span><span>In production for 6+ days with no tracking<small>Worth a check with SinaLite</small></span><span class="go">›</span></button>`,
+    abandoned.length && `<button type="button" data-go="orders" data-f="pending_payment"><span class="n">${abandoned.length}</span><span>Checkout${abandoned.length === 1 ? '' : 's'} started but not paid this week<small>A friendly follow up can win these back</small></span><span class="go">›</span></button>`,
+  ].filter(Boolean);
+
+  const recent = S.orders.filter((o) => o.status !== 'pending_payment').slice(0, 6);
+  const feed = [
+    ...newCust.slice(0, 6).map((p) => ({ t: p.created_at, html: `${avatar(p.full_name, p.email)}<div><b>${esc(personName(p))}</b> created an account<small>${esc(p.email)}</small></div>`, click: `data-c="${p.id}"` })),
+    ...S.messages.slice(0, 6).map((x) => ({ t: x.created_at, html: `${avatar(x.name, x.email)}<div><b>${esc(x.name || x.email)}</b> ${({ tips: 'joined the newsletter', wizard: 'sent a quote request', business: 'asked for business pricing', chat: 'sent a message from the chat' })[x.form] || 'sent a message'}<small>${esc((x.message || x.email || '').slice(0, 70))}</small></div>`, click: `data-m="${x.id}"` })),
+  ].sort((a, b) => new Date(b.t) - new Date(a.t)).slice(0, 7);
+
+  V().innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><span class="l"><i class="dot"></i>Sales this month</span><span class="v">${money(mSales)}</span><span class="s">${delta == null ? `${month.length} order${month.length === 1 ? '' : 's'} · before tax and shipping` : `<span class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> vs same days last month`}</span></div>
+      <div class="kpi"><span class="l"><i class="dot g"></i>Profit this month</span><span class="v" style="color:var(--ok)">${money(profit)}</span><span class="s">after print cost and 2% credit</span></div>
+      <button type="button" class="kpi ${toSend.length ? 'alert' : ''}" data-go="orders" data-f="paid"><span class="l"><i class="dot m"></i>Orders to send</span><span class="v">${toSend.length}</span><span class="s">${toSend.length ? 'Paid and waiting for you' : 'All caught up'}</span></button>
+      <button type="button" class="kpi ${msgs.length ? 'alert' : ''}" data-go="messages"><span class="l"><i class="dot m"></i>New messages</span><span class="v">${msgs.length}</span><span class="s">${msgs.length ? 'Quotes, chats and contact forms' : 'Inbox zero'}</span></button>
     </div>
-    <div class="grid cols-2">
-      <div><h3>Accounts waiting for review</h3>${pending.length ? agentTable(pending, true) : '<p class="muted">Nobody waiting.</p>'}</div>
-      <div><h3>Paid orders to review and send</h3>${toSend.length ? orderTable(toSend) : '<p class="muted">All caught up.</p>'}</div>
-    </div>`;
-  bindAgentRows($('#tab-dash'));
-  bindOrderRows($('#tab-dash'));
+    <div class="cols-3-1">
+      <section class="panel"><div class="panel-h"><div><h2>Last 30 days</h2><p>${money(thirty)} from ${thirtyN} paid order${thirtyN === 1 ? '' : 's'}</p></div><button class="btn quiet small" data-go="orders" data-f="all" type="button">All orders</button></div>
+        <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily sales for the last 30 days"><line x1="0" x2="${W}" y1="${H - 18}" y2="${H - 18}"/>${bars}${labels}</svg>
+      </section>
+      <section class="panel"><div class="panel-h"><h2>Needs your attention</h2></div>
+        ${todo.length ? `<div class="todo">${todo.join('')}</div>` : empty('You are all caught up', '<br>New orders and messages will show up here.')}
+      </section>
+    </div>
+    <div class="cols-2">
+      <section class="panel"><div class="panel-h"><h2>Recent orders</h2><button class="btn quiet small" type="button" data-go="orders" data-f="all">View all</button></div>
+        ${recent.length ? `<div class="feed">${recent.map((o) => `<div class="frow" role="button" tabindex="0" data-o="${o.id}">${avatar(o.ship_name, o.email)}<div><b>#${o.order_number} · ${esc(o.ship_name || o.email || '')}</b><small>${statusPill(o.status)} ${money(o.total)}</small></div><span class="ago">${ago(o.created_at)}</span></div>`).join('')}</div>` : empty('No orders yet', '<br>Your first order will show up here the moment it is paid.')}
+      </section>
+      <section class="panel"><div class="panel-h"><h2>Latest activity</h2><span class="count">${customers().length} accounts · ${S.messages.filter((x) => x.form === 'tips').length} on the newsletter</span></div>
+        ${feed.length ? `<div class="feed">${feed.map((f) => `<div class="frow" role="button" tabindex="0" ${f.click}>${f.html}<span class="ago">${ago(f.t)}</span></div>`).join('')}</div>` : empty('Nothing yet')}
+      </section>
+    </div>
+    <section class="panel"><div class="panel-h"><h2>Quick links</h2></div>
+      <div class="quick">
+        <a href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener">💳<span>Stripe<small>Payments, refunds and payouts</small></span></a>
+        <a href="https://sinalite.com/en_ca/customer/account/" target="_blank" rel="noopener">🖨️<span>SinaLite<small>Place and track print orders</small></span></a>
+        <a href="https://resend.com/emails" target="_blank" rel="noopener">✉️<span>Resend<small>Every email the site has sent</small></span></a>
+        <a href="https://search.google.com/search-console?resource_id=sc-domain:everyprint.ca" target="_blank" rel="noopener">📈<span>Search Console<small>How people find everyprint.ca</small></span></a>
+      </div>
+    </section>`;
+  bindGo(V());
+}
+function bindGo(root) {
+  $$('.frow', root).forEach((r) => r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } }));
+  $$('[data-go]', root).forEach((b) => b.addEventListener('click', () => { if (b.dataset.f) orderFilter = b.dataset.f; go(b.dataset.go); }));
+  $$('[data-o]', root).forEach((b) => b.addEventListener('click', () => openOrder(b.dataset.o)));
+  $$('[data-c]', root).forEach((b) => b.addEventListener('click', () => openCustomer(b.dataset.c)));
+  $$('[data-m]', root).forEach((b) => b.addEventListener('click', () => openMessage(b.dataset.m)));
 }
 
 // ---------- Orders ----------
-let orderFilter = 'paid', orderSearch = '';
-function orderTable(list) {
-  return `<div class="table-wrap"><table>
-    <thead><tr><th>Order</th><th>Agent</th><th>Date</th><th>Status</th><th class="num">Total</th><th></th></tr></thead>
-    <tbody>${list.map((o) => `<tr>
-      <td><b>#${o.order_number}</b><br><span class="small muted">${o.order_items.length} item${o.order_items.length === 1 ? '' : 's'}</span></td>
-      <td>${esc(o.profiles?.full_name || o.ship_name || '')}${o.profiles?.email ? '' : ' <span class="pill">Guest</span>'}<br><span class="small muted">${esc(o.profiles?.brokerage || o.ship_company || o.email || '')}</span></td>
-      <td>${date(o.created_at)}</td>
-      <td>${statusPill(o.status)}</td>
-      <td class="num">${money(o.total)}</td>
-      <td><button class="btn secondary small" data-order="${o.id}">Open</button></td>
+let orderFilter = 'paid', orderQ = '';
+function orderRows(list) {
+  return `<div class="tw"><table class="t cards"><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
+    ${list.map((o) => `<tr class="click" data-o="${o.id}" tabindex="0">
+      <td class="lead"><b>#${o.order_number}</b><span class="sub">${o.order_items.length} item${o.order_items.length === 1 ? '' : 's'}${o.order_items[0] ? ' · ' + esc(o.order_items[0].product_name) : ''}</span></td>
+      <td data-l="Customer"><span><b>${esc(o.ship_name || personName(custOf(o)))}</b>${isGuestOrder(o) ? ' ' + pill('Guest') : ''}<span class="sub">${esc(o.ship_company || o.email || '')}</span></span></td>
+      <td data-l="Placed">${date(o.created_at)}</td>
+      <td data-l="Status">${statusPill(o.status)}</td>
+      <td data-l="Total" class="num"><b>${money(o.total)}</b></td>
     </tr>`).join('')}</tbody></table></div>`;
 }
-function bindOrderRows(root) { $$('[data-order]', root).forEach((b) => b.addEventListener('click', () => openOrder(b.dataset.order))); }
-
 function drawOrders() {
-  const filters = [['paid', 'To send'], ['sent_to_sinalite', 'In production'], ['shipped', 'Shipped'], ['pending_payment', 'Unpaid'], ['cancelled', 'Cancelled'], ['all', 'All']];
-  const q = orderSearch.toLowerCase();
+  const F = [['paid', 'To send'], ['sent_to_sinalite', 'In production'], ['shipped', 'Shipped'], ['pending_payment', 'Unpaid'], ['cancelled', 'Cancelled'], ['all', 'All']];
+  const q = orderQ.toLowerCase();
   const list = S.orders.filter((o) => (orderFilter === 'all' || o.status === orderFilter) &&
-    (!q || `${o.order_number} ${o.profiles?.full_name} ${o.profiles?.brokerage} ${o.profiles?.email}`.toLowerCase().includes(q)));
-  $('#tab-orders').innerHTML = `
-    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
-      <div class="seg">${filters.map(([k, l]) => `<button data-f="${k}" class="${orderFilter === k ? 'active' : ''}">${l} (${k === 'all' ? S.orders.length : S.orders.filter((o) => o.status === k).length})</button>`).join('')}</div>
-      <input type="text" id="osearch" placeholder="Search order #, customer or company" value="${esc(orderSearch)}" style="max-width:320px">
-    </div>
-    ${list.length ? orderTable(list) : '<p class="muted">No orders here.</p>'}`;
-  $$('#tab-orders [data-f]').forEach((b) => b.addEventListener('click', () => { orderFilter = b.dataset.f; drawOrders(); }));
-  $('#osearch').addEventListener('input', (e) => { orderSearch = e.target.value; clearTimeout(drawOrders.t); drawOrders.t = setTimeout(() => { drawOrders(); $('#osearch').focus(); $('#osearch').setSelectionRange(orderSearch.length, orderSearch.length); }, 250); });
-  bindOrderRows($('#tab-orders'));
+    (!q || `#${o.order_number} ${o.ship_name} ${o.ship_company} ${o.email} ${personName(custOf(o))} ${o.ship_city} ${o.sinalite_order_ref || ''} ${o.tracking_number || ''}`.toLowerCase().includes(q)));
+  V().innerHTML = `
+    <section class="panel">
+      <div class="toolbar" style="margin-bottom:14px">
+        <div class="chips">${F.map(([k, l]) => `<button type="button" data-f="${k}" class="${orderFilter === k ? 'active' : ''}">${l}<span>${k === 'all' ? S.orders.length : S.orders.filter((o) => o.status === k).length}</span></button>`).join('')}</div>
+        <div class="grow"><input type="search" id="oq" placeholder="Order #, name, email, city or tracking" value="${esc(orderQ)}" aria-label="Search orders"></div>
+        <button class="btn quiet small" id="oexp" type="button">Export CSV</button>
+      </div>
+      ${orderFilter === 'paid' && list.length ? '<p class="small muted" style="margin:0 0 12px">These are paid. Check the files, place them on SinaLite, then mark them sent. The customer is emailed at each step.</p>' : ''}
+      ${list.length ? orderRows(list) : empty(orderFilter === 'paid' ? 'Nothing to send right now' : 'No orders here', orderFilter === 'paid' ? '<br>New paid orders show up here and in your inbox.' : '')}
+    </section>`;
+  $$('.chips [data-f]', V()).forEach((b) => b.addEventListener('click', () => { orderFilter = b.dataset.f; drawOrders(); }));
+  const inp = $('#oq');
+  inp.addEventListener('input', debounce(() => { orderQ = inp.value; drawOrders(); const n = $('#oq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+  $('#oexp').addEventListener('click', () => csv('everyprint-orders', [['Order', 'Date', 'Status', 'Customer', 'Email', 'Company', 'City', 'Province', 'Products', 'Credit used', 'Shipping', 'Tax', 'Total', 'Print cost', 'SinaLite ref', 'Tracking'],
+    ...list.map((o) => [o.order_number, o.created_at?.slice(0, 10), STATUS[o.status]?.[0] || o.status, o.ship_name, o.email, o.ship_company, o.ship_city, o.ship_province, o.subtotal, o.credit_used, o.shipping, o.tax, o.total, round2(orderCost(o)), o.sinalite_order_ref, o.tracking_number])]));
+  $$('tr[data-o]', V()).forEach((r) => { r.addEventListener('click', () => openOrder(r.dataset.o)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }); });
 }
 
 async function openOrder(id) {
   const o = S.orders.find((x) => x.id === id);
+  if (!o) return toast('That order could not be found.', true);
+  const c = custOf(o);
+  openModal(`${head(`Order #${o.order_number}`, 'Loading files…')}<div class="adm-loading"><span></span>Loading</div>`, true);
   const files = o.order_items.flatMap((i) => i.files || []);
+  const paths = [...new Set(files.flatMap((f) => [f.path, f.proof_path]).filter(Boolean))];
   const signed = {};
-  for (const f of files) {
-    if (f.path && !signed[f.path]) {
-      const { data } = await db.storage.from('artwork').createSignedUrl(f.path, 3600, { download: f.name || true });
-      signed[f.path] = data?.signedUrl;
-    }
-  }
-  const proofPaths = files.map((f) => f.proof_path).filter(Boolean);
-  if (proofPaths.length) {
-    const { data } = await db.storage.from('artwork').createSignedUrls(proofPaths, 3600);
-    (data || []).forEach((d) => (signed[d.path] = d.signedUrl));
-  }
-  const cost = o.order_items.reduce((s, i) => s + (S.costs[i.id] || 0), 0);
+  if (paths.length) { const { data } = await db.storage.from('artwork').createSignedUrls(paths, 3600); (data || []).forEach((d) => (signed[d.path] = d.signedUrl)); }
+  const cost = orderCost(o);
   const shipTo = [o.ship_name, o.ship_company, o.ship_address1, o.ship_address2, `${o.ship_city}, ${o.ship_province} ${o.ship_postal}`, o.ship_phone].filter(Boolean).join('\n');
-  const lvlIcon = { ok: '✓', warn: '!', bad: '✕' };
+  const lvl = { ok: ['✓', 'var(--ok)'], warn: ['!', 'var(--warn)'], bad: ['✕', 'var(--bad)'] };
+  const step = (label, at, on, x = false) => `<div class="${on ? 'on' : ''} ${x ? 'x' : ''}">${label}<small>${at ? when(at) : ''}</small></div>`;
+  const cancelled = o.status === 'cancelled';
+  const cb = Number(o.cashback_earned) || round2(sales(o) * S.settings.cashback_pct / 100);
 
   openModal(`
-    ${head(`Order #${o.order_number}`, `${date(o.created_at)} · ${STATUS[o.status]?.[0] || o.status}`)}
-    <div class="grid cols-2" style="gap:20px;margin-bottom:20px">
-      <div class="card flat">
-        <p class="small muted" style="margin:0 0 4px">Agent</p>
-        <p style="margin:0"><b>${esc(o.profiles?.full_name)}</b><br>${esc(o.profiles?.brokerage || '')}<br><a href="mailto:${esc(o.profiles?.email)}">${esc(o.profiles?.email)}</a> · ${esc(o.profiles?.phone || '')}</p>
+    ${head(`Order #${o.order_number}`, `${when(o.created_at)} · ${statusPill(o.status)}`, `<button class="btn quiet small" type="button" id="o-print">Print</button>`)}
+    <div class="steps">${step('Placed', o.created_at, true)}${step('Paid', o.paid_at, !!o.paid_at || LIVE.includes(o.status))}${step('In production', o.sent_at, ['sent_to_sinalite', 'shipped'].includes(o.status))}${cancelled ? step('Cancelled', o.cancelled_at, true, true) : step('Shipped', o.shipped_at, o.status === 'shipped')}</div>
+    <div class="cols-3-1" style="gap:20px">
+      <div style="display:grid;gap:14px;align-content:start;min-width:0">
+        ${o.notes ? `<div class="notice info" style="white-space:pre-line"><b>Customer note:</b> ${esc(o.notes)}</div>` : ''}
+        ${o.order_items.map((i) => `
+          <div class="item">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div><h3>${esc(i.product_name)} · ${Number(i.quantity).toLocaleString('en-CA')}</h3><p class="small muted" style="margin:2px 0 0">${esc(optionText(i.options))}${i.job_name ? ` · Job: <b>${esc(i.job_name)}</b>` : ''}</p></div>
+              <div class="small" style="text-align:right">Price <b>${money(i.unit_price)}</b><br><span class="muted">Cost ${money(S.costs[i.id] || 0)} · margin <b style="color:var(--ok)">${money(i.unit_price - (S.costs[i.id] || 0))}</b></span></div>
+            </div>
+            <div class="thumbs">${(i.files || []).map((f) => `
+              <a class="th" href="${esc(signed[f.path] || '#')}" target="_blank" rel="noopener" download>
+                ${signed[f.proof_path] ? `<img src="${esc(signed[f.proof_path])}" alt="${esc(f.side)} proof" loading="lazy">` : '<img alt="" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E">'}
+                <span><b style="color:var(--ink)">${esc(f.side)}</b>${f.page > 1 ? ` p${f.page}` : ''} · Download</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span>
+              </a>`).join('') || '<p class="small muted" style="margin:0">No files on this item.</p>'}</div>
+            <div class="checks"><b class="small">Proof check</b>${i.proof?.approved_at ? ` <span class="muted">approved ${when(i.proof.approved_at)}</span>` : ''}${i.proof?.accepted_warnings ? ' · <span style="color:var(--warn)">customer accepted warnings</span>' : ''}
+              ${Object.entries(i.proof?.results || {}).map(([side, r]) => (r.checks || []).map((x) => `<div style="color:${lvl[x.level]?.[1] || 'inherit'}">${lvl[x.level]?.[0] || ''} ${esc(side)}: ${esc(x.text)}</div>`).join('')).join('')}
+            </div>
+          </div>`).join('')}
       </div>
-      <div class="card flat">
-        <p class="small muted" style="margin:0 0 4px">Ship to (blind ship from SinaLite)</p>
-        <p style="margin:0;white-space:pre-line">${esc(shipTo)}</p>
-        <button class="btn secondary small" style="margin-top:8px" id="copy-ship">Copy address</button>
-      </div>
-    </div>
-    ${o.notes ? `<div class="notice info" style="margin-bottom:16px;white-space:pre-line"><b>Notes:</b> ${esc(o.notes)}</div>` : ''}
-    ${o.order_items.map((i) => `
-      <div class="card" style="margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <div>
-            <h3 style="margin:0 0 4px">${esc(i.product_name)} · ${Number(i.quantity).toLocaleString('en-CA')}</h3>
-            <p class="small muted" style="margin:0">${esc(optionText(i.options))}${i.job_name ? ` · Job: ${esc(i.job_name)}` : ''}</p>
-          </div>
-          <div class="small" style="text-align:right">Price <b>${money(i.unit_price)}</b><br>Your cost ${money(S.costs[i.id] || 0)} · Margin <b style="color:var(--ok)">${money(i.unit_price - (S.costs[i.id] || 0))}</b></div>
+      <div style="display:grid;gap:14px;align-content:start">
+        <div class="box" id="o-act">
+          ${o.status === 'paid' ? `<h3>Next step</h3><p class="small" style="margin:0 0 10px">Place this on SinaLite (ship blind to the address below), then record it here.${c?.email ? ' Their credit is added when you do.' : ''}</p>
+            <label for="sref">SinaLite order number</label><input id="sref" type="text" value="${esc(o.sinalite_order_ref || '')}" style="margin-bottom:10px">
+            <button class="btn block" type="button" data-act="send">Mark as in production</button>` : ''}
+          ${o.status === 'sent_to_sinalite' ? `<h3>Next step</h3><p class="small" style="margin:0 0 10px">SinaLite order <b>${esc(o.sinalite_order_ref || 'not recorded')}</b>. Add tracking when it ships.</p>
+            <label for="track">Tracking number</label><input id="track" type="text" value="${esc(o.tracking_number || '')}" style="margin-bottom:10px">
+            <label for="turl">Tracking link (optional)</label><input id="turl" type="text" value="${esc(o.tracking_url || '')}" style="margin-bottom:10px">
+            <button class="btn block" type="button" data-act="ship">Mark as shipped</button>` : ''}
+          ${o.status === 'shipped' ? `<h3>Shipped</h3><p class="small" style="margin:0">${when(o.shipped_at)}${o.tracking_number ? `<br>Tracking <span class="mono">${esc(o.tracking_number)}</span>` : ''}${o.tracking_url ? `<br><a href="${esc(o.tracking_url)}" target="_blank" rel="noopener">Track package</a>` : ''}</p>` : ''}
+          ${o.status === 'pending_payment' ? `<h3>Not paid</h3><p class="small" style="margin:0">They started checkout but did not pay.${o.email ? ` <a href="mailto:${esc(o.email)}?subject=${encodeURIComponent('Your EveryPrint order')}">Send a friendly follow up</a>.` : ''}</p>` : ''}
+          ${cancelled ? `<h3>Cancelled</h3><p class="small" style="margin:0">${when(o.cancelled_at)}</p>` : ''}
         </div>
-        <div class="grid cols-2" style="gap:16px;margin-top:14px">
-          <div>${(i.files || []).map((f) => `
-            <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
-              ${signed[f.proof_path] ? `<a href="${esc(signed[f.proof_path])}" target="_blank" rel="noopener"><img src="${esc(signed[f.proof_path])}" alt="${esc(f.side)} proof" style="width:96px;height:96px;object-fit:contain;background:var(--mist);border:1px solid var(--line);border-radius:4px"></a>` : ''}
-              <div class="small"><b>${esc(f.side)}</b>${f.page > 1 ? ` (page ${f.page})` : ''}<br>${esc(f.name)}<br>${signed[f.path] ? `<a href="${esc(signed[f.path])}">Download print file</a>` : ''}</div>
-            </div>`).join('')}</div>
-          <div class="small">
-            <p style="margin:0 0 6px"><b>Proof check</b> · approved ${i.proof?.approved_at ? new Date(i.proof.approved_at).toLocaleString('en-CA') : ''}${i.proof?.accepted_warnings ? ' · <span style="color:var(--warn)">accepted warnings</span>' : ''}</p>
-            ${Object.entries(i.proof?.results || {}).map(([side, r]) => (r.checks || []).map((c) => `<div style="color:${c.level === 'bad' ? 'var(--bad)' : c.level === 'warn' ? 'var(--warn)' : 'var(--ok)'}">${lvlIcon[c.level] || ''} ${esc(side)}: ${esc(c.text)}</div>`).join('')).join('')}
-          </div>
-        </div>
-      </div>`).join('')}
-    <div class="grid cols-2" style="gap:20px">
-      <div class="summary card flat">
-        <div class="line"><span>Subtotal</span><span>${money(o.subtotal)}</span></div>
-        ${Number(o.credit_used) > 0 ? `<div class="line"><span>Credit used</span><span>−${money(o.credit_used)}</span></div>` : ''}
-        <div class="line"><span>Shipping</span><span>${money(o.shipping)}</span></div>
-        <div class="line"><span>${esc(o.tax_label || 'Tax')}</span><span>${money(o.tax)}</span></div>
-        <div class="line total"><span>Paid</span><span>${money(o.total)}</span></div>
-        <div class="line small"><span>Your SinaLite cost</span><span>${money(cost)}</span></div>
-        <div class="line small"><span>Cashback ${Number(o.cashback_earned) > 0 ? 'given' : 'to give'}</span><span>${money(Number(o.cashback_earned) || round2((o.subtotal - o.credit_used) * S.settings.cashback_pct / 100))}</span></div>
-        ${(o.stripe_payment_intent || o.paypal_capture_id) ? `<p class="small muted" style="margin:0">Stripe payment ${esc(o.stripe_payment_intent || o.paypal_capture_id)}</p>` : ''}
-      </div>
-      <div class="card flat form" id="actions">
-        ${o.status === 'paid' ? `
-          <p style="margin:0"><b>Next step:</b> place this order on SinaLite, then record it here. Account holders get their 2% credit when you do.</p>
-          <div><label for="sref">SinaLite order number</label><input id="sref" type="text" value="${esc(o.sinalite_order_ref || '')}"></div>
-          <button class="btn" data-act="send">Mark as sent to SinaLite</button>` : ''}
-        ${o.status === 'sent_to_sinalite' ? `
-          <p style="margin:0">SinaLite order: <b>${esc(o.sinalite_order_ref || 'not recorded')}</b></p>
-          <div><label for="track">Tracking number</label><input id="track" type="text" value="${esc(o.tracking_number || '')}"></div>
-          <div><label for="turl">Tracking link (optional)</label><input id="turl" type="text" value="${esc(o.tracking_url || '')}"></div>
-          <button class="btn" data-act="ship">Mark as shipped</button>` : ''}
-        ${o.status === 'shipped' ? `<p style="margin:0">Shipped ${date(o.shipped_at)}${o.tracking_number ? ` · Tracking ${esc(o.tracking_number)}` : ''}</p>` : ''}
-        ${o.status === 'pending_payment' ? '<p style="margin:0" class="muted">The customer started checkout but has not paid. Nothing to do.</p>' : ''}
-        ${o.status !== 'cancelled' ? `<button class="btn secondary small" data-act="cancel" style="justify-self:start">Cancel order</button>` : `<p class="muted" style="margin:0">Cancelled ${date(o.cancelled_at)}</p>`}
+        <div class="box"><h3>Customer</h3>
+          <p style="margin:0;font-size:14.5px"><b>${esc(c?.full_name || o.ship_name || '')}</b> ${isGuestOrder(o) ? pill('Guest') : `<button class="btn quiet small" type="button" data-c="${c.id}" style="margin-left:4px">Profile</button>`}<br>
+          <a href="mailto:${esc(o.email || c?.email || '')}">${esc(o.email || c?.email || '')}</a>${o.ship_phone ? `<br><a href="tel:${esc(o.ship_phone)}">${esc(o.ship_phone)}</a>` : ''}</p></div>
+        <div class="box"><h3>Ship to</h3><p style="margin:0 0 10px;white-space:pre-line;font-size:14.5px">${esc(shipTo)}</p><button class="btn quiet small" type="button" id="copy-ship">Copy address</button></div>
+        <div class="box"><h3>Money</h3><dl class="kv">
+          <dt>Products</dt><dd>${money(o.subtotal)}</dd>
+          ${Number(o.credit_used) > 0 ? `<dt>Credit used</dt><dd>−${money(o.credit_used)}</dd>` : ''}
+          <dt>Shipping</dt><dd>${Number(o.shipping) ? money(o.shipping) : 'Free'}</dd>
+          <dt>${esc(o.tax_label || 'Tax')}</dt><dd>${money(o.tax)}</dd>
+          <dt><b>Total</b></dt><dd><b>${money(o.total)}</b></dd>
+          <dt>Print cost</dt><dd>${money(cost)}</dd>
+          <dt>Credit ${Number(o.cashback_earned) > 0 ? 'given' : 'to give'}</dt><dd>${isGuestOrder(o) ? 'None (guest)' : money(cb)}</dd>
+          <dt>Profit</dt><dd style="color:var(--ok);font-weight:700">${money(sales(o) - cost - (isGuestOrder(o) ? 0 : cb))}</dd>
+        </dl>${o.stripe_payment_intent ? `<p class="small" style="margin:10px 0 0"><a href="https://dashboard.stripe.com/payments/${esc(o.stripe_payment_intent)}" target="_blank" rel="noopener">Open in Stripe ↗</a></p>` : ''}</div>
+        <div class="box"><h3>Emails</h3><p class="small muted" style="margin:0 0 8px">Send an update to the customer again.</p>
+          <div class="actions"><select id="re-ev" style="flex:1;min-height:36px"><option value="received">Order confirmed</option>${['sent_to_sinalite', 'shipped'].includes(o.status) ? '<option value="production">In production</option>' : ''}${o.status === 'shipped' ? '<option value="shipped" selected>Shipped</option>' : ''}${cancelled ? '<option value="cancelled" selected>Cancelled</option>' : ''}</select><button class="btn quiet small" type="button" id="re-send">Send</button></div></div>
+        ${!cancelled ? '<button class="btn dangerous small" type="button" data-act="cancel" style="justify-self:start">Cancel order</button>' : ''}
       </div>
     </div>`, true);
 
-  $('#copy-ship').addEventListener('click', async () => { await navigator.clipboard.writeText(shipTo); toast('Address copied'); });
-  const act = async (patch, msg) => {
+  bindGo($('#modal'));
+  $('#o-print').addEventListener('click', () => window.print());
+  $('#copy-ship').addEventListener('click', async () => { try { await navigator.clipboard.writeText(shipTo); toast('Address copied'); } catch { toast('Could not copy. Select the address instead.', true); } });
+  $('#re-send').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { const r = await apiPost('admin-tools', { action: 'resend-order', order_id: o.id, event: $('#re-ev').value }); toast(r.ok ? 'Email sent to the customer.' : 'The email could not be sent.', !r.ok); }
+    catch (err) { toast(err.message, true); }
+    e.target.disabled = false;
+  });
+  const act = async (patch, msg, btn) => {
+    if (btn) btn.disabled = true;
     const { error } = await db.from('orders').update(patch).eq('id', o.id);
-    if (error) return toast(error.message, true);
+    if (error) { if (btn) btn.disabled = false; return toast(error.message, true); }
     const ev = { sent_to_sinalite: 'production', shipped: 'shipped', cancelled: 'cancelled' }[patch.status];
     let mailed = null;
     if (ev) { try { mailed = (await apiPost('notify-order', { order_id: o.id, event: ev })).ok; } catch { mailed = false; } }
     toast(mailed === false ? `${msg} The email to the customer could not be sent.` : mailed ? `${msg} The customer was emailed.` : msg, mailed === false);
     closeModal(); await refresh();
   };
-  $('[data-act=send]')?.addEventListener('click', () => act({ status: 'sent_to_sinalite', sinalite_order_ref: $('#sref').value.trim() || null }, 'Sent to SinaLite. Cashback added.'));
-  $('[data-act=ship]')?.addEventListener('click', () => act({ status: 'shipped', tracking_number: $('#track').value.trim() || null, tracking_url: $('#turl').value.trim() || null }, 'Marked as shipped'));
-  $('[data-act=cancel]')?.addEventListener('click', () => {
-    const paid = ['paid', 'sent_to_sinalite', 'shipped'].includes(o.status);
-    if (!window.confirm(`Cancel order #${o.order_number}?${paid ? ' Any cashback earned is reversed and credit used is returned. Remember to refund the payment in your Stripe dashboard.' : ''}`)) return;
-    act({ status: 'cancelled' }, 'Order cancelled');
+  $('[data-act=send]')?.addEventListener('click', (e) => act({ status: 'sent_to_sinalite', sinalite_order_ref: $('#sref').value.trim() || null }, 'Marked as in production.', e.target));
+  $('[data-act=ship]')?.addEventListener('click', (e) => act({ status: 'shipped', tracking_number: $('#track').value.trim() || null, tracking_url: $('#turl').value.trim() || null }, 'Marked as shipped.', e.target));
+  $('[data-act=cancel]')?.addEventListener('click', (e) => {
+    const paid = LIVE.includes(o.status);
+    if (!window.confirm(`Cancel order #${o.order_number}?${paid ? '\n\nAny credit earned is reversed and credit used is returned. Remember to refund the payment in Stripe.' : ''}`)) return;
+    act({ status: 'cancelled' }, 'Order cancelled.', e.target);
   });
 }
 
-// ---------- Agents ----------
-let agentFilter = 'pending', agentSearch = '';
-const tierName = (id) => S.tiers.find((t) => t.id === id)?.name || 'None';
-function agentTable(list, compact = false) {
-  return `<div class="table-wrap"><table>
-    <thead><tr><th>Customer</th>${compact ? '' : '<th>City</th><th>Tier</th><th class="num">Credit</th>'}<th>Status</th><th></th></tr></thead>
-    <tbody>${list.map((a) => `<tr>
-      <td><b>${esc(a.full_name || '')}</b>${a.is_rep ? ' <span class="pill ok">Rep</span>' : ''}<br><span class="small muted">${esc(a.brokerage || '')} · ${esc(a.email || '')}</span>${a.referred_by ? `<br><span class="small" style="color:var(--deep)">Rep: ${esc(repName(a.referred_by))}</span>` : ''}</td>
-      ${compact ? '' : `<td>${esc(a.city || '')}</td><td>${esc(tierName(a.tier_id))}${a.custom_discount_pct != null ? `<br><span class="small" style="color:var(--deep)">Special ${+a.custom_discount_pct}% off</span>` : ''}</td><td class="num">${money(S.balance[a.id] || 0)}</td>`}
-      <td>${a.is_super_admin ? '<span class="pill">Super admin</span>' : a.is_admin ? '<span class="pill">Admin</span>' : `<span class="pill ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'bad' : 'warn'}">${esc(a.status)}</span>`}</td>
-      <td style="white-space:nowrap">${a.status === 'pending' ? `<button class="btn small" data-approve="${a.id}">Approve</button> ` : ''}<button class="btn secondary small" data-agent="${a.id}">Edit</button></td>
-    </tr>`).join('')}</tbody></table></div>`;
-}
-function bindAgentRows(root) {
-  $$('[data-agent]', root).forEach((b) => b.addEventListener('click', () => openAgent(b.dataset.agent)));
-  $$('[data-approve]', root).forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true;
-    const { error } = await db.from('profiles').update({ status: 'approved' }).eq('id', b.dataset.approve);
-    if (error) { b.disabled = false; return toast(error.message, true); }
-    const mailed = await emailAgentStatus(b.dataset.approve);
-    toast(mailed ? 'Approved. We emailed them that their pricing is unlocked.' : 'Approved. The welcome email could not be sent, so please let them know.', !mailed); await refresh();
-  }));
-}
-function drawAgents() {
-  const q = agentSearch.toLowerCase();
-  const list = S.agents.filter((a) => (agentFilter === 'all' || a.status === agentFilter) &&
-    (!q || `${a.full_name} ${a.brokerage} ${a.email} ${a.reco_number} ${a.city}`.toLowerCase().includes(q)));
-  $('#tab-agents').innerHTML = `
-    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
-      <div class="seg">${['pending', 'approved', 'rejected', 'all'].map((k) => `<button data-f="${k}" class="${agentFilter === k ? 'active' : ''}">${k[0].toUpperCase() + k.slice(1)} (${k === 'all' ? S.agents.length : S.agents.filter((a) => a.status === k).length})</button>`).join('')}</div>
-      <input type="text" id="asearch" placeholder="Search name, company or email" value="${esc(agentSearch)}" style="max-width:320px">
-    </div>
-    <p class="small muted">Accounts are approved automatically. Set an account to rejected to block it from ordering.</p>
-    ${list.length ? agentTable(list) : '<p class="muted">No accounts here.</p>'}`;
-  $$('#tab-agents [data-f]').forEach((b) => b.addEventListener('click', () => { agentFilter = b.dataset.f; drawAgents(); }));
-  $('#asearch').addEventListener('input', (e) => { agentSearch = e.target.value; clearTimeout(drawAgents.t); drawAgents.t = setTimeout(() => { drawAgents(); $('#asearch').focus(); }, 250); });
-  bindAgentRows($('#tab-agents'));
+// ---------- Customers ----------
+let custFilter = 'all', custQ = '';
+const tierName = (id) => S.tiers.find((t) => t.id === id)?.name || 'Standard';
+const custStats = (id) => { const os = S.orders.filter((o) => o.agent_id === id && LIVE.includes(o.status)); return { n: os.length, spent: os.reduce((s, o) => s + sales(o), 0), last: os[0]?.created_at }; };
+const roleOf = (p) => p.is_super_admin ? pill('Super admin') : p.is_admin ? pill('Admin') : p.is_rep ? pill('Rep', 'ok') : p.status === 'rejected' ? pill('Blocked', 'bad') : '';
+function drawCustomers() {
+  const F = [['all', 'All', (p) => true], ['buyers', 'Have ordered', (p) => custStats(p.id).n > 0], ['reps', 'Sales reps', (p) => p.is_rep], ['team', 'Team', (p) => p.is_admin], ['blocked', 'Blocked', (p) => p.status === 'rejected']];
+  const f = F.find((x) => x[0] === custFilter) || F[0];
+  const q = custQ.toLowerCase();
+  const list = customers().filter((p) => f[2](p) && (!q || `${p.full_name} ${p.email} ${p.brokerage} ${p.phone} ${p.city}`.toLowerCase().includes(q)));
+  V().innerHTML = `
+    <section class="panel">
+      <div class="toolbar" style="margin-bottom:14px">
+        <div class="chips">${F.map(([k, l, fn]) => `<button type="button" data-f="${k}" class="${custFilter === k ? 'active' : ''}">${l}<span>${customers().filter(fn).length}</span></button>`).join('')}</div>
+        <div class="grow"><input type="search" id="cq" placeholder="Name, email, company or phone" value="${esc(custQ)}" aria-label="Search customers"></div>
+        <button class="btn quiet small" id="cexp" type="button">Export CSV</button>
+      </div>
+      ${list.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Customer</th><th>Company</th><th>Joined</th><th class="num">Orders</th><th class="num">Spent</th><th class="num">Credit</th><th>Pricing</th></tr></thead><tbody>
+        ${list.map((p) => { const st = custStats(p.id); return `<tr class="click" data-c="${p.id}" tabindex="0">
+          <td class="lead"><div class="who">${avatar(p.full_name, p.email)}<div><b>${esc(personName(p))}</b> ${roleOf(p)}<span class="sub">${esc(p.email)}</span></div></div></td>
+          <td data-l="Company">${esc(p.brokerage || '')}</td>
+          <td data-l="Joined">${date(p.created_at)}</td>
+          <td data-l="Orders" class="num">${st.n}</td>
+          <td data-l="Spent" class="num">${money(st.spent)}</td>
+          <td data-l="Credit" class="num">${money(S.balance[p.id] || 0)}</td>
+          <td data-l="Pricing">${esc(tierName(p.tier_id))}${p.custom_discount_pct != null ? ` <span class="sub">${+p.custom_discount_pct}% off</span>` : ''}</td>
+        </tr>`; }).join('')}</tbody></table></div>` : empty('No customers here', custQ ? '<br>Try a different search.' : '')}
+    </section>`;
+  $$('.chips [data-f]', V()).forEach((b) => b.addEventListener('click', () => { custFilter = b.dataset.f; drawCustomers(); }));
+  const inp = $('#cq');
+  inp.addEventListener('input', debounce(() => { custQ = inp.value; drawCustomers(); const n = $('#cq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+  $('#cexp').addEventListener('click', () => csv('everyprint-customers', [['Name', 'Email', 'Phone', 'Company', 'City', 'Joined', 'Orders', 'Spent', 'Credit', 'Pricing tier', 'Status'],
+    ...list.map((p) => { const st = custStats(p.id); return [p.full_name, p.email, p.phone, p.brokerage, p.city, p.created_at?.slice(0, 10), st.n, round2(st.spent), S.balance[p.id] || 0, tierName(p.tier_id), p.status === 'rejected' ? 'Blocked' : 'Active']; })]));
+  $$('tr[data-c]', V()).forEach((r) => { r.addEventListener('click', () => openCustomer(r.dataset.c)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openCustomer(r.dataset.c); }); });
 }
 
-async function openAgent(id) {
-  const a = S.agents.find((x) => x.id === id);
+const repName = (id) => personName(S.people.find((x) => x.id === id));
+async function openCustomer(id) {
+  const a = S.people.find((x) => x.id === id);
+  if (!a) return toast('That customer could not be found.', true);
   const { data: specials } = await db.from('agent_pricing').select('*').eq('agent_id', id);
   const sp = Object.fromEntries((specials || []).map((s) => [s.product_id, s.markup_pct]));
+  const st = custStats(id);
   const theirOrders = S.orders.filter((o) => o.agent_id === id && o.status !== 'pending_payment');
+  const theirMsgs = S.messages.filter((x) => x.email && x.email === a.email);
+  const self = id === m.session.user.id;
   openModal(`
-    ${head(esc(a.full_name || a.email), `${esc(a.brokerage || '')} · ${esc(a.city || '')} · applied ${date(a.created_at)}`)}
+    ${head(`<span class="who">${avatar(a.full_name, a.email)}<span>${esc(personName(a))}</span></span>`, `${esc(a.email)} · joined ${date(a.created_at)} ${roleOf(a)}`, `<a class="btn quiet small" href="mailto:${esc(a.email)}">Email</a>`)}
+    <div class="kpis" style="margin-bottom:18px">
+      <div class="kpi"><span class="l">Orders</span><span class="v">${st.n}</span></div>
+      <div class="kpi"><span class="l">Spent</span><span class="v">${money(st.spent)}</span></div>
+      <div class="kpi"><span class="l">Credit</span><span class="v">${money(S.balance[id] || 0)}</span></div>
+      <div class="kpi"><span class="l">Last order</span><span class="v" style="font-size:20px">${st.last ? date(st.last) : 'None yet'}</span></div>
+    </div>
     <div class="form">
-      <p class="small" style="margin:0"><a href="mailto:${esc(a.email)}">${esc(a.email)}</a> · ${esc(a.phone || '')} · ${theirOrders.length} orders · ${money(theirOrders.reduce((s, o) => s + Number(o.subtotal), 0))} lifetime</p>
       <div class="row">
-        <div><label for="a-status">Status</label><select id="a-status">${['pending', 'approved', 'rejected'].map((s) => `<option ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-        <div><label for="a-tier">Pricing tier</label><select id="a-tier"><option value="">None (list price)</option>${S.tiers.map((t) => `<option value="${t.id}" ${a.tier_id === t.id ? 'selected' : ''}>${esc(t.name)} (${+t.discount_pct}% off)</option>`).join('')}</select></div>
+        <div><label for="a-name">Name</label><input id="a-name" type="text" value="${esc(a.full_name || '')}"></div>
+        <div><label for="a-phone">Phone</label><input id="a-phone" type="text" value="${esc(a.phone || '')}"></div>
       </div>
       <div class="row">
-        <div><label for="a-disc">Special discount for this customer (% off list)</label><input id="a-disc" type="number" min="0" max="90" step="0.5" value="${a.custom_discount_pct ?? ''}" placeholder="Leave blank to use the tier"><div class="help">Replaces the tier discount on everything.</div></div>
-        <div><label for="a-note">Private note</label><input id="a-note" type="text" value="${esc(a.admin_note || '')}"></div>
+        <div><label for="a-co">Company</label><input id="a-co" type="text" value="${esc(a.brokerage || '')}"></div>
+        <div><label for="a-city">City</label><input id="a-city" type="text" value="${esc(a.city || '')}"></div>
       </div>
-      <details>
-        <summary style="cursor:pointer;font-weight:700">Special price on specific products</summary>
-        <p class="small muted">Set a markup on your SinaLite cost for this customer only. It replaces their discount for that product. Leave blank for normal pricing.</p>
-        <div class="table-wrap"><table><thead><tr><th>Product</th><th>List markup</th><th>Special markup %</th></tr></thead><tbody>
-        ${S.products.map((p) => `<tr><td>${esc(p.name)}</td><td>${p.default_markup_pct ?? S.settings.default_markup_pct}%</td><td><input type="number" step="0.5" min="0" data-sp="${p.id}" value="${sp[p.id] ?? ''}" style="max-width:140px"></td></tr>`).join('')}
+      <div class="row">
+        <div><label for="a-tier">Pricing tier</label><select id="a-tier">${S.tiers.map((t) => `<option value="${t.id}" ${a.tier_id === t.id ? 'selected' : ''}>${esc(t.name)} (${+t.discount_pct}% off)</option>`).join('')}<option value="" ${a.tier_id ? '' : 'selected'}>None (list price)</option></select></div>
+        <div><label for="a-disc">Special discount (% off list)</label><input id="a-disc" type="number" min="0" max="90" step="0.5" value="${a.custom_discount_pct ?? ''}" placeholder="Uses the tier"><div class="help">Replaces the tier discount on everything.</div></div>
+      </div>
+      <div class="row">
+        <div><label for="a-status">Account</label><select id="a-status" ${self ? 'disabled' : ''}><option value="approved" ${a.status !== 'rejected' ? 'selected' : ''}>Active</option><option value="rejected" ${a.status === 'rejected' ? 'selected' : ''}>Blocked from ordering</option></select></div>
+        <div><label for="a-note">Private team note</label><input id="a-note" type="text" value="${esc(a.admin_note || '')}" placeholder="Only the team sees this"></div>
+      </div>
+      <details class="box"><summary style="cursor:pointer;font-weight:700">Special price on specific products</summary>
+        <p class="small muted">Set a markup on the print cost for this customer only. It replaces their discount on that product. Leave blank for normal pricing.</p>
+        <input type="search" id="sp-q" placeholder="Filter products" style="margin-bottom:8px">
+        <div class="tw" style="max-height:320px;overflow:auto"><table class="t"><thead><tr><th>Product</th><th>List markup</th><th>Special markup %</th></tr></thead><tbody>
+        ${S.products.map((p) => `<tr data-pn="${esc(p.name.toLowerCase())}"><td>${esc(p.name)}</td><td>${p.default_markup_pct ?? S.settings.default_markup_pct}%</td><td><input type="number" step="0.5" min="0" data-sp="${p.id}" value="${sp[p.id] ?? ''}" style="max-width:120px"></td></tr>`).join('')}
         </tbody></table></div>
       </details>
-      <div class="card flat">
-        <p style="margin:0 0 8px"><b>Cashback credit:</b> ${money(S.balance[id] || 0)}</p>
-        <div class="row">
-          <div><label for="c-amt">Add or remove credit ($)</label><input id="c-amt" type="number" step="0.01" placeholder="e.g. 25 or -10"></div>
-          <div><label for="c-note">Reason</label><input id="c-note" type="text" placeholder="e.g. Welcome bonus"></div>
-        </div>
+      <div class="box"><h3>Store credit · ${money(S.balance[id] || 0)}</h3>
+        <div class="row"><div><label for="c-amt">Add or remove credit ($)</label><input id="c-amt" type="number" step="0.01" placeholder="e.g. 25 or -10"></div><div><label for="c-note">Reason</label><input id="c-note" type="text" placeholder="e.g. Sorry for the delay"></div></div>
       </div>
-      <div class="card flat">
-        <p style="margin:0 0 8px"><b>Sales rep</b></p>
+      <div class="box"><h3>Sales rep</h3>
         <div class="row">
-          <div><label for="a-rep">Customer brought in by</label><select id="a-rep"><option value="">Nobody (no commission)</option>${S.agents.filter((r) => r.is_rep && r.id !== a.id).map((r) => `<option value="${r.id}" ${a.referred_by === r.id ? 'selected' : ''}>${esc(r.full_name || r.email)}</option>`).join('')}</select><div class="help">That rep earns their commission on this agent's future orders.</div></div>
-          <div><label><input type="checkbox" id="a-isrep" ${a.is_rep ? 'checked' : ''}> This person is a sales rep</label><div class="help">Reps can approve agents and see their own commission on /rep/.</div></div>
+          <div><label for="a-rep">Brought in by</label><select id="a-rep"><option value="">Nobody (no commission)</option>${S.people.filter((r) => r.is_rep && r.id !== a.id).map((r) => `<option value="${r.id}" ${a.referred_by === r.id ? 'selected' : ''}>${esc(personName(r))}</option>`).join('')}</select><div class="help">That rep earns commission on this customer's future orders.</div></div>
+          <div><label class="check" style="margin-top:30px"><input type="checkbox" id="a-isrep" ${a.is_rep ? 'checked' : ''}><span>This person is a sales rep</span></label></div>
         </div>
         <div class="row" id="a-repfields" style="${a.is_rep ? '' : 'display:none'}">
-          <div><label for="a-code">Referral code</label><input id="a-code" type="text" value="${esc(a.rep_code || '')}" placeholder="e.g. CHRISTINA"><div class="help">Their link: ${esc(location.origin)}/?ref=CODE (works on any page, guests included)</div></div>
-          <div><label for="a-pct">Commission (% of your profit)</label><input id="a-pct" type="number" min="0" max="100" step="0.5" value="${a.rep_commission_pct ?? 25}"></div>
+          <div><label for="a-code">Referral code</label><input id="a-code" type="text" value="${esc(a.rep_code || '')}" placeholder="e.g. CHRISTINA"><div class="help">Their link: everyprint.ca/?ref=CODE</div></div>
+          <div><label for="a-pct">Commission (% of profit)</label><input id="a-pct" type="number" min="0" max="100" step="0.5" value="${a.rep_commission_pct ?? 25}"></div>
         </div>
       </div>
-      ${m.profile?.is_super_admin ? `<div class="card flat">
-        <p style="margin:0 0 8px"><b>Team access</b> <span class="pill">Super admin only</span></p>
+      ${ME.is_super_admin ? `<div class="box"><h3>Team access</h3>
         <div class="row">
-          <div><label><input type="checkbox" id="a-isadmin" ${a.is_admin ? 'checked' : ''} ${a.id === m.session.user.id ? 'disabled' : ''}> Admin</label><div class="help">Can manage orders, products, prices, customers and reps.</div></div>
-          <div><label><input type="checkbox" id="a-issuper" ${a.is_super_admin ? 'checked' : ''} ${a.id === m.session.user.id ? 'disabled' : ''}> Super admin</label><div class="help">Everything an admin can do, plus give or remove admin access.</div></div>
+          <label class="check"><input type="checkbox" id="a-isadmin" ${a.is_admin ? 'checked' : ''} ${self ? 'disabled' : ''}><span>Admin<span class="help" style="display:block;margin:0">Orders, products, prices, customers and reps.</span></span></label>
+          <label class="check"><input type="checkbox" id="a-issuper" ${a.is_super_admin ? 'checked' : ''} ${self ? 'disabled' : ''}><span>Super admin<span class="help" style="display:block;margin:0">Everything, plus giving or removing admin access.</span></span></label>
+        </div></div>` : ''}
+      <div class="actions" style="justify-content:space-between">
+        <button class="btn" id="a-save" type="button">Save changes</button>
+        <div class="actions">
+          <button class="btn quiet small" id="a-reset" type="button">Send password reset</button>
+          <button class="btn quiet small" id="a-welcome" type="button">Send welcome email</button>
+          ${a.is_admin || self ? '' : '<button class="btn dangerous small" id="a-delete" type="button">Delete account</button>'}
         </div>
-      </div>` : ''}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center"><button class="btn" id="a-save">Save</button>${a.is_admin || a.id === m.session.user.id ? '' : '<button class="btn secondary small" id="a-delete" style="color:var(--bad, #b42318);border-color:var(--bad, #b42318)">Delete account</button>'}</div>
+      </div>
+      ${theirOrders.length ? `<div><h3 style="font-size:16px;margin:8px 0">Their orders</h3>${orderRows(theirOrders)}</div>` : ''}
+      ${theirMsgs.length ? `<div><h3 style="font-size:16px;margin:8px 0">Their messages</h3><div class="feed">${theirMsgs.map((x) => `<div class="frow" role="button" tabindex="0" data-m="${x.id}"><div><b>${esc(FORMS[x.form]?.[0] || x.form)}</b><small>${esc((x.message || '').slice(0, 90))}</small></div><span class="ago">${ago(x.created_at)}</span></div>`).join('')}</div></div>` : ''}
     </div>`, true);
 
-  $('#a-delete')?.addEventListener('click', async () => {
-    const name = a.full_name || a.email;
-    if (!window.confirm(`Permanently delete ${name}'s account? Their login, profile, cashback wallet and uploaded files will be removed. This cannot be undone.`)) return;
-    const btn = $('#a-delete'); btn.disabled = true; btn.textContent = 'Deleting…';
-    try {
-      await apiPost('delete-agent', { agent_id: id });
-      toast(`${name}'s account was deleted.`); closeModal(); await refresh();
-    } catch (e) {
-      btn.disabled = false; btn.textContent = 'Delete account';
-      toast(e.message, true);
-    }
-  });
+  $$('#modal tr[data-o]').forEach((r) => r.addEventListener('click', () => openOrder(r.dataset.o)));
+  $$('#modal [data-m]').forEach((b) => b.addEventListener('click', () => openMessage(b.dataset.m)));
+  $('#sp-q').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); $$('#modal [data-pn]').forEach((r) => (r.style.display = r.dataset.pn.includes(q) ? '' : 'none')); });
   $('#a-isrep').addEventListener('change', (e) => { $('#a-repfields').style.display = e.target.checked ? '' : 'none'; if (e.target.checked && !$('#a-code').value) $('#a-code').value = (a.full_name || '').split(' ')[0].toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-  $('#a-save').addEventListener('click', async () => {
+  $('#a-reset').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const { error } = await db.auth.resetPasswordForEmail(a.email, { redirectTo: location.origin + '/reset/' });
+    e.target.disabled = false;
+    toast(error ? error.message : `Password reset link sent to ${a.email}.`, !!error);
+  });
+  $('#a-welcome').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { await apiPost('admin-tools', { action: 'welcome', profile_id: id }); toast(`Welcome email sent to ${a.email}.`); } catch (err) { toast(err.message, true); }
+    e.target.disabled = false;
+  });
+  $('#a-delete')?.addEventListener('click', async (e) => {
+    if (!window.confirm(`Permanently delete ${personName(a)}'s account?\n\nTheir login, profile, credit and uploaded files are removed. This cannot be undone.`)) return;
+    e.target.disabled = true; e.target.textContent = 'Deleting…';
+    try { await apiPost('delete-agent', { agent_id: id }); toast(`${personName(a)}'s account was deleted.`); closeModal(); await refresh(); }
+    catch (err) { e.target.disabled = false; e.target.textContent = 'Delete account'; toast(err.message, true); }
+  });
+  $('#a-save').addEventListener('click', async (e) => {
+    const btn = e.target;
     const disc = $('#a-disc').value === '' ? null : Number($('#a-disc').value);
     const isRep = $('#a-isrep').checked;
-    const newStatus = $('#a-status').value;
     const code = $('#a-code').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (isRep && !code) return toast('Give the rep a referral code first.', true);
+    btn.disabled = true;
     const { error } = await db.from('profiles').update({
-      status: $('#a-status').value, tier_id: $('#a-tier').value || null, custom_discount_pct: disc, admin_note: $('#a-note').value.trim() || null,
+      full_name: $('#a-name').value.trim() || null, phone: $('#a-phone').value.trim() || null, brokerage: $('#a-co').value.trim() || null, city: $('#a-city').value.trim() || null,
+      ...(self ? {} : { status: $('#a-status').value }), tier_id: $('#a-tier').value || null, custom_discount_pct: disc, admin_note: $('#a-note').value.trim() || null,
       referred_by: $('#a-rep').value || null, is_rep: isRep, rep_code: isRep ? code : a.rep_code, rep_commission_pct: Number($('#a-pct').value || 25),
-      ...(m.profile?.is_super_admin && id !== m.session.user.id ? { is_admin: $('#a-isadmin').checked || $('#a-issuper').checked, is_super_admin: $('#a-issuper').checked } : {}),
+      ...(ME.is_super_admin && !self ? { is_admin: $('#a-isadmin').checked || $('#a-issuper').checked, is_super_admin: $('#a-issuper').checked } : {}),
     }).eq('id', id);
-    if (error) return toast(error.message, true);
+    if (error) { btn.disabled = false; return toast(error.message.includes('rep_code') ? 'That referral code is already taken.' : error.message, true); }
     for (const inp of $$('[data-sp]')) {
       const pid = inp.dataset.sp;
       if (inp.value === '' && sp[pid] != null) await db.from('agent_pricing').delete().eq('agent_id', id).eq('product_id', pid);
@@ -351,19 +528,74 @@ async function openAgent(id) {
     }
     const amt = Number($('#c-amt').value);
     if (amt) {
-      const { error: cErr } = await db.from('credit_ledger').insert({ agent_id: id, amount: round2(amt), kind: 'adjust', note: $('#c-note').value.trim() || 'Adjustment' });
-      if (cErr) return toast(cErr.message, true);
+      const { error: cErr } = await db.from('credit_ledger').insert({ agent_id: id, amount: round2(amt), kind: 'adjust', note: $('#c-note').value.trim() || 'Adjustment by the team' });
+      if (cErr) { btn.disabled = false; return toast(cErr.message, true); }
     }
-    let note = 'Saved';
-    if (newStatus !== a.status && (newStatus === 'approved' || newStatus === 'rejected')) {
-      note = (await emailAgentStatus(id)) ? `Saved, and we emailed ${newStatus === 'approved' ? 'their approval' : 'the decline'} to the customer.` : 'Saved, but the email to the agent could not be sent.';
-    }
-    toast(note); closeModal(); await refresh();
+    toast('Saved'); closeModal(); await refresh();
   });
 }
 
+// ---------- Messages ----------
+let msgFilter = 'new', msgQ = '';
+function drawMessages() {
+  const F = [['new', 'New', (x) => !x.handled_at && x.form !== 'tips'], ['handled', 'Answered', (x) => x.handled_at && x.form !== 'tips'], ['quotes', 'Quotes', (x) => ['wizard', 'business'].includes(x.form)], ['tips', 'Newsletter', (x) => x.form === 'tips'], ['all', 'All', () => true]];
+  const f = F.find((x) => x[0] === msgFilter) || F[0];
+  const q = msgQ.toLowerCase();
+  const list = S.messages.filter((x) => f[2](x) && (!q || `${x.name} ${x.email} ${x.company} ${x.topic} ${x.message}`.toLowerCase().includes(q)));
+  V().innerHTML = `
+    <section class="panel">
+      <div class="toolbar" style="margin-bottom:14px">
+        <div class="chips">${F.map(([k, l, fn]) => `<button type="button" data-f="${k}" class="${msgFilter === k ? 'active' : ''}">${l}<span>${S.messages.filter(fn).length}</span></button>`).join('')}</div>
+        <div class="grow"><input type="search" id="mq" placeholder="Name, email or words in the message" value="${esc(msgQ)}" aria-label="Search messages"></div>
+        <button class="btn quiet small" id="mexp" type="button">${msgFilter === 'tips' ? 'Export newsletter list' : 'Export CSV'}</button>
+      </div>
+      <p class="small muted" style="margin:0 0 12px">Everything people send from the contact page, quote forms, business pricing and Zoe's "Message us" lands here. Each one also emails the team, and the sender gets a "we got it" reply.</p>
+      ${list.length ? `<div class="tw"><table class="t cards"><thead><tr><th>From</th><th>Type</th><th>Message</th><th>Received</th></tr></thead><tbody>
+        ${list.map((x) => `<tr class="click ${!x.handled_at && x.form !== 'tips' ? 'unread' : ''}" data-m="${x.id}" tabindex="0">
+          <td class="lead"><div class="who">${avatar(x.name, x.email)}<div><b>${esc(x.name || x.email)}</b><span class="sub">${esc(x.email)}${x.company ? ' · ' + esc(x.company) : ''}</span></div></div></td>
+          <td data-l="Type">${pill(FORMS[x.form]?.[0] || x.form, FORMS[x.form]?.[1] || '')}${x.handled_at ? ' ' + pill('Answered', 'ok') : ''}</td>
+          <td data-l="Message" class="hide-m" style="max-width:420px"><span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(x.topic ? x.topic + ': ' : '')}${esc(x.message || (x.form === 'tips' ? 'Signed up for print tips' : ''))}</span></td>
+          <td data-l="Received">${ago(x.created_at)}</td>
+        </tr>`).join('')}</tbody></table></div>` : empty(msgFilter === 'new' ? 'No new messages' : 'Nothing here', msgFilter === 'new' ? '<br>You are all caught up.' : '')}
+    </section>`;
+  $$('.chips [data-f]', V()).forEach((b) => b.addEventListener('click', () => { msgFilter = b.dataset.f; drawMessages(); }));
+  const inp = $('#mq');
+  inp.addEventListener('input', debounce(() => { msgQ = inp.value; drawMessages(); const n = $('#mq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+  $('#mexp').addEventListener('click', () => msgFilter === 'tips'
+    ? csv('everyprint-newsletter', [['Email', 'Name', 'Signed up'], ...list.map((x) => [x.email, x.name, x.created_at?.slice(0, 10)])])
+    : csv('everyprint-messages', [['Received', 'Type', 'Name', 'Email', 'Phone', 'Company', 'Topic', 'Product', 'Quantity', 'Needed by', 'Message', 'Answered'], ...list.map((x) => [x.created_at?.slice(0, 16).replace('T', ' '), FORMS[x.form]?.[0] || x.form, x.name, x.email, x.data?.phone, x.company, x.topic, x.data?.product, x.data?.quantity, x.data?.deadline, x.message, x.handled_at ? 'Yes' : 'No'])]));
+  $$('tr[data-m]', V()).forEach((r) => { r.addEventListener('click', () => openMessage(r.dataset.m)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openMessage(r.dataset.m); }); });
+}
+function openMessage(id) {
+  const x = S.messages.find((y) => y.id === id);
+  if (!x) return;
+  const cust = customers().find((p) => p.email === x.email);
+  const d = x.data || {};
+  const rows = [['Email', `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`], ['Phone', d.phone && `<a href="tel:${esc(d.phone)}">${esc(d.phone)}</a>`], ['Company', esc(x.company)], ['Topic', esc(x.topic)], ['Product', esc(d.product)], ['Quantity', esc(d.quantity)], ['Needed by', esc(d.deadline)], ['Best way to reach', esc(d.contact_pref)], ['Team size', esc(d.size)], ['Sent from', d.page && `<span class="mono">${esc(d.page)}</span>`], ['Received', when(x.created_at)], ['Answered', x.handled_at ? when(x.handled_at) + (x.handled_by ? ' by ' + esc(repName(x.handled_by)) : '') : '']].filter(([, v]) => v);
+  const subject = encodeURIComponent(x.form === 'wizard' || x.form === 'business' ? 'Your EveryPrint quote' : 'Re: your message to EveryPrint');
+  const bodyTxt = encodeURIComponent(`Hi ${String(x.name || '').split(' ')[0] || 'there'},\n\n\n\n${x.message ? '> ' + x.message.replace(/\n/g, '\n> ') : ''}`);
+  openModal(`
+    ${head(`<span class="who">${avatar(x.name, x.email)}<span>${esc(x.name || x.email)}</span></span>`, `${pill(FORMS[x.form]?.[0] || x.form, FORMS[x.form]?.[1] || '')} ${ago(x.created_at)}`)}
+    ${x.message ? `<div class="box" style="white-space:pre-line;font-size:16px;line-height:1.6;color:var(--ink);margin-bottom:16px">${esc(x.message)}</div>` : ''}
+    <dl class="kv" style="margin-bottom:18px">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    ${cust ? `<p class="small" style="margin:0 0 16px">They have an account. <button class="btn quiet small" type="button" data-c="${cust.id}">Open their profile</button></p>` : ''}
+    <div class="actions">
+      <a class="btn" href="mailto:${esc(x.email)}?subject=${subject}&body=${bodyTxt}" id="m-reply">Reply by email</a>
+      ${d.phone ? `<a class="btn quiet" href="tel:${esc(d.phone)}">Call</a>` : ''}
+      ${x.form !== 'tips' ? `<button class="btn quiet" type="button" id="m-done">${x.handled_at ? 'Mark as not answered' : 'Mark as answered'}</button>` : ''}
+    </div>`);
+  bindGo($('#modal'));
+  const mark = async (done) => {
+    const { error } = await db.from('messages').update({ handled_at: done ? new Date().toISOString() : null, handled_by: done ? m.session.user.id : null }).eq('id', x.id);
+    if (error) return toast(error.message, true);
+    x.handled_at = done ? new Date().toISOString() : null; x.handled_by = done ? m.session.user.id : null;
+    drawNav(); if (current === 'messages') drawMessages(); if (current === 'dash') drawDash();
+  };
+  $('#m-done')?.addEventListener('click', async () => { await mark(!x.handled_at); toast(x.handled_at ? 'Marked as answered' : 'Moved back to new'); closeModal(); });
+  $('#m-reply').addEventListener('click', () => { if (!x.handled_at && x.form !== 'tips') setTimeout(() => mark(true), 400); });
+}
+
 // ---------- Sales reps ----------
-const repName = (id) => { const r = S.agents.find((x) => x.id === id); return r ? (r.full_name || r.email) : 'Unknown'; };
 function repTotals(id) {
   const rows = S.comm.filter((c) => c.rep_id === id);
   const earned = rows.filter((c) => c.kind !== 'payout').reduce((s, c) => s + Number(c.amount), 0);
@@ -371,29 +603,37 @@ function repTotals(id) {
   return { earned: round2(earned), paid: round2(paid), owing: round2(earned - paid), rows };
 }
 function drawReps() {
-  const reps = S.agents.filter((a) => a.is_rep);
-  $('#tab-reps').innerHTML = `
-    <p class="small muted">To add a rep, have them create an account on the site, then open them in the Customers tab and tick "This person is a sales rep". Commission is a share of your profit (product sales minus SinaLite cost and the customer's 2% credit), added when an order is marked sent to SinaLite and reversed if it is cancelled.</p>
-    ${reps.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>Rep</th><th>Code</th><th class="num">Rate</th><th class="num">Customers</th><th class="num">Earned</th><th class="num">Paid</th><th class="num">Owing</th><th></th></tr></thead>
-      <tbody>${reps.map((r) => { const t = repTotals(r.id); const n = S.agents.filter((a) => a.referred_by === r.id); return `<tr>
-        <td><b>${esc(r.full_name || '')}</b><br><span class="small muted">${esc(r.email || '')}</span></td>
-        <td>${esc(r.rep_code || '')}</td><td class="num">${+r.rep_commission_pct}%</td>
-        <td class="num">${n.filter((a) => a.status === 'approved').length} / ${n.length}</td>
-        <td class="num">${money(t.earned)}</td><td class="num">${money(t.paid)}</td><td class="num" style="font-weight:800;color:var(--ok)">${money(t.owing)}</td>
-        <td style="white-space:nowrap"><button class="btn small" data-pay="${r.id}">Record payout</button> <button class="btn secondary small" data-agent="${r.id}">Edit</button></td></tr>`; }).join('')}</tbody></table></div>`
-    : '<p class="muted">No sales reps yet.</p>'}
-    ${S.comm.length ? `<h3 style="margin-top:28px">Commission history</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Rep</th><th>What</th><th class="num">Profit</th><th class="num">Amount</th></tr></thead><tbody>
-      ${S.comm.slice(0, 200).map((c) => `<tr><td>${date(c.created_at)}</td><td>${esc(repName(c.rep_id))}</td><td>${esc(c.note || c.kind)}</td><td class="num">${c.profit != null ? money(c.profit) : ''}</td><td class="num">${money(c.amount)}</td></tr>`).join('')}
-    </tbody></table></div>` : ''}`;
-  $$('#tab-reps [data-agent]').forEach((b) => b.addEventListener('click', () => openAgent(b.dataset.agent)));
-  $$('#tab-reps [data-pay]').forEach((b) => b.addEventListener('click', () => {
-    const r = S.agents.find((x) => x.id === b.dataset.pay); const t = repTotals(r.id);
-    openModal(`${head('Record a payout', `${esc(r.full_name || r.email)} is owed ${money(t.owing)}`)}
+  const reps = S.people.filter((a) => a.is_rep);
+  const owing = reps.reduce((s, r) => s + repTotals(r.id).owing, 0);
+  V().innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><span class="l">Sales reps</span><span class="v">${reps.length}</span></div>
+      <div class="kpi"><span class="l">Customers they brought in</span><span class="v">${S.people.filter((p) => p.referred_by).length}</span></div>
+      <div class="kpi"><span class="l">Commission earned</span><span class="v">${money(reps.reduce((s, r) => s + repTotals(r.id).earned, 0))}</span></div>
+      <div class="kpi ${owing > 0 ? 'alert' : ''}"><span class="l">Owing to reps</span><span class="v">${money(owing)}</span></div>
+    </div>
+    <section class="panel">
+      <div class="panel-h"><div><h2>Reps</h2><p>Commission is a share of your profit (sales minus print cost and the customer's 2% credit). It is added when an order goes to production and reversed if it is cancelled.</p></div></div>
+      ${reps.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Rep</th><th>Code</th><th class="num">Rate</th><th class="num">Customers</th><th class="num">Earned</th><th class="num">Paid</th><th class="num">Owing</th><th></th></tr></thead><tbody>
+        ${reps.map((r) => { const t = repTotals(r.id); return `<tr>
+          <td class="lead"><div class="who">${avatar(r.full_name, r.email)}<div><b>${esc(personName(r))}</b><span class="sub">${esc(r.email || '')}</span></div></div></td>
+          <td data-l="Code"><span class="mono">${esc(r.rep_code || '')}</span></td><td data-l="Rate" class="num">${+r.rep_commission_pct}%</td>
+          <td data-l="Customers" class="num">${S.people.filter((a) => a.referred_by === r.id).length}</td>
+          <td data-l="Earned" class="num">${money(t.earned)}</td><td data-l="Paid" class="num">${money(t.paid)}</td><td data-l="Owing" class="num" style="font-weight:800;color:var(--ok)">${money(t.owing)}</td>
+          <td style="white-space:nowrap;justify-content:flex-end"><button class="btn small" type="button" data-pay="${r.id}">Record payout</button> <button class="btn quiet small" type="button" data-c="${r.id}">Edit</button></td></tr>`; }).join('')}</tbody></table></div>`
+      : empty('No sales reps yet', '<br>Have them create an account, then open them in Customers and tick "This person is a sales rep".')}
+    </section>
+    ${S.comm.length ? `<section class="panel"><div class="panel-h"><h2>Commission history</h2></div><div class="tw"><table class="t cards"><thead><tr><th>Date</th><th>Rep</th><th>What</th><th class="num">Profit</th><th class="num">Amount</th></tr></thead><tbody>
+      ${S.comm.slice(0, 300).map((c) => `<tr><td data-l="Date">${date(c.created_at)}</td><td data-l="Rep">${esc(repName(c.rep_id))}</td><td data-l="What">${esc(c.note || c.kind)}</td><td data-l="Profit" class="num">${c.profit != null ? money(c.profit) : ''}</td><td data-l="Amount" class="num">${money(c.amount)}</td></tr>`).join('')}
+    </tbody></table></div></section>` : ''}`;
+  bindGo(V());
+  $$('[data-pay]', V()).forEach((b) => b.addEventListener('click', () => {
+    const r = S.people.find((x) => x.id === b.dataset.pay); const t = repTotals(r.id);
+    openModal(`${head('Record a payout', `${esc(personName(r))} is owed ${money(t.owing)}`)}
       <div class="form"><div class="row">
         <div><label for="p-amt">Amount paid ($)</label><input id="p-amt" type="number" step="0.01" min="0" value="${t.owing > 0 ? t.owing : ''}"></div>
-        <div><label for="p-note">Note</label><input id="p-note" type="text" placeholder="e.g. e-Transfer, November commission"></div>
-      </div><button class="btn" id="p-save">Save payout</button></div>`);
+        <div><label for="p-note">Note</label><input id="p-note" type="text" placeholder="e.g. e-Transfer, December commission"></div>
+      </div><button class="btn" id="p-save" type="button">Save payout</button></div>`);
     $('#p-save').addEventListener('click', async () => {
       const amt = round2(Number($('#p-amt').value));
       if (!(amt > 0)) return toast('Enter the amount you paid.', true);
@@ -405,29 +645,37 @@ function drawReps() {
 }
 
 // ---------- Products ----------
+let prodQ = '', prodCat = 'all';
 function drawProducts() {
-  $('#tab-products').innerHTML = `
-    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
-      <p class="muted" style="margin:0">Add each SinaLite product, then its options and your cost for each quantity. Prices update automatically from your markups.</p>
-      <button class="btn" id="new-product">New product</button>
-    </div>
-    ${S.products.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>Product</th><th>Category</th><th>Markup</th><th>Options</th><th>Status</th><th></th></tr></thead>
-      <tbody>${S.products.map((p) => `<tr>
-        <td><b>${esc(p.name)}</b><br><span class="small muted">/${esc(p.slug)}</span></td>
-        <td>${esc(p.category)}</td>
-        <td>${p.default_markup_pct ?? `${S.settings.default_markup_pct} (default)`}%</td>
-        <td>${p.product_variants.length}</td>
-        <td>${p.active ? '<span class="pill ok">Live</span>' : '<span class="pill">Hidden</span>'}</td>
-        <td><button class="btn secondary small" data-product="${p.id}">Edit</button></td>
-      </tr>`).join('')}</tbody></table></div>` : '<div class="card"><p>No products yet. Click “New product” to add your first one.</p></div>'}`;
+  const cats = [...new Set(S.products.map((p) => p.category))].sort();
+  const q = prodQ.toLowerCase();
+  const list = S.products.filter((p) => (prodCat === 'all' || (prodCat === 'hidden' ? !p.active : p.category === prodCat)) && (!q || `${p.name} ${p.slug} ${p.category}`.toLowerCase().includes(q)));
+  V().innerHTML = `
+    <section class="panel">
+      <div class="toolbar" style="margin-bottom:14px">
+        <div class="grow"><input type="search" id="pq" placeholder="Search ${S.products.length} products" value="${esc(prodQ)}" aria-label="Search products"></div>
+        <div style="min-width:200px"><select id="pcat" aria-label="Category"><option value="all">All categories</option>${cats.map((c) => `<option ${prodCat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="hidden" ${prodCat === 'hidden' ? 'selected' : ''}>Hidden from the site</option></select></div>
+        <button class="btn small" id="new-product" type="button">New product</button>
+      </div>
+      ${list.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Product</th><th>Category</th><th class="num">Markup</th><th class="num">Options</th><th class="num">From</th><th>Status</th></tr></thead><tbody>
+        ${list.map((p) => { const from = Math.min(...p.product_variants.filter((v) => v.active).map((v) => priceFor(v.cost, p.default_markup_pct))); return `<tr class="click" data-p="${p.id}" tabindex="0">
+          <td class="lead"><div class="who">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:0 0 auto" loading="lazy">` : ''}<div><b>${esc(p.name)}</b><span class="sub">/${esc(p.slug)}</span></div></div></td>
+          <td data-l="Category">${esc(p.category)}</td>
+          <td data-l="Markup" class="num">${p.default_markup_pct ?? S.settings.default_markup_pct}%${p.default_markup_pct == null ? ' <span class="sub" style="display:inline">default</span>' : ''}</td>
+          <td data-l="Options" class="num">${p.product_variants.length}</td>
+          <td data-l="From" class="num">${isFinite(from) ? money(from) : ''}</td>
+          <td data-l="Status">${p.active ? pill('Live', 'ok') : pill('Hidden')}</td>
+        </tr>`; }).join('')}</tbody></table></div>` : empty('No products match')}
+    </section>`;
+  const inp = $('#pq');
+  inp.addEventListener('input', debounce(() => { prodQ = inp.value; drawProducts(); const n = $('#pq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+  $('#pcat').addEventListener('change', (e) => { prodCat = e.target.value; drawProducts(); });
   $('#new-product').addEventListener('click', () => openProduct(null));
-  $$('[data-product]').forEach((b) => b.addEventListener('click', () => openProduct(b.dataset.product)));
+  $$('tr[data-p]', V()).forEach((r) => { r.addEventListener('click', () => openProduct(r.dataset.p)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openProduct(r.dataset.p); }); });
 }
 
 const slugify = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-');
 const KNOWN = ['quantity', 'cost', 'trim_w', 'trim_h', 'sides', 'turnaround', 'sku', 'active'];
-
 function parseCSV(text) {
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -447,19 +695,18 @@ function openProduct(id) {
   const optKeys = [];
   p.product_variants.forEach((v) => Object.keys(v.options || {}).forEach((k) => { if (!optKeys.includes(k)) optKeys.push(k); }));
   if (!optKeys.length) optKeys.push('Size', 'Stock');
-  let rows = p.product_variants
-    .slice().sort((a, b) => a.sort - b.sort || a.quantity - b.quantity)
+  let rows = p.product_variants.slice().sort((a, b) => a.sort - b.sort || a.quantity - b.quantity)
     .map((v) => ({ id: v.id, options: { ...v.options }, quantity: v.quantity, cost: v.cost, trim_w: v.trim_w, trim_h: v.trim_h, sides: v.sides, turnaround: v.turnaround || '', sku: v.sinalite_sku || '', active: v.active }));
   const removed = [];
   let keys = optKeys.slice();
   let imageUrl = p.image_url || '';
 
   openModal(`
-    ${head(id ? `Edit ${esc(p.name)}` : 'New product')}
+    ${head(id ? esc(p.name) : 'New product', id ? `${p.product_variants.length} options · ${p.active ? 'live on the site' : 'hidden'}` : '', id && p.active ? `<a class="btn quiet small" href="/shop/product/?p=${esc(p.slug)}" target="_blank" rel="noopener">View on site ↗</a>` : '')}
     <div class="form">
       <div class="row">
         <div><label for="p-name">Product name</label><input id="p-name" type="text" value="${esc(p.name)}" placeholder="Business Cards"></div>
-        <div><label for="p-slug">Web address</label><input id="p-slug" type="text" value="${esc(p.slug)}" placeholder="business-cards"><div class="help">realtyprintgroup.com/shop/product/?p=<span id="slug-prev">${esc(p.slug)}</span></div></div>
+        <div><label for="p-slug">Web address</label><input id="p-slug" type="text" value="${esc(p.slug)}" placeholder="business-cards"><div class="help">everyprint.ca/shop/product/?p=<span id="slug-prev">${esc(p.slug)}</span></div></div>
       </div>
       <div class="row">
         <div><label for="p-cat">Category</label><input id="p-cat" type="text" value="${esc(p.category)}" list="cats"><datalist id="cats">${[...new Set(S.products.map((x) => x.category))].map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>
@@ -471,63 +718,54 @@ function openProduct(id) {
         <div><label for="p-img">Product photo</label><input id="p-img" type="file" accept="image/*"><div class="help" id="img-prev">${imageUrl ? `Current: <a href="${esc(imageUrl)}" target="_blank" rel="noopener">view photo</a>` : 'Optional. A square or 4:3 photo looks best.'}</div></div>
         <div class="row"><div><label for="p-sort">Sort order</label><input id="p-sort" type="number" value="${p.sort || 0}"></div><div><label class="check" style="margin-top:34px"><input type="checkbox" id="p-active" ${p.active ? 'checked' : ''}><span>Live on site</span></label></div></div>
       </div>
-
       <h3 style="margin:12px 0 0">Options and prices</h3>
-      <p class="small muted" style="margin:0">Each row is one combination you can order from SinaLite, with your cost for that quantity. Trim size is the finished size in inches, used by the proof checker. Prices shown use your current markup and tiers.</p>
-      <div><label for="p-keys">Option names (comma separated)</label><input id="p-keys" type="text" value="${esc(keys.join(', '))}"><div class="help">For example: Size, Stock, Coating, Sides. Quantity, cost and trim size have their own columns.</div></div>
-      <div class="table-wrap" id="vt"></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn secondary small" id="add-row">Add row</button>
-        <button class="btn secondary small" id="csv-toggle">Import from spreadsheet</button>
-      </div>
-      <div class="card flat hidden" id="csv-box">
-        <p class="small" style="margin:0 0 8px">Paste rows copied from Excel or Google Sheets, or CSV text. The first row must be headings. Use <b>quantity</b>, <b>cost</b>, <b>trim_w</b>, <b>trim_h</b>, <b>sides</b>, <b>turnaround</b> and <b>sku</b>. Any other heading becomes an option, like Size or Stock.</p>
+      <p class="small muted" style="margin:0">Each row is one combination you can order from SinaLite, with your cost for that quantity. Trim size is the finished size in inches, used by the proof checker.</p>
+      <div><label for="p-keys">Option names (comma separated)</label><input id="p-keys" type="text" value="${esc(keys.join(', '))}"><div class="help">For example: Size, Stock, Coating, Sides.</div></div>
+      <div class="tw" id="vt" style="max-height:420px;overflow:auto"></div>
+      <div class="actions"><button class="btn quiet small" id="add-row" type="button">Add row</button><button class="btn quiet small" id="csv-toggle" type="button">Import from spreadsheet</button></div>
+      <div class="box hidden" id="csv-box">
+        <p class="small" style="margin:0 0 8px">Paste rows from Excel or Google Sheets. The first row must be headings. Use <b>quantity</b>, <b>cost</b>, <b>trim_w</b>, <b>trim_h</b>, <b>sides</b>, <b>turnaround</b> and <b>sku</b>. Any other heading becomes an option, like Size or Stock.</p>
         <textarea id="csv" style="min-height:140px;font-family:ui-monospace,monospace;font-size:13px" placeholder="Size,Stock,Coating,quantity,cost,trim_w,trim_h,sides,turnaround&#10;3.5 x 2 in,16pt,Matte,250,18.40,3.5,2,2,3 business days"></textarea>
         <label class="check small" style="margin:8px 0"><input type="checkbox" id="csv-replace"><span>Replace all existing rows</span></label>
-        <button class="btn small" id="csv-go">Import rows</button>
+        <button class="btn small" id="csv-go" type="button">Import rows</button>
       </div>
       <div id="p-msg"></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="p-save">Save product</button>${id ? '<button class="btn secondary" id="p-del">Delete product</button>' : ''}</div>
+      <div class="actions" style="justify-content:space-between"><button class="btn" id="p-save" type="button">Save product</button>${id ? '<button class="btn dangerous small" id="p-del" type="button">Delete product</button>' : ''}</div>
     </div>`, true);
 
   const markup = () => ($('#p-markup').value === '' ? null : Number($('#p-markup').value));
-  const tierCols = S.tiers.slice(0, 3);
-
+  const tierCols = S.tiers.filter((t) => Number(t.discount_pct) > 0).slice(0, 2);
   function readTable() {
     $$('#vt tbody tr').forEach((tr, i) => {
       const r = rows[i]; if (!r) return;
       keys.forEach((k, j) => (r.options[k] = tr.querySelector(`[data-o="${j}"]`).value.trim()));
-      for (const f of ['quantity', 'cost', 'trim_w', 'trim_h', 'sides', 'turnaround', 'sku']) {
-        const el = tr.querySelector(`[data-f="${f}"]`); if (el) r[f] = el.value;
-      }
+      for (const f of ['quantity', 'cost', 'trim_w', 'trim_h', 'sides', 'turnaround', 'sku']) { const el = tr.querySelector(`[data-f="${f}"]`); if (el) r[f] = el.value; }
       r.active = tr.querySelector('[data-f=active]').checked;
     });
   }
   function drawTable() {
-    $('#vt').innerHTML = `<table style="font-size:14px">
-      <thead><tr>${keys.map((k) => `<th>${esc(k)}</th>`).join('')}<th>Qty</th><th>Your cost</th><th>Trim W″</th><th>Trim H″</th><th>Sides</th><th>Turnaround</th><th>SKU</th><th>Live</th>
-      <th class="num">List price</th>${tierCols.map((t) => `<th class="num">${esc(t.name)}</th>`).join('')}<th class="num">Profit at list</th><th></th></tr></thead>
+    $('#vt').innerHTML = `<table class="t" style="font-size:13.5px">
+      <thead><tr>${keys.map((k) => `<th>${esc(k)}</th>`).join('')}<th>Qty</th><th>Cost</th><th>Trim W″</th><th>Trim H″</th><th>Sides</th><th>Turnaround</th><th>SKU</th><th>Live</th><th class="num">List price</th>${tierCols.map((t) => `<th class="num">${esc(t.name)}</th>`).join('')}<th class="num">Profit</th><th></th></tr></thead>
       <tbody>${rows.map((r, i) => {
         const list = priceFor(r.cost, markup());
+        const has = r.cost !== '' && r.cost != null;
         return `<tr>
-        ${keys.map((k, j) => `<td><input data-o="${j}" type="text" value="${esc(r.options[k] || '')}" style="min-width:110px;min-height:38px"></td>`).join('')}
-        <td><input data-f="quantity" type="number" min="1" value="${esc(r.quantity ?? '')}" style="width:90px;min-height:38px"></td>
-        <td><input data-f="cost" type="number" min="0" step="0.01" value="${esc(r.cost ?? '')}" style="width:100px;min-height:38px"></td>
-        <td><input data-f="trim_w" type="number" min="0" step="0.001" value="${esc(r.trim_w ?? '')}" style="width:80px;min-height:38px"></td>
-        <td><input data-f="trim_h" type="number" min="0" step="0.001" value="${esc(r.trim_h ?? '')}" style="width:80px;min-height:38px"></td>
-        <td><select data-f="sides" style="width:70px;min-height:38px"><option ${Number(r.sides) !== 2 ? 'selected' : ''}>1</option><option ${Number(r.sides) === 2 ? 'selected' : ''}>2</option></select></td>
-        <td><input data-f="turnaround" type="text" value="${esc(r.turnaround || '')}" style="min-width:120px;min-height:38px"></td>
-        <td><input data-f="sku" type="text" value="${esc(r.sku || '')}" style="width:100px;min-height:38px"></td>
+        ${keys.map((k, j) => `<td><input data-o="${j}" type="text" value="${esc(r.options[k] || '')}" style="min-width:110px;min-height:36px"></td>`).join('')}
+        <td><input data-f="quantity" type="number" min="1" value="${esc(r.quantity ?? '')}" style="width:88px;min-height:36px"></td>
+        <td><input data-f="cost" type="number" min="0" step="0.01" value="${esc(r.cost ?? '')}" style="width:96px;min-height:36px"></td>
+        <td><input data-f="trim_w" type="number" min="0" step="0.001" value="${esc(r.trim_w ?? '')}" style="width:78px;min-height:36px"></td>
+        <td><input data-f="trim_h" type="number" min="0" step="0.001" value="${esc(r.trim_h ?? '')}" style="width:78px;min-height:36px"></td>
+        <td><select data-f="sides" style="width:64px;min-height:36px"><option ${Number(r.sides) !== 2 ? 'selected' : ''}>1</option><option ${Number(r.sides) === 2 ? 'selected' : ''}>2</option></select></td>
+        <td><input data-f="turnaround" type="text" value="${esc(r.turnaround || '')}" style="min-width:120px;min-height:36px"></td>
+        <td><input data-f="sku" type="text" value="${esc(r.sku || '')}" style="width:96px;min-height:36px"></td>
         <td><input data-f="active" type="checkbox" ${r.active !== false ? 'checked' : ''} style="width:20px;height:20px"></td>
-        <td class="num">${r.cost !== '' && r.cost != null ? money(list) : ''}</td>
-        ${tierCols.map((t) => `<td class="num">${r.cost !== '' && r.cost != null ? money(priceFor(r.cost, markup(), { discount: Number(t.discount_pct) })) : ''}</td>`).join('')}
-        <td class="num" style="color:var(--ok)">${r.cost !== '' && r.cost != null ? money(list - Number(r.cost)) : ''}</td>
-        <td><button class="btn secondary small" data-del="${i}" aria-label="Remove row">✕</button></td>
+        <td class="num">${has ? money(list) : ''}</td>
+        ${tierCols.map((t) => `<td class="num">${has ? money(priceFor(r.cost, markup(), { discount: Number(t.discount_pct) })) : ''}</td>`).join('')}
+        <td class="num" style="color:var(--ok)">${has ? money(list - Number(r.cost)) : ''}</td>
+        <td><button class="btn quiet small" type="button" data-del="${i}" aria-label="Remove row">✕</button></td>
       </tr>`; }).join('')}</tbody></table>`;
     $$('#vt input, #vt select').forEach((el) => el.addEventListener('change', () => { readTable(); drawTable(); }));
-    $$('#vt [data-del]').forEach((b) => b.addEventListener('click', () => {
-      readTable(); const r = rows.splice(Number(b.dataset.del), 1)[0]; if (r?.id) removed.push(r.id); drawTable();
-    }));
+    $$('#vt [data-del]').forEach((b) => b.addEventListener('click', () => { readTable(); const r = rows.splice(Number(b.dataset.del), 1)[0]; if (r?.id) removed.push(r.id); drawTable(); }));
   }
   drawTable();
 
@@ -550,8 +788,7 @@ function openProduct(id) {
     for (const line of data.slice(1)) {
       const r = { options: {}, sides: 1, active: true };
       hdr.forEach((h, i) => {
-        const v = (line[i] || '').trim();
-        const k = lower[i];
+        const v = (line[i] || '').trim(), k = lower[i];
         if (k === 'quantity') r.quantity = v.replace(/[^\d]/g, '');
         else if (k === 'cost') r.cost = v.replace(/[^\d.]/g, '');
         else if (k === 'trim_w' || k === 'trim_h') r[k] = v.replace(/[^\d.]/g, '');
@@ -562,10 +799,8 @@ function openProduct(id) {
       });
       rows.push(r);
     }
-    drawTable();
-    toast(`${data.length - 1} rows added. Check them, then save.`);
+    drawTable(); toast(`${data.length - 1} rows added. Check them, then save.`);
   });
-
   $('#p-img').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     $('#img-prev').textContent = 'Uploading…';
@@ -575,7 +810,6 @@ function openProduct(id) {
     imageUrl = db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
     $('#img-prev').innerHTML = `Uploaded. <a href="${esc(imageUrl)}" target="_blank" rel="noopener">View photo</a>`;
   });
-
   $('#p-save').addEventListener('click', async () => {
     readTable();
     const msg = $('#p-msg');
@@ -586,130 +820,181 @@ function openProduct(id) {
     if (bad >= 0) { msg.innerHTML = `<div class="notice bad">Row ${bad + 1} needs a quantity and a cost.</div>`; return; }
     const noTrim = rows.filter((r) => !(Number(r.trim_w) > 0 && Number(r.trim_h) > 0)).length;
     const btn = $('#p-save'); btn.disabled = true;
-    const rec = {
-      name, slug, category: $('#p-cat').value.trim() || 'Print', short_description: $('#p-short').value.trim() || null,
-      description: $('#p-desc').value.trim() || null, image_url: imageUrl || null, default_markup_pct: markup(),
-      sort: Number($('#p-sort').value) || 0, active: $('#p-active').checked,
-    };
+    const fail = (e) => { btn.disabled = false; msg.innerHTML = `<div class="notice bad">${esc(e)}</div>`; };
+    const rec = { name, slug, category: $('#p-cat').value.trim() || 'Print', short_description: $('#p-short').value.trim() || null, description: $('#p-desc').value.trim() || null, image_url: imageUrl || null, default_markup_pct: markup(), sort: Number($('#p-sort').value) || 0, active: $('#p-active').checked };
     let pid = id;
-    if (id) { const { error } = await db.from('products').update(rec).eq('id', id); if (error) { btn.disabled = false; return (msg.innerHTML = `<div class="notice bad">${esc(error.message)}</div>`); } }
-    else {
-      const { data, error } = await db.from('products').insert(rec).select('id').single();
-      if (error) { btn.disabled = false; return (msg.innerHTML = `<div class="notice bad">${esc(error.message.includes('duplicate') ? 'That web address is already used by another product.' : error.message)}</div>`); }
-      pid = data.id;
-    }
+    if (id) { const { error } = await db.from('products').update(rec).eq('id', id); if (error) return fail(error.message); }
+    else { const { data, error } = await db.from('products').insert(rec).select('id').single(); if (error) return fail(error.message.includes('duplicate') ? 'That web address is already used by another product.' : error.message); pid = data.id; }
     if (removed.length) await db.from('product_variants').delete().in('id', removed);
     const payload = rows.map((r, i) => {
       const opts = {}; keys.forEach((k) => { if (r.options[k]) opts[k] = r.options[k]; });
-      const row = {
-        product_id: pid, options: opts, quantity: Number(r.quantity), cost: Number(r.cost),
-        trim_w: r.trim_w === '' || r.trim_w == null ? null : Number(r.trim_w), trim_h: r.trim_h === '' || r.trim_h == null ? null : Number(r.trim_h),
-        sides: Number(r.sides) === 2 ? 2 : 1, turnaround: r.turnaround || null, sinalite_sku: r.sku || null, active: r.active !== false, sort: i,
-      };
+      const row = { product_id: pid, options: opts, quantity: Number(r.quantity), cost: Number(r.cost), trim_w: r.trim_w === '' || r.trim_w == null ? null : Number(r.trim_w), trim_h: r.trim_h === '' || r.trim_h == null ? null : Number(r.trim_h), sides: Number(r.sides) === 2 ? 2 : 1, turnaround: r.turnaround || null, sinalite_sku: r.sku || null, active: r.active !== false, sort: i };
       if (r.id) row.id = r.id;
       return row;
     });
     const withId = payload.filter((r) => r.id), noId = payload.filter((r) => !r.id);
-    if (withId.length) { const { error } = await db.from('product_variants').upsert(withId); if (error) { btn.disabled = false; return (msg.innerHTML = `<div class="notice bad">${esc(error.message)}</div>`); } }
-    if (noId.length) { const { error } = await db.from('product_variants').insert(noId); if (error) { btn.disabled = false; return (msg.innerHTML = `<div class="notice bad">${esc(error.message)}</div>`); } }
+    if (withId.length) { const { error } = await db.from('product_variants').upsert(withId); if (error) return fail(error.message); }
+    if (noId.length) { const { error } = await db.from('product_variants').insert(noId); if (error) return fail(error.message); }
     toast(noTrim ? `Saved. ${noTrim} row${noTrim === 1 ? ' has' : 's have'} no trim size, so the proof checker cannot check those.` : 'Product saved');
     closeModal(); await refresh();
   });
-
   $('#p-del')?.addEventListener('click', async () => {
-    if (!window.confirm(`Delete ${p.name} and all its options? Past orders keep their details. To just hide it, untick “Live on site” instead.`)) return;
+    if (!window.confirm(`Delete ${p.name} and all its options?\n\nPast orders keep their details. To just hide it, untick "Live on site" instead.`)) return;
     const { error } = await db.from('products').delete().eq('id', id);
     if (error) return toast(error.message, true);
     toast('Product deleted'); closeModal(); await refresh();
   });
 }
 
-// ---------- Pricing and settings ----------
-function drawPricing() {
+// ---------- Emails ----------
+let catalog = null, setup = null;
+async function getSetup(force = false) { if (!setup || force) setup = await apiPost('admin-tools', { action: 'status' }).catch((e) => ({ error: e.message })); return setup; }
+async function drawEmails() {
+  V().innerHTML = '<section class="panel"><div class="adm-loading"><span></span>Loading email designs…</div></section>';
+  try { catalog = catalog || await apiPost('admin-tools', { action: 'catalog' }); } catch (e) { V().innerHTML = `<section class="panel"><div class="notice bad">${esc(e.message)}. The email tools need the latest server update.</div></section>`; return; }
+  const st = await getSetup();
+  const dom = st.resend_domain;
+  const card = (t, kind) => `<article class="mail"><div class="frame" data-prev="${t.key}" title="Open preview"><iframe data-key="${t.key}" title="${esc(t.label)} preview" loading="lazy" tabindex="-1"></iframe></div>
+    <div class="body"><b>${esc(t.label)}</b><p>${esc(t.when)}</p><span class="subj">${esc(t.subject)}</span></div>
+    <div class="actions"><button class="btn quiet small" type="button" data-prev="${t.key}">Preview</button><button class="btn quiet small" type="button" data-test="${t.key}">Send me a test</button></div></article>`;
+  const groups = {};
+  catalog.store.forEach((t) => (groups[t.group] = groups[t.group] || []).push(t));
+  V().innerHTML = `
+    <section class="panel">
+      <div class="panel-h"><div><h2>Email setup</h2><p>Every email uses the same EveryPrint design and is sent through Resend.</p></div>
+        <div class="actions"><a class="btn quiet small" href="https://resend.com/emails" target="_blank" rel="noopener">Sent emails log ↗</a><button class="btn small" type="button" id="sync">Copy designs to Resend</button></div></div>
+      <div class="status-list">
+        <div><i class="${dom?.status === 'verified' ? '' : 'no'}">${dom?.status === 'verified' ? '✓' : '!'}</i><div><b>Sending domain everyprint.ca</b><small>${dom ? (dom.status === 'verified' ? 'Verified in Resend. Emails come from @everyprint.ca.' : `Resend says: ${esc(dom.status)}. DNS records can take up to an hour to be seen.`) : 'Not found in Resend yet.'}</small></div></div>
+        <div><i>✓</i><div><b>Order emails come from</b><small>${esc(st.from_orders || '')}. Replies go to ${esc(st.reply_to || '')}.</small></div></div>
+        <div><i>✓</i><div><b>Welcome, messages and account emails come from</b><small>${esc(st.from_hello || '')}</small></div></div>
+        <div><i>✓</i><div><b>Team alerts go to</b><small>${esc(S.settings.admin_email || 'nobody yet')}. Change it in Settings.</small></div></div>
+      </div>
+    </section>
+    ${Object.entries(groups).map(([g, list]) => `<section class="panel"><div class="panel-h"><h2>${esc(g)}</h2></div><div class="mails">${list.map((t) => card(t)).join('')}</div></section>`).join('')}
+    <section class="panel"><div class="panel-h"><div><h2>Account emails</h2><p>Sign up, password and sign in emails are sent by Supabase through Resend, using these same designs.</p></div><a class="btn quiet small" href="https://supabase.com/dashboard/project/nhgxheotxqiaolfzxkvz/auth/templates" target="_blank" rel="noopener">Open in Supabase ↗</a></div>
+      <div class="mails">${catalog.auth.map((t) => card(t)).join('')}</div></section>`;
+  // Fill the small previews
+  const keys = [...catalog.store, ...catalog.auth].map((t) => t.key);
+  const htmls = {};
+  await Promise.all(keys.map(async (k) => { try { const r = await apiPost('admin-tools', { action: 'preview', key: k }); htmls[k] = r.html; const f = $(`iframe[data-key="${k}"]`); if (f) f.srcdoc = r.html; } catch { /* ignore */ } }));
+  $$('[data-prev]', V()).forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.prev, t = [...catalog.store, ...catalog.auth].find((x) => x.key === k);
+    openModal(`${head(esc(t.label), `Subject: ${esc(t.subject)}`, `<button class="btn quiet small" type="button" id="pv-test">Send me a test</button>`)}<iframe class="preview-frame" title="Email preview"></iframe>`, true);
+    $('#modal iframe').srcdoc = htmls[k] || '';
+    $('#pv-test').addEventListener('click', (e) => sendTest(k, e.target));
+  }));
+  $$('[data-test]', V()).forEach((b) => b.addEventListener('click', (e) => sendTest(b.dataset.test, e.target)));
+  $('#sync').addEventListener('click', async (e) => {
+    const b = e.target; b.disabled = true; b.textContent = 'Copying…';
+    try {
+      const r = await apiPost('admin-tools', { action: 'sync-templates' });
+      const bad = r.results.filter((x) => !x.ok);
+      toast(bad.length ? `${r.results.length - bad.length} copied. ${bad.length} failed: ${bad[0].error}` : `All ${r.results.length} designs are now in Resend under Templates.`, !!bad.length);
+    } catch (err) { toast(err.message, true); }
+    b.disabled = false; b.textContent = 'Copy designs to Resend';
+  });
+}
+async function sendTest(key, btn) {
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Sending…';
+  try { const r = await apiPost('admin-tools', { action: 'test', key }); toast(`Test sent to ${r.to}.`); } catch (e) { toast(e.message, true); }
+  btn.disabled = false; btn.textContent = t;
+}
+
+// ---------- Settings ----------
+async function drawSettings() {
   const s = S.settings;
-  $('#tab-pricing').innerHTML = `
-    <div class="grid cols-2" style="align-items:start">
-      <div class="card form">
-        <h3 style="margin:0">Store settings</h3>
+  const team = S.people.filter((p) => p.is_admin);
+  V().innerHTML = `
+    <div class="cols-2" style="align-items:start">
+      <section class="panel form">
+        <div class="panel-h" style="margin:0"><h2>Store</h2></div>
         <div class="row">
-          <div><label for="s-markup">Default list markup (%)</label><input id="s-markup" type="number" step="0.5" value="${s.default_markup_pct}"><div class="help">Used for products without their own markup.</div></div>
+          <div><label for="s-markup">Default list markup (%)</label><input id="s-markup" type="number" step="0.5" value="${s.default_markup_pct}"><div class="help">For products without their own markup.</div></div>
           <div><label for="s-min">Minimum markup (%)</label><input id="s-min" type="number" step="0.5" value="${s.min_markup_pct}"><div class="help">Safety floor. No discount goes below this.</div></div>
         </div>
         <div class="row">
-          <div><label for="s-cb">Cashback (%)</label><input id="s-cb" type="number" step="0.1" value="${s.cashback_pct}"></div>
+          <div><label for="s-cb">Account credit (% back)</label><input id="s-cb" type="number" step="0.1" value="${s.cashback_pct}"></div>
+          <div><label for="s-round">Price rounding</label><select id="s-round"><option value="cent" ${s.price_rounding === 'cent' ? 'selected' : ''}>Exact to the cent</option><option value="dollar" ${s.price_rounding === 'dollar' ? 'selected' : ''}>Round up to the dollar</option><option value="99" ${s.price_rounding === '99' ? 'selected' : ''}>Round to .99</option></select></div>
+        </div>
+        <div class="row">
           <div><label for="s-ship">Shipping in Ontario ($)</label><input id="s-ship" type="number" step="0.01" value="${s.shipping_flat}"><div class="help">0 shows as free shipping.</div></div>
+          <div><label for="s-ship-out">Shipping outside Ontario ($ per order)</label><input id="s-ship-out" type="number" step="0.01" value="${s.shipping_outside_on ?? 25}"></div>
         </div>
-        <div class="row">
-          <div><label for="s-ship-out">Shipping outside Ontario, per order ($)</label><input id="s-ship-out" type="number" step="0.01" value="${s.shipping_outside_on ?? 25}"><div class="help">One flat fee for any order shipping to another province.</div></div>
-          <div></div>
-        </div>
-        <div class="row">
-          <div><label for="s-round">Price rounding</label><select id="s-round">
-            <option value="cent" ${s.price_rounding === 'cent' ? 'selected' : ''}>Exact to the cent</option>
-            <option value="dollar" ${s.price_rounding === 'dollar' ? 'selected' : ''}>Round up to the dollar</option>
-            <option value="99" ${s.price_rounding === '99' ? 'selected' : ''}>Round to .99</option></select></div>
-          <div><label for="s-email">Email for new order alerts</label><input id="s-email" type="email" value="${esc(s.admin_email || '')}"></div>
-        </div>
-        <button class="btn" id="s-save" style="justify-self:start">Save settings</button>
-      </div>
-      <div class="card">
-        <h3>Pricing tiers</h3>
-        <p class="small muted">A tier is a % off the list price. New accounts start on the first tier named “Standard”.</p>
-        <div class="table-wrap"><table><thead><tr><th>Name</th><th>% off list</th><th>Agents</th><th></th></tr></thead><tbody>
-          ${S.tiers.map((t) => `<tr><td><input type="text" data-tn="${t.id}" value="${esc(t.name)}" style="min-height:38px"></td><td><input type="number" step="0.5" min="0" max="90" data-td="${t.id}" value="${t.discount_pct}" style="width:100px;min-height:38px"></td><td>${S.agents.filter((a) => a.tier_id === t.id).length}</td><td><button class="btn secondary small" data-tdel="${t.id}" aria-label="Delete tier">✕</button></td></tr>`).join('')}
-        </tbody></table></div>
-        <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="btn small" id="t-save">Save tiers</button><button class="btn secondary small" id="t-add">Add tier</button></div>
+        <div><label for="s-email">Team alert email</label><input id="s-email" type="email" value="${esc(s.admin_email || '')}"><div class="help">New paid orders and every message from the site are emailed here.</div></div>
+        <button class="btn" id="s-save" type="button" style="justify-self:start">Save settings</button>
+      </section>
+      <div style="display:grid;gap:24px">
+        <section class="panel"><div class="panel-h"><h2>Setup check</h2><button class="btn quiet small" type="button" id="re-check">Check again</button></div><div class="status-list" id="setup"><div class="adm-loading"><span></span>Checking…</div></div></section>
+        <section class="panel"><div class="panel-h"><div><h2>Team</h2><p>${ME.is_super_admin ? 'Open a person in Customers to give or remove admin access.' : 'Only a super admin can change who has access.'}</p></div></div>
+          <div class="feed">${team.map((p) => `<div class="frow" role="button" tabindex="0" data-c="${p.id}">${avatar(p.full_name, p.email)}<div><b>${esc(personName(p))}</b><small>${esc(p.email)}</small></div><span class="ago">${p.is_super_admin ? 'Super admin' : 'Admin'}</span></div>`).join('')}</div></section>
       </div>
     </div>
-    <div class="card" style="margin-top:24px">
-      <h3>Markup calculator</h3>
-      <p class="small muted">Type a SinaLite cost to see what each tier pays, your profit and the cashback.</p>
-      <div class="row form" style="grid-template-columns:repeat(2,minmax(0,200px))"><div><label for="calc-cost">SinaLite cost ($)</label><input id="calc-cost" type="number" step="0.01" value="50"></div><div><label for="calc-mk">Markup (%)</label><input id="calc-mk" type="number" step="0.5" value="${s.default_markup_pct}"></div></div>
-      <div class="table-wrap" style="margin-top:12px" id="calc-out"></div>
-    </div>`;
+    <section class="panel">
+      <div class="panel-h"><div><h2>Pricing tiers</h2><p>A tier is a % off the list price. New accounts start on "Standard".</p></div></div>
+      <div class="tw"><table class="t cards"><thead><tr><th>Name</th><th>% off list</th><th class="num">Customers</th><th></th></tr></thead><tbody>
+        ${S.tiers.map((t) => `<tr><td class="lead"><input type="text" data-tn="${t.id}" value="${esc(t.name)}" aria-label="Tier name"></td><td data-l="% off"><input type="number" step="0.5" min="0" max="90" data-td="${t.id}" value="${t.discount_pct}" style="max-width:110px" aria-label="Discount"></td><td data-l="Customers" class="num">${S.people.filter((a) => a.tier_id === t.id).length}</td><td style="justify-content:flex-end"><button class="btn quiet small" type="button" data-tdel="${t.id}" aria-label="Delete tier">✕</button></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="actions" style="margin-top:12px"><button class="btn small" id="t-save" type="button">Save tiers</button><button class="btn quiet small" id="t-add" type="button">Add tier</button></div>
+    </section>
+    <section class="panel">
+      <div class="panel-h"><div><h2>Price calculator</h2><p>Type a print cost to see what each tier pays and what you keep.</p></div></div>
+      <div class="form" style="grid-template-columns:repeat(2,minmax(0,200px));display:grid;gap:16px"><div><label for="calc-cost">Print cost ($)</label><input id="calc-cost" type="number" step="0.01" value="50"></div><div><label for="calc-mk">Markup (%)</label><input id="calc-mk" type="number" step="0.5" value="${s.default_markup_pct}"></div></div>
+      <div class="tw" style="margin-top:12px" id="calc-out"></div>
+    </section>`;
+  bindGo(V());
 
   const calc = () => {
     const cost = Number($('#calc-cost').value) || 0, mk = $('#calc-mk').value;
-    const rowsHtml = [{ name: 'List price', discount_pct: 0 }, ...S.tiers].map((t) => {
-      const price = priceFor(cost, mk, { discount: Number(t.discount_pct) });
-      const cb = price * Number(S.settings.cashback_pct) / 100;
-      return `<tr><td>${esc(t.name)}${t.id ? ` (${+t.discount_pct}% off)` : ''}</td><td class="num">${money(price)}</td><td class="num">${money(cb)}</td><td class="num" style="color:var(--ok)">${money(price - cost - cb)}</td><td class="num">${price ? Math.round(((price - cost - cb) / price) * 100) : 0}%</td></tr>`;
-    }).join('');
-    $('#calc-out').innerHTML = `<table><thead><tr><th>Who</th><th class="num">They pay</th><th class="num">Cashback</th><th class="num">Your profit</th><th class="num">Margin</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    $('#calc-out').innerHTML = `<table class="t"><thead><tr><th>Who</th><th class="num">They pay</th><th class="num">Their credit</th><th class="num">You keep</th><th class="num">Margin</th></tr></thead><tbody>${[{ name: 'List price', discount_pct: 0 }, ...S.tiers.filter((t) => Number(t.discount_pct) > 0)].map((t) => {
+      const price = priceFor(cost, mk, { discount: Number(t.discount_pct) }); const cb = price * Number(S.settings.cashback_pct) / 100;
+      return `<tr><td>${esc(t.name)}${t.id ? ` (${+t.discount_pct}% off)` : ''}</td><td class="num">${money(price)}</td><td class="num">${money(cb)}</td><td class="num" style="color:var(--ok);font-weight:700">${money(price - cost - cb)}</td><td class="num">${price ? Math.round(((price - cost - cb) / price) * 100) : 0}%</td></tr>`;
+    }).join('')}</tbody></table>`;
   };
   $('#calc-cost').addEventListener('input', calc); $('#calc-mk').addEventListener('input', calc); calc();
 
   $('#s-save').addEventListener('click', async () => {
-    const { error } = await db.from('settings').update({
-      default_markup_pct: Number($('#s-markup').value), min_markup_pct: Number($('#s-min').value), cashback_pct: Number($('#s-cb').value),
-      shipping_flat: Number($('#s-ship').value) || 0, shipping_outside_on: Number($('#s-ship-out').value) || 0, price_rounding: $('#s-round').value, admin_email: $('#s-email').value.trim() || null, updated_at: new Date().toISOString(),
-    }).eq('id', 1);
+    const { error } = await db.from('settings').update({ default_markup_pct: Number($('#s-markup').value), min_markup_pct: Number($('#s-min').value), cashback_pct: Number($('#s-cb').value), shipping_flat: Number($('#s-ship').value) || 0, shipping_outside_on: Number($('#s-ship-out').value) || 0, price_rounding: $('#s-round').value, admin_email: $('#s-email').value.trim() || null, updated_at: new Date().toISOString() }).eq('id', 1);
     if (error) return toast(error.message, true);
     toast('Settings saved'); await refresh();
   });
   $('#t-save').addEventListener('click', async () => {
     for (const t of S.tiers) {
       const name = $(`[data-tn="${t.id}"]`).value.trim(), d = Number($(`[data-td="${t.id}"]`).value);
-      if (name !== t.name || d !== Number(t.discount_pct)) {
-        const { error } = await db.from('pricing_tiers').update({ name, discount_pct: d }).eq('id', t.id);
-        if (error) return toast(error.message, true);
-      }
+      if (name !== t.name || d !== Number(t.discount_pct)) { const { error } = await db.from('pricing_tiers').update({ name, discount_pct: d }).eq('id', t.id); if (error) return toast(error.message, true); }
     }
     toast('Tiers saved'); await refresh();
   });
-  $('#t-add').addEventListener('click', async () => {
-    const { error } = await db.from('pricing_tiers').insert({ name: `New tier ${S.tiers.length + 1}`, discount_pct: 0 });
-    if (error) return toast(error.message, true);
-    await refresh();
-  });
+  $('#t-add').addEventListener('click', async () => { const { error } = await db.from('pricing_tiers').insert({ name: `New tier ${S.tiers.length + 1}`, discount_pct: 0 }); if (error) return toast(error.message, true); await refresh(); });
   $$('[data-tdel]').forEach((b) => b.addEventListener('click', async () => {
-    const n = S.agents.filter((a) => a.tier_id === b.dataset.tdel).length;
-    if (!window.confirm(n ? `${n} accounts use this tier. They will pay list price until you move them. Delete it?` : 'Delete this tier?')) return;
+    const n = S.people.filter((a) => a.tier_id === b.dataset.tdel).length;
+    if (!window.confirm(n ? `${n} customers use this tier. They will pay list price until you move them. Delete it?` : 'Delete this tier?')) return;
     const { error } = await db.from('pricing_tiers').delete().eq('id', b.dataset.tdel);
     if (error) return toast(error.message, true);
     await refresh();
   }));
+
+  const paint = (st) => {
+    if (!$('#setup')) return;
+    if (st.error) { $('#setup').innerHTML = `<div><i class="no">!</i><div><b>Could not check</b><small>${esc(st.error)}</small></div></div>`; return; }
+    const row = (ok, title, sub) => `<div><i class="${ok ? '' : 'no'}">${ok ? '✓' : '!'}</i><div><b>${title}</b><small>${sub}</small></div></div>`;
+    $('#setup').innerHTML =
+      row(st.stripe, 'Card payments (Stripe)', st.stripe ? (st.stripe_live ? 'Live mode. Real payments are on.' : 'Test mode. Switch to the live key before launch.') : 'No Stripe key yet. Checkout shows a friendly "email us" message.') +
+      row(st.stripe_webhook, 'Stripe webhook', st.stripe_webhook ? 'Orders are marked paid even if a customer closes the tab.' : 'Add the webhook signing secret so no paid order is missed.') +
+      row(st.resend_domain?.status === 'verified', 'Email sending (Resend)', st.resend_domain ? `everyprint.ca is ${esc(st.resend_domain.status)}.` : st.resend ? 'Key is set, but everyprint.ca is not in Resend yet.' : 'No Resend key yet.') +
+      row(st.anthropic, 'Zoe, the AI assistant', st.anthropic ? 'Answering questions on every page.' : 'Needs ANTHROPIC_API_KEY in Supabase secrets. Until then she points people to the phone and email.');
+  };
+  paint(await getSetup());
+  $('#re-check').addEventListener('click', async () => paint(await getSetup(true)));
 }
 
-try { await load(); show('dash'); }
-catch (e) { $('#gate').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
+// ---------- Start ----------
+try {
+  await load();
+  $('#gate').innerHTML = '';
+  $('#view').hidden = false;
+  const h = location.hash.slice(1);
+  go(VIEWS[h] ? h : 'dash', { push: false });
+  window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (VIEWS[t] && t !== current) go(t, { push: false }); });
+} catch (e) {
+  $('#gate').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
+}

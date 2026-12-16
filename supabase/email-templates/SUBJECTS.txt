@@ -1,5 +1,6 @@
-confirm-signup: Confirm your email for Realty Print Group
-reset-password: Reset your Realty Print Group password
-magic-link: Your Realty Print Group sign in link
-change-email: Confirm your new email for Realty Print Group
-invite: You are invited to Realty Print Group
+confirm-signup: Confirm your email for EveryPrint
+reset-password: Reset your EveryPrint password
+magic-link: Your EveryPrint sign in link
+change-email: Confirm your email for EveryPrint
+invite: You are invited to EveryPrint
+reauthentication: Your EveryPrint verification code
