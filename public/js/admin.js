@@ -864,7 +864,7 @@ async function drawEmails() {
       <div class="panel-h"><div><h2>Email setup</h2><p>Every email uses the same EveryPrint design and is sent through Resend.</p></div>
         <div class="actions"><a class="btn quiet small" href="https://resend.com/emails" target="_blank" rel="noopener">Sent emails log ↗</a><button class="btn small" type="button" id="sync">Copy designs to Resend</button></div></div>
       <div class="status-list">
-        <div><i class="${dom?.status === 'verified' ? '' : 'no'}">${dom?.status === 'verified' ? '✓' : '!'}</i><div><b>Sending domain everyprint.ca</b><small>${dom ? (dom.status === 'verified' ? 'Verified in Resend. Emails come from @everyprint.ca.' : `Resend says: ${esc(dom.status)}. DNS records can take up to an hour to be seen.`) : 'Not found in Resend yet.'}</small></div></div>
+        <div><i class="${['verified', 'unchecked'].includes(dom?.status) ? '' : 'no'}">${['verified', 'unchecked'].includes(dom?.status) ? '✓' : '!'}</i><div><b>Sending domain everyprint.ca</b><small>${dom ? (dom.status === 'verified' ? 'Verified in Resend. Emails come from @everyprint.ca.' : dom.status === 'unchecked' ? 'Sending key is set. Open Resend to see the domain status.' : `Resend says: ${esc(dom.status)}. DNS records can take up to an hour to be seen.`) : 'Not found in Resend yet.'}</small></div></div>
         <div><i>✓</i><div><b>Order emails come from</b><small>${esc(st.from_orders || '')}. Replies go to ${esc(st.reply_to || '')}.</small></div></div>
         <div><i>✓</i><div><b>Welcome, messages and account emails come from</b><small>${esc(st.from_hello || '')}</small></div></div>
         <div><i>✓</i><div><b>Team alerts go to</b><small>${esc(S.settings.admin_email || 'nobody yet')}. Change it in Settings.</small></div></div>
@@ -980,7 +980,7 @@ async function drawSettings() {
     $('#setup').innerHTML =
       row(st.stripe, 'Card payments (Stripe)', st.stripe ? (st.stripe_live ? 'Live mode. Real payments are on.' : 'Test mode. Switch to the live key before launch.') : 'No Stripe key yet. Checkout shows a friendly "email us" message.') +
       row(st.stripe_webhook, 'Stripe webhook', st.stripe_webhook ? 'Orders are marked paid even if a customer closes the tab.' : 'Add the webhook signing secret so no paid order is missed.') +
-      row(st.resend_domain?.status === 'verified', 'Email sending (Resend)', st.resend_domain ? `everyprint.ca is ${esc(st.resend_domain.status)}.` : st.resend ? 'Key is set, but everyprint.ca is not in Resend yet.' : 'No Resend key yet.') +
+      row(['verified', 'unchecked'].includes(st.resend_domain?.status), 'Email sending (Resend)', st.resend_domain ? (st.resend_domain.status === 'unchecked' ? 'Sending key is set for everyprint.ca.' : `everyprint.ca is ${esc(st.resend_domain.status)}.`) : st.resend ? 'Key is set, but everyprint.ca is not in Resend yet.' : 'No Resend key yet.') +
       row(st.anthropic, 'Zoe, the AI assistant', st.anthropic ? 'Answering questions on every page.' : 'Needs ANTHROPIC_API_KEY in Supabase secrets. Until then she points people to the phone and email.');
   };
   paint(await getSetup());

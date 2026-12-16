@@ -5,9 +5,11 @@ import { CATALOG, AUTH_EMAILS, welcomeEmail } from './emails.ts';
 
 const RESEND = 'https://api.resend.com';
 
+// Sending uses RESEND_API_KEY (sending access, everyprint.ca only). Reading domains and managing
+// templates needs a Full access key, kept separately as RESEND_ADMIN_KEY so the sending key stays narrow.
 async function resend(path: string, method = 'GET', body?: unknown) {
-  const key = Deno.env.get('RESEND_API_KEY');
-  if (!key) throw new Error('RESEND_API_KEY is not set');
+  const key = Deno.env.get('RESEND_ADMIN_KEY') || Deno.env.get('RESEND_API_KEY');
+  if (!key) throw new Error('No Resend key is set');
   const res = await fetch(RESEND + path, { method, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
@@ -29,12 +31,14 @@ export default async (req: Request): Promise<Response> => {
         // deno-lint-ignore no-explicit-any
         const d = (r.data?.data || []).find((x: any) => x.name === 'everyprint.ca');
         if (d) domain = { name: d.name, status: d.status };
+        else if (!r.ok) domain = { name: 'everyprint.ca', status: 'unchecked' }; // sending only key cannot list domains
       } catch { /* no key */ }
       return json({
         stripe: !!Deno.env.get('STRIPE_SECRET_KEY'),
         stripe_live: (Deno.env.get('STRIPE_SECRET_KEY') || '').startsWith('sk_live'),
         stripe_webhook: !!Deno.env.get('STRIPE_WEBHOOK_SECRET'),
         resend: !!Deno.env.get('RESEND_API_KEY'),
+        resend_admin: !!Deno.env.get('RESEND_ADMIN_KEY'),
         resend_domain: domain,
         anthropic: !!Deno.env.get('ANTHROPIC_API_KEY'),
         from_orders: NOTIFY_FROM, from_hello: HELLO_FROM, reply_to: CONTACT_EMAIL,
@@ -87,6 +91,8 @@ export default async (req: Request): Promise<Response> => {
         ...Object.entries(CATALOG).map(([k, t]) => ({ alias: `everyprint-${k.replace(/_/g, '-')}`, name: `EveryPrint: ${t.label}`, ...t.render(), from: k.startsWith('order') ? NOTIFY_FROM : HELLO_FROM })),
         ...Object.entries(AUTH_EMAILS).map(([k, t]) => ({ alias: `everyprint-account-${k.replace(/_/g, '-')}`, name: `EveryPrint account: ${t.label}`, subject: t.subject, html: t.html, from: HELLO_FROM })),
       ];
+      const probe = await resend('/templates?limit=1');
+      if (probe.status === 401 || probe.status === 403) return json({ error: 'Copying designs into Resend needs a Full access Resend key saved in Supabase as RESEND_ADMIN_KEY. Sending emails works without it.' }, 400);
       const results = [];
       for (const t of all) {
         try {
