@@ -1,0 +1,4 @@
+-- Applied to production on 2026-12-16 as migration "manual_orders_profit_split".
+-- manual_orders table (admin only), partner_split + hst_pct on settings,
+-- trigger manual_order_calc (same math as the spreadsheet) and
+-- trigger manual_order_credit (cashback becomes account credit when linked to an account).

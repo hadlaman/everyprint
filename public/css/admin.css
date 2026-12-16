@@ -212,7 +212,7 @@ button.kpi:hover { border-color: var(--deep); transform: translateY(-1px); }
   .kpi { padding: 14px; } .kpi .v { font-size: 23px; }
   .quick { grid-template-columns: minmax(0, 1fr); }
   .adm .form .row { grid-template-columns: minmax(0, 1fr); }
-  .adm .modal-back { padding: 0; align-items: stretch; }
+  .adm .modal-back { padding: 0; align-items: flex-start; }
   .adm .modal { border-radius: 0; min-height: 100%; padding: 18px 16px 40px; max-width: none !important; }
   /* Tables become cards */
   .t.cards thead { display: none; }
@@ -230,3 +230,21 @@ button.kpi:hover { border-color: var(--deep); transform: translateY(-1px); }
   .steps small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .adm-side, .adm-scrim { transition: none; } }
+
+/* Profit split */
+.monthpick { display: flex; align-items: center; gap: 8px; }
+.monthpick b { font-size: 17px; min-width: 150px; text-align: center; }
+.monthpick .btn[disabled] { opacity: .35; pointer-events: none; }
+.split-cards { margin-bottom: 0; }
+.split-cards .kpi { background: var(--mist); border-color: transparent; }
+.kv > span { color: var(--muted); }
+.kv > b { text-align: right; font-weight: 700; }
+#mo-sum .kv > span:nth-of-type(n+7), #mo-sum .kv > b:nth-of-type(n+7) { font-size: 13.5px; }
+#mo-sum .kv > span:nth-of-type(6), #mo-sum .kv > b:nth-of-type(6) { padding-bottom: 8px; border-bottom: 1px solid var(--line, #e3e7ef); }
+input[readonly] { background: var(--mist); color: var(--ink); }
+.t tr.tot td { border-top: 2px solid var(--ink); background: var(--mist); }
+.t tr.sel td { background: var(--ice, #eef3ff); }
+@media (max-width: 860px) {
+  .monthpick b { min-width: 0; }
+  .t.cards tr.tot td.lead:empty, .t.cards tr.tot td:not([data-l]):not(.lead) { display: none; }
+}

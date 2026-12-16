@@ -20,13 +20,14 @@ const I = {
   reps: '<path d="M8 12l3 3 6-6"/><path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0z"/>',
   products: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
   emails: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  split: '<path d="M21 12A9 9 0 1112 3v9z"/><path d="M15.5 3.7A9 9 0 0120.3 8.5H15.5z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
-const NAV = [['dash', 'Overview'], ['orders', 'Orders'], ['customers', 'Customers'], ['messages', 'Messages'], null, ['reps', 'Sales reps'], ['products', 'Products'], ['emails', 'Emails'], ['settings', 'Settings']];
+const NAV = [['dash', 'Overview'], ['orders', 'Orders'], ['customers', 'Customers'], ['messages', 'Messages'], ['split', 'Profit split'], null, ['reps', 'Sales reps'], ['products', 'Products'], ['emails', 'Emails'], ['settings', 'Settings']];
 
 // ---------- Helpers ----------
-const S = { settings: null, tiers: [], products: [], people: [], orders: [], messages: [], balance: {}, costs: {}, comm: [] };
+const S = { settings: null, tiers: [], products: [], people: [], orders: [], messages: [], manual: [], balance: {}, costs: {}, comm: [] };
 const LIVE = ['paid', 'sent_to_sinalite', 'shipped'];
 const sales = (o) => Number(o.subtotal) - Number(o.credit_used);
 const orderCost = (o) => o.order_items.reduce((t, i) => t + (S.costs[i.id] || 0), 0);
@@ -74,7 +75,7 @@ function priceFor(cost, productMarkup, { discount = 0, special = null } = {}) {
 
 // ---------- Data ----------
 async function load() {
-  const [st, tiers, products, people, orders, ledger, costs, comm, msgs] = await Promise.all([
+  const [st, tiers, products, people, orders, ledger, costs, comm, msgs, manual] = await Promise.all([
     db.from('settings').select('*').eq('id', 1).single(),
     db.from('pricing_tiers').select('*').order('discount_pct'),
     db.from('products').select('*, product_variants(*)').eq('product_variants.is_custom', false).order('sort').order('name'),
@@ -84,10 +85,11 @@ async function load() {
     db.from('order_item_costs').select('*'),
     db.from('rep_commissions').select('*').order('created_at', { ascending: false }),
     db.from('messages').select('*').order('created_at', { ascending: false }).limit(2000),
+    db.from('manual_orders').select('*').order('order_date', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
   ]);
   for (const r of [st, tiers, products, people, orders, ledger, costs]) if (r.error) throw r.error;
   S.settings = st.data; S.tiers = tiers.data; S.products = products.data; S.people = people.data || []; S.orders = orders.data;
-  S.comm = comm.error ? [] : comm.data; S.messages = msgs.error ? [] : msgs.data;
+  S.comm = comm.error ? [] : comm.data; S.messages = msgs.error ? [] : msgs.data; S.manual = manual.error ? [] : manual.data;
   S.balance = {};
   ledger.data.forEach((l) => (S.balance[l.agent_id] = round2((S.balance[l.agent_id] || 0) + Number(l.amount))));
   S.costs = Object.fromEntries(costs.data.map((c) => [c.order_item_id, Number(c.cost)]));
@@ -111,7 +113,7 @@ $('#scrim').addEventListener('click', () => menu(false));
 $('#signout').addEventListener('click', async () => { await signOut(); location.href = '/login/'; });
 $('#me').innerHTML = `<i>${esc(initials(ME.full_name || ME.email))}</i><div>${esc(ME.full_name || 'Team member')}<small>${ME.is_super_admin ? 'Super admin' : 'Admin'}</small></div>`;
 
-const VIEWS = { dash: ['Overview', drawDash], orders: ['Orders', drawOrders], customers: ['Customers', drawCustomers], messages: ['Messages', drawMessages], reps: ['Sales reps', drawReps], products: ['Products', drawProducts], emails: ['Emails', drawEmails], settings: ['Settings', drawSettings] };
+const VIEWS = { dash: ['Overview', drawDash], orders: ['Orders', drawOrders], customers: ['Customers', drawCustomers], messages: ['Messages', drawMessages], split: ['Profit split', drawSplit], reps: ['Sales reps', drawReps], products: ['Products', drawProducts], emails: ['Emails', drawEmails], settings: ['Settings', drawSettings] };
 function go(tab, { push = true } = {}) {
   if (!VIEWS[tab]) tab = 'dash';
   current = tab;
@@ -174,7 +176,7 @@ function drawDash() {
   const prev = live.filter((o) => at(o) >= pStart && at(o) <= pSame);
   const mSales = month.reduce((s, o) => s + sales(o), 0), pSales = prev.reduce((s, o) => s + sales(o), 0);
   const delta = pSales > 0 ? Math.round(((mSales - pSales) / pSales) * 100) : null;
-  const profit = mSales - month.reduce((s, o) => s + orderCost(o), 0) - month.reduce((s, o) => s + sales(o) * Number(S.settings.cashback_pct) / 100, 0);
+  const mt = totals(ledger().filter((r) => r.ym === ymOf(now)));
   const toSend = S.orders.filter((o) => o.status === 'paid');
   const msgs = newMessages();
   const stuck = S.orders.filter((o) => o.status === 'sent_to_sinalite' && Date.now() - new Date(o.sent_at || o.paid_at || o.created_at) > 6 * 864e5);
@@ -206,7 +208,7 @@ function drawDash() {
   V().innerHTML = `
     <div class="kpis">
       <div class="kpi"><span class="l"><i class="dot"></i>Sales this month</span><span class="v">${money(mSales)}</span><span class="s">${delta == null ? `${month.length} order${month.length === 1 ? '' : 's'} · before tax and shipping` : `<span class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> vs same days last month`}</span></div>
-      <div class="kpi"><span class="l"><i class="dot g"></i>Profit this month</span><span class="v" style="color:var(--ok)">${money(profit)}</span><span class="s">after print cost and 2% credit</span></div>
+      <button type="button" class="kpi" data-go="split"><span class="l"><i class="dot g"></i>Net profit this month</span><span class="v" style="color:var(--ok)">${money(mt.net)}</span><span class="s">${mt.n} order${mt.n === 1 ? '' : 's'}, website and manual · see the split</span></button>
       <button type="button" class="kpi ${toSend.length ? 'alert' : ''}" data-go="orders" data-f="paid"><span class="l"><i class="dot m"></i>Orders to send</span><span class="v">${toSend.length}</span><span class="s">${toSend.length ? 'Paid and waiting for you' : 'All caught up'}</span></button>
       <button type="button" class="kpi ${msgs.length ? 'alert' : ''}" data-go="messages"><span class="l"><i class="dot m"></i>New messages</span><span class="v">${msgs.length}</span><span class="s">${msgs.length ? 'Quotes, chats and contact forms' : 'Inbox zero'}</span></button>
     </div>
@@ -593,6 +595,208 @@ function openMessage(id) {
   };
   $('#m-done')?.addEventListener('click', async () => { await mark(!x.handled_at); toast(x.handled_at ? 'Marked as answered' : 'Moved back to new'); closeModal(); });
   $('#m-reply').addEventListener('click', () => { if (!x.handled_at && x.form !== 'tips') setTimeout(() => mark(true), 400); });
+}
+
+// ---------- Profit split ----------
+// Every live order, website and manual, in one place: what came in, what it cost, the cashback given,
+// the net profit, and each partner's share so you know what to invoice each month.
+const MANUAL_ST = { quote: ['Quote', ''], ordered: ['Ordered', 'warn'], in_production: ['In production', 'warn'], delivered: ['Delivered', 'ok'], paid: ['Paid', 'ok'], cancelled: ['Cancelled', 'bad'] };
+const MANUAL_LIVE = (r) => !['quote', 'cancelled'].includes(r.status);
+const REFERRERS = ['Bashar', 'Lori', 'Stephanie', 'EveryPrint website', 'Other'];
+const partners = () => (Array.isArray(S.settings.partner_split) && S.settings.partner_split.length ? S.settings.partner_split : [{ name: 'EveryPrint Inc.', pct: 20 }, { name: 'Lori', pct: 20 }, { name: 'Stephanie', pct: 20 }, { name: 'Bashar / HADLAMAN Inc.', pct: 40 }]);
+const shareOf = (net, p) => round2(net * Number(p.pct) / 100);
+const ymOf = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
+const monthName = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
+const shiftYm = (ym, n) => ymOf(new Date(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1));
+const repCut = (id) => round2(S.comm.filter((c) => c.order_id === id && c.kind !== 'payout').reduce((t, c) => t + Number(c.amount), 0));
+
+// One row shape for both kinds of order
+function ledger() {
+  const web = S.orders.filter((o) => LIVE.includes(o.status)).map((o) => {
+    const price = round2(sales(o)), cost = round2(orderCost(o)), cb = round2(Number(o.cashback_earned) || 0), rep = repCut(o.id);
+    const c = custOf(o);
+    return { src: 'web', id: o.id, ym: ymOf(o.paid_at || o.created_at), day: (o.paid_at || o.created_at), ref: `#${o.order_number}`, customer: o.ship_name || personName(c), company: o.ship_company || '', what: o.order_items.map((i) => i.product_name).join(', '), referred: c?.referred_by ? repName(c.referred_by) : 'EveryPrint website', status: STATUS[o.status]?.[0] || o.status, cost, price, gross: round2(price - cost), cashback: cb, rep, net: round2(price - cost - cb - rep) };
+  });
+  const man = S.manual.filter(MANUAL_LIVE).map((r) => ({ src: 'manual', id: r.id, ym: r.order_date.slice(0, 7), day: r.order_date + 'T12:00:00', ref: r.ref, customer: r.customer_name, company: r.company || '', what: r.description || '', referred: r.referred_by || '', status: MANUAL_ST[r.status]?.[0] || r.status, cost: round2(Number(r.sinalite_cost) + Number(r.other_cost)), price: Number(r.client_price), gross: Number(r.gross_profit), cashback: Number(r.cashback_amount), rep: 0, net: Number(r.net_profit) }));
+  return [...web, ...man].sort((a, b) => new Date(b.day) - new Date(a.day));
+}
+function totals(rows) {
+  const t = rows.reduce((a, r) => ({ n: a.n + 1, price: a.price + r.price, cost: a.cost + r.cost, gross: a.gross + r.gross, cashback: a.cashback + r.cashback, rep: a.rep + r.rep, net: a.net + r.net }), { n: 0, price: 0, cost: 0, gross: 0, cashback: 0, rep: 0, net: 0 });
+  for (const k of Object.keys(t)) if (k !== 'n') t[k] = round2(t[k]);
+  t.margin = t.price > 0 ? Math.round((t.net / t.price) * 100) : 0;
+  return t;
+}
+
+let splitYm = ymOf(new Date());
+function drawSplit() {
+  const all = ledger();
+  const rows = all.filter((r) => r.ym === splitYm);
+  const t = totals(rows), prev = totals(all.filter((r) => r.ym === shiftYm(splitYm, -1)));
+  const P = partners();
+  const bashar = totals(rows.filter((r) => /bashar/i.test(r.referred)));
+  const quotes = S.manual.filter((r) => r.status === 'quote');
+  const delta = prev.net > 0 ? Math.round(((t.net - prev.net) / prev.net) * 100) : null;
+  const months = [...Array(12)].map((_, i) => shiftYm(ymOf(new Date()), -i));
+  const first = all.length ? all[all.length - 1].ym : ymOf(new Date());
+  const hist = months.filter((ym) => ym >= first || ym === splitYm).map((ym) => ({ ym, ...totals(all.filter((r) => r.ym === ym)) }));
+  const isNow = splitYm === ymOf(new Date());
+  const pctSum = P.reduce((s, p) => s + Number(p.pct), 0);
+
+  V().innerHTML = `
+    <div class="toolbar" style="margin-bottom:16px">
+      <div class="monthpick"><button class="btn quiet small" type="button" id="sp-prev" aria-label="Previous month">‹</button><b>${monthName(splitYm)}</b><button class="btn quiet small" type="button" id="sp-next" aria-label="Next month" ${isNow ? 'disabled' : ''}>›</button></div>
+      <div class="grow"></div>
+      <button class="btn quiet small" type="button" id="sp-csv">Export month</button>
+      <button class="btn small" type="button" id="sp-add">Add manual order</button>
+    </div>
+    ${pctSum !== 100 ? `<div class="notice bad" style="margin-bottom:16px">The partner shares add up to ${pctSum}%, not 100%. Fix them under Split settings below.</div>` : ''}
+    <div class="kpis">
+      <div class="kpi"><span class="l"><i class="dot"></i>Sales</span><span class="v">${money(t.price)}</span><span class="s">${t.n} order${t.n === 1 ? '' : 's'} · before HST and shipping</span></div>
+      <div class="kpi"><span class="l">Print and other costs</span><span class="v">${money(t.cost)}</span><span class="s">SinaLite, shipping and extras</span></div>
+      <div class="kpi"><span class="l"><i class="dot g"></i>Net profit</span><span class="v" style="color:var(--ok)">${money(t.net)}</span><span class="s">${t.margin}% margin${delta == null ? '' : ` · <span class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> vs last month`}</span></div>
+      <div class="kpi"><span class="l"><i class="dot m"></i>Cashback given</span><span class="v">${money(t.cashback)}</span><span class="s">${t.rep ? `plus ${money(t.rep)} rep commission` : 'credit back to customer accounts'}</span></div>
+    </div>
+    <section class="panel">
+      <div class="panel-h"><div><h2>Who gets what for ${monthName(splitYm)}</h2><p>Net profit split by partner. These are the amounts to invoice for the month.</p></div></div>
+      <div class="kpis split-cards">${P.map((p) => `<div class="kpi"><span class="l">${esc(p.name)} · ${+p.pct}%</span><span class="v">${money(shareOf(t.net, p))}</span><span class="s">${money(t.net)} × ${+p.pct}%</span></div>`).join('')}</div>
+      <p class="small muted" style="margin:12px 0 0">Referred by Bashar this month: <b>${bashar.n} order${bashar.n === 1 ? '' : 's'}</b>, ${money(bashar.price)} in sales, ${money(bashar.net)} net profit.${quotes.length ? ` · ${quotes.length} open quote${quotes.length === 1 ? '' : 's'} not counted yet.` : ''}</p>
+    </section>
+    <section class="panel">
+      <div class="panel-h"><div><h2>Orders in ${monthName(splitYm)}</h2><p>Website orders come in on their own. Add phone, email and walk in orders with "Add manual order".</p></div></div>
+      ${rows.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Order</th><th>Customer</th><th>Referred by</th><th class="num">Cost</th><th class="num">Client price</th><th class="num">Cashback</th><th class="num">Net profit</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr class="click" tabindex="0" ${r.src === 'web' ? `data-o="${r.id}"` : `data-mo="${r.id}"`}>
+          <td class="lead"><b>${esc(r.ref)}</b> ${pill(r.src === 'web' ? 'Website' : 'Manual', r.src === 'web' ? '' : 'ok')}<span class="sub">${date(r.day)} · ${esc(r.status)}${r.what ? ' · ' + esc(r.what.slice(0, 60)) : ''}</span></td>
+          <td data-l="Customer"><span><b>${esc(r.customer)}</b><span class="sub">${esc(r.company)}</span></span></td>
+          <td data-l="Referred by">${esc(r.referred || '')}</td>
+          <td data-l="Cost" class="num">${money(r.cost)}</td><td data-l="Client price" class="num">${money(r.price)}</td>
+          <td data-l="Cashback" class="num">${r.cashback ? money(r.cashback) : ''}</td>
+          <td data-l="Net profit" class="num" style="font-weight:800;color:var(--ok)">${money(r.net)}</td></tr>`).join('')}
+        <tr class="tot"><td class="lead"><b>Total</b></td><td></td><td></td><td data-l="Cost" class="num"><b>${money(t.cost)}</b></td><td data-l="Client price" class="num"><b>${money(t.price)}</b></td><td data-l="Cashback" class="num"><b>${money(t.cashback)}</b></td><td data-l="Net profit" class="num"><b>${money(t.net)}</b></td></tr>
+      </tbody></table></div>` : empty('No orders this month yet', '<br>Website orders show up here once paid. Add your manual orders with the button above.')}
+    </section>
+    ${quotes.length ? `<section class="panel"><div class="panel-h"><div><h2>Open quotes</h2><p>Not counted in profit until you change the status to Ordered.</p></div></div><div class="feed">${quotes.map((r) => `<div class="frow" role="button" tabindex="0" data-mo="${r.id}">${avatar(r.customer_name, r.email)}<div><b>${esc(r.ref)} · ${esc(r.customer_name)}</b><small>${esc(r.description || '')} · ${money(r.client_price)}</small></div><span class="ago">${date(r.order_date + 'T12:00:00')}</span></div>`).join('')}</div></section>` : ''}
+    <section class="panel">
+      <div class="panel-h"><div><h2>Month by month</h2><p>The health of the company at a glance. Tap a month to open it.</p></div></div>
+      <div class="tw"><table class="t cards"><thead><tr><th>Month</th><th class="num">Orders</th><th class="num">Sales</th><th class="num">Net profit</th><th class="num">Margin</th>${P.map((p) => `<th class="num">${esc(p.name.split(' /')[0])}</th>`).join('')}</tr></thead><tbody>
+        ${hist.map((h) => `<tr class="click ${h.ym === splitYm ? 'sel' : ''}" tabindex="0" data-ym="${h.ym}"><td class="lead"><b>${monthName(h.ym)}</b></td><td data-l="Orders" class="num">${h.n}</td><td data-l="Sales" class="num">${money(h.price)}</td><td data-l="Net profit" class="num" style="color:var(--ok);font-weight:700">${money(h.net)}</td><td data-l="Margin" class="num">${h.n ? h.margin + '%' : ''}</td>${P.map((p) => `<td data-l="${esc(p.name)}" class="num">${money(shareOf(h.net, p))}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
+    </section>
+    <section class="panel form">
+      <div class="panel-h" style="margin:0"><div><h2>Split settings</h2><p>${ME.is_super_admin ? 'Shares must add up to 100%. Changes apply to every month shown here.' : 'Only a super admin can change the split.'}</p></div></div>
+      <div class="split-set">${P.map((p, i) => `<div class="row"><div><label for="ps-n${i}">Partner</label><input id="ps-n${i}" type="text" value="${esc(p.name)}" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label for="ps-p${i}">Share of net profit (%)</label><input id="ps-p${i}" type="number" step="0.5" min="0" max="100" value="${+p.pct}" ${ME.is_super_admin ? '' : 'disabled'}></div></div>`).join('')}</div>
+      <div class="row"><div><label for="ps-hst">HST on manual orders (%)</label><input id="ps-hst" type="number" step="0.5" value="${+(S.settings.hst_pct ?? 13)}" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label>Default markup on cost</label><input type="text" value="${+S.settings.default_markup_pct}% (change it in Settings)" disabled></div></div>
+      ${ME.is_super_admin ? '<button class="btn" id="ps-save" type="button" style="justify-self:start">Save split</button>' : ''}
+    </section>`;
+  bindGo(V());
+  $$('[data-mo]', V()).forEach((r) => { r.addEventListener('click', () => openManual(r.dataset.mo)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openManual(r.dataset.mo); }); });
+  $$('tr[data-o]', V()).forEach((r) => r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }));
+  $$('tr[data-ym]', V()).forEach((r) => { const f = () => { splitYm = r.dataset.ym; drawSplit(); }; r.addEventListener('click', f); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') f(); }); });
+  $('#sp-prev').addEventListener('click', () => { splitYm = shiftYm(splitYm, -1); drawSplit(); });
+  $('#sp-next').addEventListener('click', () => { if (!isNow) { splitYm = shiftYm(splitYm, 1); drawSplit(); } });
+  $('#sp-add').addEventListener('click', () => openManual(null));
+  $('#sp-csv').addEventListener('click', () => csv(`everyprint-profit-${splitYm}`, [
+    ['Order', 'Source', 'Date', 'Status', 'Customer', 'Company', 'What', 'Referred by', 'Cost', 'Client price', 'Gross profit', 'Cashback', 'Rep commission', 'Net profit', ...P.map((p) => `${p.name} ${+p.pct}%`)],
+    ...rows.map((r) => [r.ref, r.src === 'web' ? 'Website' : 'Manual', r.day.slice(0, 10), r.status, r.customer, r.company, r.what, r.referred, r.cost, r.price, r.gross, r.cashback, r.rep, r.net, ...P.map((p) => shareOf(r.net, p))]),
+    ['Total', '', '', '', '', '', '', '', t.cost, t.price, t.gross, t.cashback, t.rep, t.net, ...P.map((p) => shareOf(t.net, p))]]));
+  $('#ps-save')?.addEventListener('click', async () => {
+    const next = P.map((p, i) => ({ ...p, name: $(`#ps-n${i}`).value.trim() || p.name, pct: Number($(`#ps-p${i}`).value) || 0 }));
+    const sum = next.reduce((s, p) => s + p.pct, 0);
+    if (Math.abs(sum - 100) > 0.001) return toast(`The shares add up to ${sum}%. They need to make 100%.`, true);
+    const { error } = await db.from('settings').update({ partner_split: next, hst_pct: Number($('#ps-hst').value) || 0, updated_at: new Date().toISOString() }).eq('id', 1);
+    if (error) return toast(error.message, true);
+    toast('Split saved'); await refresh();
+  });
+}
+
+// Same math as the database trigger and the spreadsheet
+function calcManual(v) {
+  const mk = v.markup === '' || v.markup == null ? Number(S.settings.default_markup_pct) : Number(v.markup);
+  const cost = (Number(v.sinalite) || 0) + (Number(v.other) || 0);
+  const price = v.override ? round2(Number(v.price) || 0) : round2(cost * (1 + mk / 100));
+  const hst = round2(price * Number(S.settings.hst_pct ?? 13) / 100);
+  const gross = round2(price - cost);
+  const cashback = round2(Math.max(gross, 0) * Number(v.cb || 0) / 100);
+  return { mk, cost, price, hst, total: round2(price + hst), gross, cashback, net: round2(gross - cashback) };
+}
+function openManual(id) {
+  const r = id ? S.manual.find((x) => x.id === id) : null;
+  if (id && !r) return toast('That order could not be found.', true);
+  const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const v = (k, d = '') => esc(r?.[k] ?? d);
+  const custs = customers().slice().sort((a, b) => personName(a).localeCompare(personName(b)));
+  const refs = [...REFERRERS, ...S.people.filter((p) => p.is_rep).map(personName)].filter((x, i, a) => a.indexOf(x) === i);
+  if (r?.referred_by && !refs.includes(r.referred_by)) refs.push(r.referred_by);
+  openModal(`${head(r ? `Order ${esc(r.ref)}` : 'Add a manual order', r ? `Added ${when(r.created_at)}` : 'For orders taken by phone, email or in person')}
+    <div class="form">
+      <div class="row"><div><label for="mo-date">Date</label><input id="mo-date" type="date" value="${v('order_date', iso)}"></div><div><label for="mo-status">Status</label><select id="mo-status">${Object.entries(MANUAL_ST).map(([k, [l]]) => `<option value="${k}" ${(r?.status || 'ordered') === k ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="help">Quotes and cancelled orders are not counted in profit.</div></div></div>
+      <div><label for="mo-acct">Customer account (optional)</label><select id="mo-acct"><option value="">No account, or not sure</option>${custs.map((p) => `<option value="${p.id}" ${r?.agent_id === p.id ? 'selected' : ''}>${esc(personName(p))} · ${esc(p.email)}</option>`).join('')}</select><div class="help">Pick their account to fill in their details. Cashback only goes on their account as credit when one is picked.</div></div>
+      <div class="row"><div><label for="mo-name">Customer name</label><input id="mo-name" type="text" value="${v('customer_name')}" required></div><div><label for="mo-co">Company</label><input id="mo-co" type="text" value="${v('company')}"></div></div>
+      <div class="row"><div><label for="mo-email">Email</label><input id="mo-email" type="email" value="${v('email')}"></div><div><label for="mo-phone">Phone</label><input id="mo-phone" type="tel" value="${v('phone')}"></div></div>
+      <div class="row"><div><label for="mo-what">What they ordered</label><input id="mo-what" type="text" value="${v('description')}" placeholder="e.g. Postcards 6x9, 14pt gloss"></div><div><label for="mo-qty">Quantity</label><input id="mo-qty" type="number" min="0" step="1" value="${v('quantity')}"></div></div>
+      <div class="row"><div><label for="mo-ref">Referred by</label><select id="mo-ref"><option value="">Nobody in particular</option>${refs.map((x) => `<option ${r?.referred_by === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div><label for="mo-no">Order number</label><input id="mo-no" type="text" value="${v('ref')}" placeholder="Made for you if blank"></div></div>
+      <div class="row"><div><label for="mo-sl">SinaLite cost ($)</label><input id="mo-sl" type="number" min="0" step="0.01" value="${v('sinalite_cost')}" inputmode="decimal"></div><div><label for="mo-oth">Shipping and other costs ($)</label><input id="mo-oth" type="number" min="0" step="0.01" value="${r ? v('other_cost') : ''}" inputmode="decimal"></div></div>
+      <div class="row"><div><label for="mo-mk">Markup on cost (%)</label><input id="mo-mk" type="number" step="0.5" value="${r?.markup_pct ?? ''}" placeholder="${+S.settings.default_markup_pct} (default)"></div><div><label for="mo-price">Client price ($)</label><input id="mo-price" type="number" min="0" step="0.01" inputmode="decimal"><label class="check small" style="margin-top:6px"><input type="checkbox" id="mo-ovr" ${r?.price_override ? 'checked' : ''}> Set the price by hand</label></div></div>
+      <div class="row"><div><label for="mo-cb">Cashback</label><select id="mo-cb">${[[0, 'None'], [2, '2% of profit'], [5, '5% of profit']].map(([k, l]) => `<option value="${k}" ${Number(r?.cashback_pct || 0) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label for="mo-notes">Notes</label><input id="mo-notes" type="text" value="${v('notes')}"></div></div>
+      <div class="box" id="mo-sum" aria-live="polite"></div>
+      <div class="actions"><button class="btn" id="mo-save" type="button">${r ? 'Save changes' : 'Add order'}</button>${r ? '<button class="btn quiet small" id="mo-del" type="button" style="margin-left:auto">Delete</button>' : ''}</div>
+    </div>`);
+  const price = $('#mo-price');
+  if (r) price.value = Number(r.client_price).toFixed(2);
+  const read = () => ({ sinalite: $('#mo-sl').value, other: $('#mo-oth').value, markup: $('#mo-mk').value, override: $('#mo-ovr').checked, price: price.value, cb: $('#mo-cb').value });
+  const paint = () => {
+    const c = calcManual(read());
+    price.readOnly = !$('#mo-ovr').checked;
+    if (!$('#mo-ovr').checked) price.value = c.cost ? c.price.toFixed(2) : '';
+    const linked = !!$('#mo-acct').value;
+    $('#mo-sum').innerHTML = `<div class="kv">
+      <span>Client price</span><b>${money(c.price)}</b>
+      <span>HST ${+(S.settings.hst_pct ?? 13)}%</span><b>${money(c.hst)}</b>
+      <span>Invoice total</span><b>${money(c.total)}</b>
+      <span>Gross profit</span><b>${money(c.gross)}${c.price ? ` (${Math.round((c.gross / c.price) * 100)}% margin)` : ''}</b>
+      <span>Cashback</span><b>${money(c.cashback)}${c.cashback && !linked ? ' · not credited, no account picked' : ''}</b>
+      <span>Net profit</span><b style="color:var(--ok)">${money(c.net)}</b>
+      ${partners().map((p) => `<span>${esc(p.name)} ${+p.pct}%</span><b>${money(shareOf(c.net, p))}</b>`).join('')}
+    </div>${c.gross < 0 ? '<p class="small" style="color:var(--bad);margin:8px 0 0">This price is below cost.</p>' : ''}`;
+  };
+  ['#mo-sl', '#mo-oth', '#mo-mk', '#mo-price', '#mo-cb', '#mo-ovr', '#mo-acct'].forEach((s) => { $(s).addEventListener('input', paint); $(s).addEventListener('change', paint); });
+  $('#mo-acct').addEventListener('change', () => {
+    const p = S.people.find((x) => x.id === $('#mo-acct').value); if (!p) return;
+    if (!$('#mo-name').value) $('#mo-name').value = p.full_name || '';
+    if (!$('#mo-email').value) $('#mo-email').value = p.email || '';
+    if (!$('#mo-phone').value) $('#mo-phone').value = p.phone || '';
+    if (!$('#mo-co').value) $('#mo-co').value = p.brokerage || '';
+    if (!$('#mo-ref').value && p.referred_by) { const n = repName(p.referred_by); if (![...$('#mo-ref').options].some((o) => o.value === n)) $('#mo-ref').add(new Option(n, n)); $('#mo-ref').value = n; }
+  });
+  paint();
+  $('#mo-save').addEventListener('click', async (e) => {
+    const name = $('#mo-name').value.trim(); const sl = $('#mo-sl').value;
+    if (!name) return toast('Add the customer name.', true);
+    if (sl === '' && !$('#mo-ovr').checked) return toast('Add the SinaLite cost.', true);
+    const c = calcManual(read());
+    const row = {
+      order_date: $('#mo-date').value || iso, status: $('#mo-status').value, agent_id: $('#mo-acct').value || null,
+      customer_name: name, company: $('#mo-co').value.trim() || null, email: $('#mo-email').value.trim() || null, phone: $('#mo-phone').value.trim() || null,
+      description: $('#mo-what').value.trim() || null, quantity: $('#mo-qty').value === '' ? null : Math.round(Number($('#mo-qty').value)),
+      referred_by: $('#mo-ref').value || null, ref: $('#mo-no').value.trim() || null,
+      sinalite_cost: Number(sl) || 0, other_cost: Number($('#mo-oth').value) || 0,
+      markup_pct: $('#mo-mk').value === '' ? null : Number($('#mo-mk').value),
+      price_override: $('#mo-ovr').checked, client_price: c.price, hst_pct: Number(S.settings.hst_pct ?? 13),
+      cashback_pct: Number($('#mo-cb').value), notes: $('#mo-notes').value.trim() || null,
+    };
+    e.target.disabled = true;
+    const { error } = r ? await db.from('manual_orders').update(row).eq('id', r.id) : await db.from('manual_orders').insert(row);
+    e.target.disabled = false;
+    if (error) return toast(error.message, true);
+    toast(r ? 'Order saved' : 'Order added'); closeModal();
+    splitYm = row.order_date.slice(0, 7);
+    await refresh();
+  });
+  $('#mo-del')?.addEventListener('click', async () => {
+    if (!window.confirm(`Delete order ${r.ref} for ${r.customer_name}? This can't be undone${Number(r.cashback_amount) && r.agent_id ? ', and the cashback credit on their account is taken back' : ''}.`)) return;
+    const { error } = await db.from('manual_orders').delete().eq('id', r.id);
+    if (error) return toast(error.message, true);
+    toast('Order deleted'); closeModal(); await refresh();
+  });
 }
 
 // ---------- Sales reps ----------
