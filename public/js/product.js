@@ -72,8 +72,9 @@ function pickVariant() {
 }
 
 function choose(key, val) {
-  state.custom = null;
   state.sel[key] = val;
+  if (key === 'Size') { state.useSize = false; state.sizeOpen = false; }
+  if (key === QTY) { state.useQty = false; state.qtyOpen = false; }
   if (!state.variants.some((v) => matches(v, state.sel))) {
     // keep the choice just made, and keep as many earlier choices as possible
     const idx = state.keys.indexOf(key);
@@ -86,73 +87,130 @@ function choose(key, val) {
     }
     if (best) state.sel = { ...best.opts };
   }
+  if (state.useSize || state.useQty) { priceCustom(); return; }
+  state.custom = null; state.err = '';
   pickVariant();
   drawOptions();
+  syncProof();
+}
+
+function syncProof() {
   if (state.proof && state.variant) state.proof.setProduct({ trimW: state.variant.trim_w, trimH: state.variant.trim_h, sides: state.variant.sides });
 }
 
-function drawOptions() {
-  $('#options').innerHTML = state.keys.map((k) => {
-    const vals = values(k);
-    if (!vals.length) return '';
-    return `<div class="option-group" role="group" aria-label="${esc(k)}">
-      <label>${esc(k)}</label>
-      <div class="opt-buttons">${vals.map((val) => {
-        const possible = state.variants.some((v) => v.opts[k] === val && matches(v, state.sel, k));
-        const active = state.custom ? ((k === QTY || k === 'Size') ? false : state.sel[k] === val) : state.sel[k] === val;
-        const label = k === QTY ? Number(val).toLocaleString('en-CA') : val;
-        return `<button type="button" class="${active ? 'active' : possible ? '' : 'na'}" aria-pressed="${active}" data-k="${esc(k)}" data-v="${esc(val)}" title="${possible ? '' : 'Not available with your other choices'}">${esc(label)}</button>`;
-      }).join('')}</div>
-    </div>`;
+// The standard variant that a custom size or quantity is priced from (same stock, printing and finish).
+function baseVariant() {
+  const others = state.keys.filter((k) => k !== 'Size' && k !== QTY);
+  return state.variants.find((v) => matches(v, state.sel))
+    || state.variants.find((v) => others.every((k) => state.sel[k] == null || v.opts[k] === state.sel[k]))
+    || state.variants[0];
+}
+
+function isCustomable() { return !!state.product?.custom_size; }
+function fmtIn(n) { return String(Number(Number(n).toFixed(3))); }
+
+function optionButtons(k) {
+  const vals = values(k);
+  return vals.map((val) => {
+    const possible = state.variants.some((v) => v.opts[k] === val && matches(v, state.sel, k));
+    const overridden = (k === 'Size' && state.useSize) || (k === QTY && state.useQty);
+    const active = !overridden && state.sel[k] === val;
+    const label = k === QTY ? Number(val).toLocaleString('en-CA') : val;
+    return `<button type="button" class="${active ? 'active' : possible ? '' : 'na'}" aria-pressed="${active}" data-k="${esc(k)}" data-v="${esc(val)}" title="${possible ? '' : 'Not available with your other choices'}">${esc(label)}</button>`;
   }).join('');
-  $$('#options button').forEach((b) => b.addEventListener('click', () => choose(b.dataset.k, b.dataset.v)));
-  drawCustom();
+}
+
+function drawOptions() {
+  const p = state.product;
+  const c = state.customForm || (state.customForm = {});
+  const base = baseVariant();
+  $('#options').innerHTML = state.keys.map((k) => {
+    if (!values(k).length) return '';
+    let extra = '', panel = '';
+    if (k === 'Size') {
+      if (isCustomable()) {
+        const on = state.useSize;
+        extra = `<button type="button" class="opt-custom ${on ? 'active' : ''}" aria-pressed="${on}" aria-expanded="${!!state.sizeOpen}" id="size-custom">${on && state.custom ? `${fmtIn(state.custom.trim_w)} × ${fmtIn(state.custom.trim_h)} in` : '<span aria-hidden="true">+</span> Custom size'}</button>`;
+        if (state.sizeOpen) panel = `
+          <div class="custom-panel" id="size-panel">
+            <p class="small" style="margin:0 0 10px">Type the finished size you need. Any size from <b>${+p.custom_min_side} in</b> up to <b>${+p.custom_max_short} × ${+p.custom_max_long} in</b>.</p>
+            <div class="custom-grid two">
+              <div><label for="cw">Width (in)</label><input id="cw" type="number" inputmode="decimal" step="0.125" min="${+p.custom_min_side}" max="${+p.custom_max_long}" value="${esc(c.w ?? (base?.trim_w ? fmtIn(base.trim_w) : ''))}"></div>
+              <div><label for="ch">Height (in)</label><input id="ch" type="number" inputmode="decimal" step="0.125" min="${+p.custom_min_side}" max="${+p.custom_max_long}" value="${esc(c.h ?? (base?.trim_h ? fmtIn(base.trim_h) : ''))}"></div>
+            </div>
+            <div class="custom-actions"><button type="button" class="btn small" id="size-go">Price this size</button>${on ? '<button type="button" class="btn secondary small" id="size-off">Use a standard size</button>' : ''}</div>
+          </div>`;
+      } else {
+        extra = `<a class="opt-ask" href="mailto:hello@everyprint.ca?subject=${encodeURIComponent('Custom size quote: ' + (p?.name || ''))}">Need another size? Ask us</a>`;
+      }
+    }
+    if (k === QTY && isCustomable()) {
+      const on = state.useQty;
+      extra = `<button type="button" class="opt-custom ${on ? 'active' : ''}" aria-pressed="${on}" aria-expanded="${!!state.qtyOpen}" id="qty-custom">${on && state.custom ? Number(state.custom.quantity).toLocaleString('en-CA') : '<span aria-hidden="true">+</span> Other amount'}</button>`;
+      if (state.qtyOpen) panel = `
+        <div class="custom-panel" id="qty-panel">
+          <div class="custom-grid one"><div><label for="cq">How many? <span class="muted">(${Number(p.custom_min_qty || 1).toLocaleString('en-CA')} to ${Number(p.custom_max_qty || 100000).toLocaleString('en-CA')})</span></label><input id="cq" type="number" inputmode="numeric" step="1" min="${p.custom_min_qty || 1}" max="${p.custom_max_qty || 100000}" value="${esc(c.q ?? (state.sel[QTY] || ''))}"></div></div>
+          <div class="custom-actions"><button type="button" class="btn small" id="qty-go">Price this amount</button>${on ? '<button type="button" class="btn secondary small" id="qty-off">Use a standard amount</button>' : ''}</div>
+        </div>`;
+    }
+    return `<div class="option-group" role="group" aria-label="${esc(k)}">
+      <label>${esc(k)}${k === 'Size' && state.useSize && state.custom ? ' <span class="opt-note">custom</span>' : ''}</label>
+      <div class="opt-buttons">${optionButtons(k)}${extra}</div>${panel}
+    </div>`;
+  }).join('') + (state.err ? `<div class="notice bad" role="alert">${esc(state.err)}</div>` : '');
+
+  $$('#options button[data-k]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.k, b.dataset.v)));
+  $('#size-custom')?.addEventListener('click', () => { state.sizeOpen = !state.sizeOpen; drawOptions(); if (state.sizeOpen) $('#cw')?.focus(); });
+  $('#qty-custom')?.addEventListener('click', () => { state.qtyOpen = !state.qtyOpen; drawOptions(); if (state.qtyOpen) $('#cq')?.focus(); });
+  const keep = () => { if ($('#cw')) { c.w = $('#cw').value; c.h = $('#ch').value; } if ($('#cq')) c.q = $('#cq').value; };
+  ['#cw', '#ch', '#cq'].forEach((id) => $(id)?.addEventListener('input', keep));
+  ['#cw', '#ch'].forEach((id) => $(id)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#size-go').click(); } }));
+  $('#cq')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#qty-go').click(); } });
+  $('#size-go')?.addEventListener('click', () => {
+    keep();
+    if (!(Number(c.w) > 0 && Number(c.h) > 0)) { state.err = 'Enter a width and a height in inches.'; drawOptions(); return; }
+    state.useSize = true; state.sizeOpen = false; priceCustom();
+  });
+  $('#qty-go')?.addEventListener('click', () => {
+    keep();
+    if (!(Math.round(Number(c.q)) > 0)) { state.err = 'Enter how many you need.'; drawOptions(); return; }
+    state.useQty = true; state.qtyOpen = false; priceCustom();
+  });
+  $('#size-off')?.addEventListener('click', () => { state.useSize = false; state.sizeOpen = false; afterCustomOff(); });
+  $('#qty-off')?.addEventListener('click', () => { state.useQty = false; state.qtyOpen = false; afterCustomOff(); });
   drawPrice();
 }
 
-// ---------- Custom size and quantity (priced live, same model as our production partner) ----------
-function drawCustom() {
-  const p = state.product;
-  if (!p?.custom_size) return;
-  const c = state.customForm || {};
-  const open = !!state.customOpen;
-  const wrap = document.createElement('div');
-  wrap.className = 'custom-size' + (state.custom ? ' on' : '');
-  wrap.innerHTML = `
-    <button type="button" class="custom-toggle" aria-expanded="${open}" aria-controls="custom-body">${state.custom ? 'Custom size selected' : 'Need a custom size or quantity?'}<span aria-hidden="true">${open ? '−' : '+'}</span></button>
-    <div id="custom-body" ${open ? '' : 'hidden'}>
-      <p class="muted small" style="margin:0 0 12px">Any size from ${+p.custom_min_side} in up to ${+p.custom_max_long} x ${+p.custom_max_short} in, and any quantity from ${Number(p.custom_min_qty || 1).toLocaleString('en-CA')} to ${Number(p.custom_max_qty || 100000).toLocaleString('en-CA')}. Your other choices above stay the same.</p>
-      <div class="custom-grid">
-        <div><label for="cw">Width (in)</label><input id="cw" type="number" inputmode="decimal" step="0.125" min="${+p.custom_min_side}" max="${+p.custom_max_long}" value="${esc(c.w ?? (state.variant?.trim_w ? +state.variant.trim_w : ''))}"></div>
-        <div><label for="ch">Height (in)</label><input id="ch" type="number" inputmode="decimal" step="0.125" min="${+p.custom_min_side}" max="${+p.custom_max_long}" value="${esc(c.h ?? (state.variant?.trim_h ? +state.variant.trim_h : ''))}"></div>
-        <div><label for="cq">Quantity</label><input id="cq" type="number" inputmode="numeric" step="1" min="${p.custom_min_qty || 1}" max="${p.custom_max_qty || 100000}" value="${esc(c.q ?? (state.variant?.quantity || ''))}"></div>
-      </div>
-      <button type="button" class="btn small" id="cgo" style="margin-top:12px">Get my price</button>
-      <div id="cmsg" role="status" aria-live="polite" style="margin-top:10px"></div>
-    </div>`;
-  $('#options').appendChild(wrap);
-  wrap.querySelector('.custom-toggle').addEventListener('click', () => { state.customOpen = !open; drawOptions(); });
-  const go = wrap.querySelector('#cgo');
-  if (!go) return;
-  go.addEventListener('click', async () => {
-    const w = Number($('#cw').value), h = Number($('#ch').value), q = Math.round(Number($('#cq').value));
-    state.customForm = { w: $('#cw').value, h: $('#ch').value, q: $('#cq').value };
-    const base = state.variants.find((v) => matches(v, state.sel)) || state.variants[0];
-    const msg = $('#cmsg');
-    if (!(w > 0 && h > 0 && q > 0)) { msg.innerHTML = '<div class="notice warn">Enter a width, a height and a quantity.</div>'; return; }
-    go.disabled = true; go.innerHTML = '<span class="spinner"></span> Pricing your size…';
-    try {
-      const r = await apiPost('custom-price', { product_id: p.id, base_variant_id: base.id, width: w, height: h, quantity: q });
-      state.custom = { ...r.variant, opts: { ...r.variant.options, [QTY]: String(r.variant.quantity) } };
-      state.variant = state.custom;
-      if (state.proof) state.proof.setProduct({ trimW: state.variant.trim_w, trimH: state.variant.trim_h, sides: state.variant.sides });
-      drawOptions();
-      $('#cmsg').innerHTML = '<div class="notice ok">Your custom size is priced. Upload your artwork below.</div>';
-    } catch (e) {
-      go.disabled = false; go.textContent = 'Get my price';
-      msg.innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
-    }
-  });
+function afterCustomOff() {
+  state.err = '';
+  if (state.useSize || state.useQty) { priceCustom(); return; }
+  state.custom = null; pickVariant(); drawOptions(); syncProof();
+}
+
+// Custom size or amount, priced live by our production partner
+var pricingRun = 0;
+async function priceCustom() {
+  const p = state.product, c = state.customForm || {};
+  const base = baseVariant();
+  const w = state.useSize ? Number(c.w) : Number(base.trim_w);
+  const h = state.useSize ? Number(c.h) : Number(base.trim_h);
+  const q = state.useQty ? Math.round(Number(c.q)) : Number(state.sel[QTY] || base.quantity);
+  const run = ++pricingRun;
+  state.err = ''; state.pricing = true; drawOptions();
+  try {
+    const r = await apiPost('custom-price', { product_id: p.id, base_variant_id: base.id, width: w, height: h, quantity: q });
+    if (run !== pricingRun) return;
+    state.custom = { ...r.variant, opts: { ...r.variant.options, [QTY]: String(r.variant.quantity) } };
+    state.variant = state.custom;
+    syncProof();
+  } catch (e) {
+    if (run !== pricingRun) return;
+    state.err = e.message;
+    if (state.useSize && !state.custom) { state.useSize = false; state.sizeOpen = true; }
+    if (state.useQty && !state.custom) { state.useQty = false; state.qtyOpen = true; }
+  }
+  state.pricing = false;
+  drawOptions();
 }
 
 function bundleEligible(v) {
@@ -161,25 +219,54 @@ function bundleEligible(v) {
 function drawPrice() {
   const v = state.variant;
   const box = $('#price');
+  if (state.pricing) { box.innerHTML = `<div class="pb-loading"><span class="spinner"></span> Pricing your ${state.useSize ? 'custom size' : 'amount'}…</div>`; return; }
   if (!v) { box.innerHTML = '<p style="margin:0">That combination is not available. Try another option.</p>'; return; }
-  const size = v.trim_w && v.trim_h ? `${+v.trim_w}″ × ${+v.trim_h}″${state.custom ? ' custom' : ''}` : '';
+  const size = v.trim_w && v.trim_h ? `${fmtIn(v.trim_w)}″ × ${fmtIn(v.trim_h)}″` : '';
+  const what = `${Number(v.quantity).toLocaleString('en-CA')} pieces${size ? ` · ${size}` : ''}${state.custom ? ' · custom' : ''}`;
+  const days = v.turnaround ? esc(String(v.turnaround).replace(/\s*-\s*/g, ' to ').replace(/Business Days/i, 'business days')) : '';
   if (v.price != null) {
     const per = v.price / v.quantity;
     const cb = (v.price * Number(state.settings?.cashback_pct || 0)) / 100;
     box.innerHTML = `
-      <p class="muted small" style="margin:0 0 4px">${Number(v.quantity).toLocaleString('en-CA')} pieces${size ? ` · ${size}` : ''}</p>
-      <div class="big">${money(v.price)}</div>
-      <p class="muted small" style="margin:4px 0 14px">${per < 1 ? `${(per * 100).toFixed(1)}¢` : money(per)} each${v.turnaround ? ` · ${esc(v.turnaround)}` : ''}</p>
-      <p class="small" style="margin:0">Free shipping anywhere in Ontario.${cb > 0 ? (member ? ` You earn <b>${money(cb)}</b> back as credit.` : ` <a href="/register/" style="color:inherit;font-weight:700">Free account</a> holders earn ${money(cb)} back.`) : ''}</p>
-      ${bundleEligible(v) ? `<label class="check" style="margin-top:12px;color:inherit"><input type="checkbox" id="bundle" ${state.bundle ? 'checked' : ''}><span><b>Bundle in bands of 100</b>, free for ${esc(state.perks.tier || 'top tier')} accounts</span></label>` : ''}`;
+      <p class="pb-what">${what}</p>
+      <div class="pb-row">
+        <div class="pb-price">${money(v.price)}</div>
+        <div class="pb-each"><b>${per < 1 ? `${(per * 100).toFixed(1)}¢` : money(per)}</b> each${days ? `<span>${days}</span>` : ''}</div>
+      </div>
+      <div class="pb-more">
+        <ul class="pb-perks">
+          <li>Free shipping anywhere in Ontario</li>
+          ${cb > 0 ? `<li>${member ? `You earn <b>${money(cb)}</b> back as credit` : `Earn <b>${money(cb)}</b> back with a <a href="/register/">free account</a>`}</li>` : ''}
+          <li>Free design on orders over $150</li>
+        </ul>
+        ${bundleEligible(v) ? `<label class="check pb-bundle"><input type="checkbox" id="bundle" ${state.bundle ? 'checked' : ''}><span><b>Bundle in bands of 100</b>, free for ${esc(state.perks.tier || 'top tier')} accounts</span></label>` : ''}
+        <a class="btn block pb-next" href="#artwork-section">Next: upload your artwork</a>
+      </div>`;
     const b = $('#bundle'); if (b) b.addEventListener('change', () => (state.bundle = b.checked));
+    const bar = $('#pp-bar');
+    if (bar) bar.innerHTML = `<div class="l"><span class="w">${what}</span><span class="p">${money(v.price)}</span></div><div class="e"><b>${per < 1 ? `${(per * 100).toFixed(1)}¢` : money(per)}</b> each${days ? `<br>${days}` : ''}</div>`;
   } else {
     box.innerHTML = `
-      <p class="muted small" style="margin:0 0 4px">${Number(v.quantity).toLocaleString('en-CA')} pieces${size ? ` · ${size}` : ''}${v.turnaround ? ` · ${esc(v.turnaround)}` : ''}</p>
-      <div class="big" style="font-size:24px">Price on request</div>
-      <p class="muted small" style="margin:6px 0 0">Email <a style="color:inherit" href="mailto:hello@everyprint.ca">hello@everyprint.ca</a> and we will quote it today.</p>`;
+      <p class="pb-what">${what}${days ? ` · ${days}` : ''}</p>
+      <div class="pb-price" style="font-size:26px">Price on request</div>
+      <div class="pb-more"><p class="small" style="margin:8px 0 0">Email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a> or call <a href="tel:+15483258998">(548) 325-8998</a> and we will quote it today.</p></div>`;
   }
 }
+
+// On phones a slim price bar slides in under the header once the price card scrolls away,
+// and stays while you are still choosing options.
+(() => {
+  const bar = $('#pp-bar'), side = document.querySelector('.pp-side'), top = $('#top');
+  if (!bar || !side || !top) return;
+  let raf = 0;
+  const check = () => {
+    raf = 0;
+    const s = side.getBoundingClientRect(), t = top.getBoundingClientRect();
+    bar.classList.toggle('show', s.bottom < 80 && t.bottom > 150 && !!state.variant);
+  };
+  addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(check); }, { passive: true });
+  addEventListener('resize', check);
+})();
 
 function updateApproval(st) {
   const stepOn = (n) => $$('.steps span').forEach((s) => s.classList.toggle('on', Number(s.dataset.step) <= n));

@@ -31,14 +31,14 @@
         <span data-step="4">4. Add to cart</span>
       </div>
       <div id="error"></div>
-      <div class="grid cols-2" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start" id="top">
-        <div>
+      <div class="pp-grid" id="top">
+        <div class="pp-main">
           <h2 style="font-size:24px">Choose your options</h2>
           <div id="options"></div>
           <div id="desc" class="muted small" style="margin-top:8px"></div>
         </div>
-        <aside>
-          <div class="price-box" id="price"></div>
+        <aside class="pp-side" aria-label="Your price">
+          <div class="price-box" id="price" aria-live="polite"></div>
         </aside>
       </div>
     </div>
@@ -64,6 +64,7 @@
     </div>
   </section>
 </main>
+<div class="pp-bar" id="pp-bar" aria-hidden="true"></div>
 <div id="site-footer"></div>
 <script type="module" src="/js/product.js"></script>
 </body>

@@ -34,9 +34,30 @@ if (guest) {
   $('#account-note').innerHTML = `Logged in as <b>${esc(session.user.email)}</b>. Your receipt goes there.`;
 }
 
+// Fill in what we know: the account's profile first, then whatever this browser used last time.
 const saved = JSON.parse(localStorage.getItem('ep_ship') || 'null') || {};
-const fill = { name: profile?.full_name, company: profile?.brokerage, phone: profile?.phone, city: profile?.city, province: 'ON', ...saved };
+const member = !guest && !!profile;
+const co = profile?.brokerage && !/^(na|n\/a|none|-)$/i.test(profile.brokerage.trim()) ? profile.brokerage : '';
+const fromProfile = member ? { name: profile.full_name, company: co, phone: profile.phone, address1: profile.address1, address2: profile.address2, city: profile.city, province: profile.province, postal: profile.postal } : {};
+const hasProfileAddr = !!(fromProfile.address1 && fromProfile.city && fromProfile.postal);
+const fill = { province: 'ON', ...(hasProfileAddr ? {} : saved), ...Object.fromEntries(Object.entries(fromProfile).filter(([, v]) => v)) };
+if (guest) Object.assign(fill, saved);
 for (const k of ['email', 'name', 'company', 'address1', 'address2', 'city', 'province', 'postal', 'phone']) if (fill[k] && $('#' + k)) $('#' + k).value = fill[k];
+if (member) {
+  if (hasProfileAddr) $('#account-note').insertAdjacentHTML('beforeend', ' We filled in your saved address. <a href="/account/?tab=profile">Edit profile</a>');
+  const addrNow = () => ['address1', 'address2', 'city', 'province', 'postal', 'phone'].map((k) => ($('#' + k).value || '').trim().toUpperCase()).join('|');
+  const addrProfile = ['address1', 'address2', 'city', 'province', 'postal', 'phone'].map((k) => String(fromProfile[k] || '').trim().toUpperCase()).join('|');
+  const syncSave = () => {
+    const differs = addrNow() !== addrProfile;
+    $('#save-row').classList.toggle('hidden', !differs);
+    $('#save-txt').textContent = hasProfileAddr ? 'Update my saved shipping address to this one' : 'Save this as my shipping address for next time';
+    if (!hasProfileAddr && differs && !$('#save-addr').dataset.touched) $('#save-addr').checked = true;
+  };
+  $('#save-addr').addEventListener('change', () => ($('#save-addr').dataset.touched = '1'));
+  ['address1', 'address2', 'city', 'province', 'postal', 'phone'].forEach((k) => $('#' + k).addEventListener('input', syncSave));
+  $('#province').addEventListener('change', syncSave);
+  setTimeout(syncSave, 0);
+}
 
 const [{ data: priceRows }, { data: settings }, bal] = await Promise.all([
   db.rpc('prices_for_variants', { p_ids: items.map((i) => i.variant_id) }),
@@ -94,6 +115,12 @@ function validate() {
   if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(s.postal)) { $('#pay-msg').innerHTML = '<div class="notice bad">Please check the postal code (like A1A 1A1).</div>'; $('#postal').focus(); return null; }
   $('#pay-msg').innerHTML = '';
   localStorage.setItem('ep_ship', JSON.stringify({ ...s, email: guest ? email : undefined }));
+  if (!guest && profile && $('#save-addr')?.checked && !$('#save-row').classList.contains('hidden')) {
+    const patch = { address1: s.address1, address2: s.address2 || null, city: s.city, province: s.province, postal: s.postal.replace(/^(.{3})[ -]?(.{3})$/, '$1 $2'), phone: s.phone };
+    if (!profile.full_name) patch.full_name = s.name;
+    if (!co && s.company) patch.brokerage = s.company;
+    db.from('profiles').update(patch).eq('id', profile.id).then(() => {}, () => {});
+  }
   return { s, email };
 }
 

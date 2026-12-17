@@ -1,0 +1,2 @@
+-- Applied to production on 2026-12-16 as migration "profile_shipping_address".
+-- profiles: industry, address1, address2, province, postal, marketing_opt_in. brokerage now holds the business name.

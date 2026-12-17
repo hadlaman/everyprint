@@ -1,4 +1,4 @@
-import { chrome, sb, requireLogin, money, esc, $, $$, qs, date, statusPill, optionText, signOut, toast, me, apiPost } from '/js/common.js';
+import { chrome, sb, requireLogin, money, esc, $, $$, qs, date, statusPill, optionText, signOut, toast, me, apiPost, PROVINCES } from '/js/common.js';
 
 chrome('account');
 const m = await requireLogin();
@@ -10,7 +10,7 @@ const db = await sb();
 if (profile.email && !profile.welcomed_at) apiPost('welcome', {}).catch(() => {});
 
 $('#hello').textContent = `Hi ${(profile.full_name || '').split(' ')[0] || 'there'}`;
-$('#sub').textContent = [profile.brokerage, profile.email].filter(Boolean).join(' · ');
+$('#sub').textContent = [profile.brokerage && profile.brokerage.toUpperCase() !== 'NA' ? profile.brokerage : '', profile.email].filter(Boolean).join(' · ');
 $('#logout').addEventListener('click', signOut);
 
 if (profile.status === 'rejected') $('#banner').innerHTML = `<div class="notice bad">This account cannot place orders right now. If you think this is a mistake, email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</div>`;
@@ -98,31 +98,91 @@ $('#tab-wallet').innerHTML = `
   ${ledger.map((l) => `<tr><td>${date(l.created_at)}</td><td>${kindLabel[l.kind] || esc(l.kind)}</td><td class="muted">${esc(l.note || '')}</td><td class="num" style="color:${Number(l.amount) >= 0 ? 'var(--ok)' : 'var(--ink)'}">${Number(l.amount) >= 0 ? '+' : ''}${money(l.amount)}</td></tr>`).join('')}
   </tbody></table></div>` : '<p class="muted">No cashback activity yet.</p>'}`;
 
-// Profile
-$('#tab-profile').innerHTML = `
-  <form class="card form" id="pf" style="max-width:720px">
-    <div class="row">
-      <div><label for="pf-name">Full name</label><input id="pf-name" type="text" value="${esc(profile.full_name || '')}"></div>
-      <div><label for="pf-phone">Phone</label><input id="pf-phone" type="tel" value="${esc(profile.phone || '')}"></div>
-    </div>
-    <div class="row">
-      <div><label for="pf-brok">Brokerage</label><input id="pf-brok" type="text" value="${esc(profile.brokerage || '')}"></div>
-      <div><label for="pf-city">City</label><input id="pf-city" type="text" value="${esc(profile.city || '')}"></div>
-    </div>
-    <div><label for="pf-reco">RECO registration number</label><input id="pf-reco" type="text" value="${esc(profile.reco_number || '')}"></div>
-    <p class="small muted" style="margin:0">Email: ${esc(profile.email)}. To change your email, contact us.</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">Save changes</button><a class="btn secondary" href="/reset/">Change password</a></div>
-  </form>`;
-$('#pf').addEventListener('submit', async (e) => {
+// Profile: who you are and where we ship. Checkout fills itself in from this.
+const INDUSTRIES = ['Real estate', 'Restaurants and cafes', 'Retail and shops', 'Contractors and trades', 'Health and wellness', 'Professional services', 'Churches and non profits', 'Events and weddings', 'Schools and education', 'Automotive', 'Salons and beauty', 'Fitness and sports', 'Personal use', 'Other'];
+const clean = (v) => (v && !/^(na|n\/a|none|-)$/i.test(String(v).trim()) ? v : '');
+let P = { ...profile, brokerage: clean(profile.brokerage) };
+function addressLines(x) {
+  return [x.address1 && [x.address1, x.address2].filter(Boolean).join(', '), [x.city, x.province, x.postal].filter(Boolean).join(' ')].filter(Boolean);
+}
+function drawProfile() {
+  const lines = addressLines(P);
+  const ready = !!(P.full_name && P.phone && P.address1 && P.city && P.province && P.postal);
+  $('#tab-profile').innerHTML = `
+    <div class="pf-wrap">
+      <aside class="card pf-glance">
+        <div class="pf-avatar" aria-hidden="true">${esc(((P.full_name || P.email || '?').trim()[0] || '?').toUpperCase())}</div>
+        <h3 style="margin:10px 0 2px">${esc(P.full_name || 'Add your name')}</h3>
+        <p class="muted small" style="margin:0">${esc([P.brokerage, P.industry].filter(Boolean).join(' · ') || 'Add your business details')}</p>
+        <ul class="pf-facts">
+          <li><span>Email</span><b>${esc(P.email)}</b></li>
+          <li><span>Phone</span><b>${esc(P.phone || 'Not added')}</b></li>
+          <li><span>Ships to</span><b>${lines.length ? lines.map(esc).join('<br>') : 'No address yet'}</b></li>
+        </ul>
+        <div class="notice ${ready ? 'ok' : 'info'}" style="margin:14px 0 0">${ready ? '<b>Fast checkout is on.</b> We fill in your details and address for you.' : 'Add your phone and shipping address and checkout fills itself in next time.'}</div>
+      </aside>
+      <form class="pf-forms" id="pf" novalidate>
+        <section class="card form">
+          <h3 style="margin:0">About you</h3>
+          <div class="row">
+            <div><label for="pf-name">Full name</label><input id="pf-name" type="text" autocomplete="name" value="${esc(P.full_name || '')}" required></div>
+            <div><label for="pf-phone">Phone</label><input id="pf-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(519) 555 0123" value="${esc(P.phone || '')}"></div>
+          </div>
+          <div class="row">
+            <div><label for="pf-co">Business name <span class="muted">(optional)</span></label><input id="pf-co" type="text" autocomplete="organization" value="${esc(P.brokerage || '')}"></div>
+            <div><label for="pf-ind">What kind of business? <span class="muted">(optional)</span></label><select id="pf-ind"><option value="">Choose…</option>${INDUSTRIES.map((i) => `<option ${P.industry === i ? 'selected' : ''}>${esc(i)}</option>`).join('')}</select></div>
+          </div>
+        </section>
+        <section class="card form">
+          <h3 style="margin:0">Shipping address</h3>
+          <p class="small muted" style="margin:-6px 0 0">Where your orders go. You can still change it on any order at checkout.</p>
+          <div><label for="pf-a1">Street address</label><input id="pf-a1" type="text" autocomplete="address-line1" value="${esc(P.address1 || '')}"></div>
+          <div class="row">
+            <div><label for="pf-a2">Unit or suite <span class="muted">(optional)</span></label><input id="pf-a2" type="text" autocomplete="address-line2" value="${esc(P.address2 || '')}"></div>
+            <div><label for="pf-city">City</label><input id="pf-city" type="text" autocomplete="address-level2" value="${esc(P.city || '')}"></div>
+          </div>
+          <div class="row">
+            <div><label for="pf-prov">Province</label><select id="pf-prov" autocomplete="address-level1"><option value="">Choose…</option>${PROVINCES.map(([c, n]) => `<option value="${c}" ${(P.province || 'ON') === c ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+            <div><label for="pf-postal">Postal code</label><input id="pf-postal" type="text" autocomplete="postal-code" maxlength="7" placeholder="A1A 1A1" value="${esc(P.postal || '')}"></div>
+          </div>
+        </section>
+        <section class="card form">
+          <h3 style="margin:0">Login and emails</h3>
+          <p class="small" style="margin:0">You log in with <b>${esc(P.email)}</b>. To change it, email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</p>
+          <label class="check"><input type="checkbox" id="pf-news" ${P.marketing_opt_in ? 'checked' : ''}><span>Send me print tips and the odd deal (about once a month)</span></label>
+          <a class="btn secondary" href="/reset/" style="justify-self:start">Change password</a>
+        </section>
+        <div id="pf-msg"></div>
+        <div class="pf-save"><button class="btn" type="submit">Save my profile</button></div>
+      </form>
+    </div>`;
+  $('#pf-postal').addEventListener('blur', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); e.target.value = v.length === 6 ? v.slice(0, 3) + ' ' + v.slice(3) : e.target.value.toUpperCase(); });
+  $('#pf').addEventListener('submit', saveProfile);
+}
+async function saveProfile(e) {
   e.preventDefault();
-  const { error } = await db.from('profiles').update({
-    full_name: $('#pf-name').value.trim(), phone: $('#pf-phone').value.trim(), brokerage: $('#pf-brok').value.trim(),
-    city: $('#pf-city').value.trim(), reco_number: $('#pf-reco').value.trim(),
-  }).eq('id', profile.id);
-  if (error) toast(error.message, true); else { toast('Saved'); me(true); }
-});
+  const g = (id) => $(id).value.trim();
+  const postal = g('#pf-postal').toUpperCase();
+  if (!g('#pf-name')) { $('#pf-msg').innerHTML = '<div class="notice bad">Please add your name.</div>'; $('#pf-name').focus(); return; }
+  if (postal && !/^[A-Z]\d[A-Z][ -]?\d[A-Z]\d$/.test(postal)) { $('#pf-msg').innerHTML = '<div class="notice bad">Please check the postal code (like A1A 1A1).</div>'; $('#pf-postal').focus(); return; }
+  $('#pf-msg').innerHTML = '';
+  const row = {
+    full_name: g('#pf-name'), phone: g('#pf-phone') || null, brokerage: g('#pf-co') || null, industry: $('#pf-ind').value || null,
+    address1: g('#pf-a1') || null, address2: g('#pf-a2') || null, city: g('#pf-city') || null, province: $('#pf-prov').value || null,
+    postal: postal ? postal.replace(/^(.{3})[ -]?(.{3})$/, '$1 $2') : null, marketing_opt_in: $('#pf-news').checked,
+  };
+  const btn = $('#pf button[type=submit]'); btn.disabled = true;
+  const { error } = await db.from('profiles').update(row).eq('id', profile.id);
+  btn.disabled = false;
+  if (error) { toast(error.message, true); return; }
+  P = { ...P, ...row };
+  me(true); toast('Profile saved'); drawProfile();
+  $('#hello').textContent = `Hi ${(P.full_name || '').split(' ')[0] || 'there'}`;
+}
+drawProfile();
 
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
   ['orders', 'wallet', 'profile'].forEach((t) => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
 }));
+if (qs('tab') === 'profile') $('[data-tab=profile]')?.click();
