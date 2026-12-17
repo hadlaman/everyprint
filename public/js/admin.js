@@ -338,6 +338,7 @@ async function openOrder(id) {
               </a>`).join('') || '<p class="small muted" style="margin:0">No files on this item.</p>'}</div>
             <div class="checks"><b class="small">Proof check</b>${i.proof?.approved_at ? ` <span class="muted">approved ${when(i.proof.approved_at)}</span>` : ''}${i.proof?.accepted_warnings ? ' · <span style="color:var(--warn)">customer accepted warnings</span>' : ''}
               ${Object.entries(i.proof?.results || {}).map(([side, r]) => (r.checks || []).map((x) => `<div style="color:${lvl[x.level]?.[1] || 'inherit'}">${lvl[x.level]?.[0] || ''} ${esc(side)}: ${esc(x.text)}</div>`).join('')).join('')}
+              ${i.proof?.reco ? `<div style="margin-top:6px"><b class="small">RECO check: ${i.proof.reco.overall === 'pass' ? 'passed' : i.proof.reco.overall === 'warn' ? 'warnings' : 'issues found'}</b>${(i.proof.reco.items || []).filter((x) => x.result === 'warn' || x.result === 'fail').map((x) => `<div style="color:${x.result === 'fail' ? 'var(--bad)' : 'var(--warn)'}">${x.result === 'fail' ? '✕' : '!'} ${esc(x.label)}${x.note ? `: ${esc(x.note)}` : ''}</div>`).join('')}</div>` : ''}
             </div>
           </div>`).join('')}
       </div>

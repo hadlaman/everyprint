@@ -593,6 +593,11 @@ export class ProofTool {
   }
 
   // ---------- State for the product page ----------
+  // Trimmed proof images of every side with artwork, for the RECO check
+  faces() {
+    return this.sides.map((side) => ({ side, f: this.face(this.files[side]) })).filter((x) => x.f).map((x) => ({ side: x.side, url: x.f.url }));
+  }
+
   status() {
     const missing = this.sides.filter((s) => !this.files[s]);
     const levels = this.sides.map((s) => this.level(this.files[s]));

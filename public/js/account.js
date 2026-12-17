@@ -100,6 +100,7 @@ $('#tab-wallet').innerHTML = `
 
 // Profile: who you are and where we ship. Checkout fills itself in from this.
 const INDUSTRIES = ['Real estate', 'Restaurants and cafes', 'Retail and shops', 'Contractors and trades', 'Health and wellness', 'Professional services', 'Churches and non profits', 'Events and weddings', 'Schools and education', 'Automotive', 'Salons and beauty', 'Fitness and sports', 'Personal use', 'Other'];
+const TITLES = ['Salesperson', 'Real estate salesperson', 'Sales representative', 'Real estate agent', 'Real estate sales representative', 'REALTOR®', 'REALTOR® salesperson', 'Broker', 'Real estate broker', 'Broker real estate agent', 'REALTOR® broker', 'Broker of record'];
 const clean = (v) => (v && !/^(na|n\/a|none|-)$/i.test(String(v).trim()) ? v : '');
 let P = { ...profile, brokerage: clean(profile.brokerage) };
 function addressLines(x) {
@@ -146,6 +147,23 @@ function drawProfile() {
             <div><label for="pf-postal">Postal code</label><input id="pf-postal" type="text" autocomplete="postal-code" maxlength="7" placeholder="A1A 1A1" value="${esc(P.postal || '')}"></div>
           </div>
         </section>
+        <section class="card form" id="bk">
+          <h3 style="margin:0">Brand kit</h3>
+          <p class="small muted" style="margin:-6px 0 0">Saved once, used on your designs and proof checks.</p>
+          <div class="bk-files">
+            <div class="bk-file"><div class="bk-thumb" id="bk-logo-img">${P.brand_logo_path ? '' : '<span>Logo</span>'}</div><div><b>${P.industry === 'Real estate' ? 'Brokerage logo' : 'Your logo'}</b><p class="small muted" style="margin:2px 0 8px">PNG with a clear background is best.</p><label class="btn secondary small bk-up">Upload<input type="file" id="bk-logo" accept="image/png,image/jpeg,image/svg+xml" hidden></label></div></div>
+            <div class="bk-file"><div class="bk-thumb round" id="bk-head-img">${P.headshot_path ? '' : '<span>Photo</span>'}</div><div><b>Headshot</b><p class="small muted" style="margin:2px 0 8px">A clear, recent photo.</p><label class="btn secondary small bk-up">Upload<input type="file" id="bk-head" accept="image/png,image/jpeg" hidden></label></div></div>
+          </div>
+          <div id="bk-re" ${P.industry === 'Real estate' ? '' : 'hidden'}>
+            <p class="small" style="margin:6px 0 10px"><b>For RECO compliant ads.</b> Use your names exactly as registered with RECO. We check every real estate proof against them.</p>
+            <div><label for="pf-rb">Brokerage name as registered with RECO</label><input id="pf-rb" type="text" placeholder="e.g. Example Realty Inc., Brokerage" value="${esc(P.reco_brokerage || '')}"></div>
+            <div class="row" style="margin-top:12px">
+              <div><label for="pf-rn">Your name as registered</label><input id="pf-rn" type="text" value="${esc(P.reco_name || '')}"></div>
+              <div><label for="pf-rt">Your title</label><select id="pf-rt"><option value="">Choose…</option>${TITLES.map((t) => `<option ${P.reco_title === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+            </div>
+            <div style="margin-top:12px"><label for="pf-team">Team name <span class="muted">(optional)</span></label><input id="pf-team" type="text" value="${esc(P.team_name || '')}"></div>
+          </div>
+        </section>
         <section class="card form">
           <h3 style="margin:0">Login and emails</h3>
           <p class="small" style="margin:0">You log in with <b>${esc(P.email)}</b>. To change it, email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</p>
@@ -158,6 +176,24 @@ function drawProfile() {
     </div>`;
   $('#pf-postal').addEventListener('blur', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); e.target.value = v.length === 6 ? v.slice(0, 3) + ' ' + v.slice(3) : e.target.value.toUpperCase(); });
   $('#pf').addEventListener('submit', saveProfile);
+  $('#pf-ind').addEventListener('change', () => { $('#bk-re').hidden = $('#pf-ind').value !== 'Real estate'; });
+  showThumb('#bk-logo-img', P.brand_logo_path); showThumb('#bk-head-img', P.headshot_path);
+  [['#bk-logo', 'brand_logo_path', 'logo'], ['#bk-head', 'headshot_path', 'headshot']].forEach(([id, col, nm]) => $(id).addEventListener('change', async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return toast('Please use a file under 10 MB.', true);
+    const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z]/g, '');
+    const path = `${profile.id}/brand/${nm}-${Date.now()}.${ext}`;
+    const up = await db.storage.from('artwork').upload(path, file, { contentType: file.type, upsert: false });
+    if (up.error) return toast(up.error.message, true);
+    const { error } = await db.from('profiles').update({ [col]: path }).eq('id', profile.id);
+    if (error) return toast(error.message, true);
+    P[col] = path; toast(nm === 'logo' ? 'Logo saved' : 'Headshot saved'); showThumb(id === '#bk-logo' ? '#bk-logo-img' : '#bk-head-img', path);
+  }));
+}
+async function showThumb(sel, path) {
+  if (!path || !$(sel)) return;
+  const { data } = await db.storage.from('artwork').createSignedUrl(path, 3600);
+  if (data?.signedUrl && $(sel)) $(sel).innerHTML = `<img src="${esc(data.signedUrl)}" alt="">`;
 }
 async function saveProfile(e) {
   e.preventDefault();
@@ -170,6 +206,7 @@ async function saveProfile(e) {
     full_name: g('#pf-name'), phone: g('#pf-phone') || null, brokerage: g('#pf-co') || null, industry: $('#pf-ind').value || null,
     address1: g('#pf-a1') || null, address2: g('#pf-a2') || null, city: g('#pf-city') || null, province: $('#pf-prov').value || null,
     postal: postal ? postal.replace(/^(.{3})[ -]?(.{3})$/, '$1 $2') : null, marketing_opt_in: $('#pf-news').checked,
+    reco_brokerage: g('#pf-rb') || null, reco_name: g('#pf-rn') || null, reco_title: $('#pf-rt').value || null, team_name: g('#pf-team') || null,
   };
   const btn = $('#pf button[type=submit]'); btn.disabled = true;
   const { error } = await db.from('profiles').update(row).eq('id', profile.id);

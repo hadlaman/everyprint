@@ -6,6 +6,7 @@ chrome('products');
 const slug = qs('p');
 const state = { product: null, variants: [], keys: [], sel: {}, variant: null, proof: null, settings: null };
 const QTY = 'Quantity';
+const TITLES = ['Salesperson', 'Real estate salesperson', 'Sales representative', 'Real estate agent', 'Real estate sales representative', 'REALTOR®', 'REALTOR® salesperson', 'Broker', 'Real estate broker', 'Broker real estate agent', 'REALTOR® broker', 'Broker of record'];
 
 function fail(msg) {
   $('#error').innerHTML = `<div class="notice ${msg === NOT_READY ? 'info' : 'bad'}">${esc(msg)}</div>`;
@@ -54,6 +55,7 @@ try {
 
   state.proof = new ProofTool($('#proof'), { trimW: state.variant.trim_w, trimH: state.variant.trim_h, sides: state.variant.sides, onChange: updateApproval });
   drawOptions();
+  drawReco();
 } catch (e) {
   if (e) { console.error(e); if (e.message === NOT_READY) $('#name').textContent = 'Coming soon'; fail(e.message || 'Something went wrong loading this product.'); }
 }
@@ -268,7 +270,65 @@ function drawPrice() {
   addEventListener('resize', check);
 })();
 
+// ---------- Free RECO advertising check (real estate) ----------
+function isRealEstate() {
+  const p = state.product || {};
+  return profile?.industry === 'Real estate' || /real.?estate|realtor|listing|open house|lawn sign|feature sheet|just (listed|sold)/i.test(`${p.slug} ${p.name} ${p.category} ${p.short_description || ''}`);
+}
+function drawReco() {
+  const el = $('#reco'); if (!el || !state.proof) return;
+  const st = state.proof.status();
+  const open = state.recoOpen ?? isRealEstate();
+  const f = state.recoForm || (state.recoForm = { brokerage: profile?.reco_brokerage || '', name: profile?.reco_name || profile?.full_name || '', title: profile?.reco_title || '', team: profile?.team_name || '' });
+  const r = state.reco;
+  const icon = { pass: '✓', warn: '!', fail: '✕', na: '–' };
+  el.innerHTML = `<div class="card reco-card${open ? ' open' : ''}" style="margin-top:24px">
+    <button type="button" class="reco-head" id="reco-toggle" aria-expanded="${open}">
+      <span><b>Real estate ad? Run a free RECO check</b><span class="muted small">We read your proof and check it against RECO's advertising rules before it prints.</span></span>
+      <span aria-hidden="true" class="reco-plus">${open ? '−' : '+'}</span>
+    </button>
+    ${open ? `<div class="reco-body form">
+      <div class="row">
+        <div><label for="rk-b">Brokerage name, exactly as registered with RECO</label><input id="rk-b" type="text" placeholder="e.g. Example Realty Inc., Brokerage" value="${esc(f.brokerage)}"></div>
+        <div><label for="rk-n">Your name, exactly as registered</label><input id="rk-n" type="text" value="${esc(f.name)}"></div>
+      </div>
+      <div class="row">
+        <div><label for="rk-t">Your title on the ad</label><select id="rk-t"><option value="">Choose…</option>${TITLES.map((t) => `<option ${f.title === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        <div><label for="rk-team">Team name <span class="muted">(optional)</span></label><input id="rk-team" type="text" value="${esc(f.team)}"></div>
+      </div>
+      <div class="actions" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="rk-go" ${st.complete && !state.recoBusy ? '' : 'disabled'}>${state.recoBusy ? '<span class="spinner"></span> Checking your proof…' : r ? 'Check again' : 'Check my design'}</button>${st.complete ? '' : '<span class="small muted">Upload your artwork above first.</span>'}</div>
+      ${state.recoErr ? `<div class="notice bad">${esc(state.recoErr)}</div>` : ''}
+      ${r ? `<div class="reco-result ${r.overall}">
+        <p class="reco-sum"><b>${r.overall === 'pass' ? 'Looks good.' : r.overall === 'warn' ? 'Worth a second look.' : 'Needs a fix before printing.'}</b> ${esc(r.summary || '')}</p>
+        <ul>${r.items.filter((i) => i.result !== 'na').map((i) => `<li class="${i.result}"><span class="ic" aria-hidden="true">${icon[i.result]}</span><span><b>${esc(i.label)}</b>${i.note ? `<br><span class="small">${esc(i.note)}</span>` : ''}</span></li>`).join('')}</ul>
+        <p class="small muted" style="margin:10px 0 0">This is a helpful check, not legal advice. Under RECO's rules your brokerage is responsible for your advertising, so check with your broker of record if you are unsure.</p>
+      </div>` : ''}
+    </div>` : ''}
+  </div>`;
+  $('#reco-toggle').addEventListener('click', () => { state.recoOpen = !open; drawReco(); });
+  const keep = () => { f.brokerage = $('#rk-b').value; f.name = $('#rk-n').value; f.title = $('#rk-t').value; f.team = $('#rk-team').value; };
+  ['#rk-b', '#rk-n', '#rk-team'].forEach((id) => $(id)?.addEventListener('input', keep));
+  $('#rk-t')?.addEventListener('change', keep);
+  $('#rk-go')?.addEventListener('click', runReco);
+}
+async function runReco() {
+  const f = state.recoForm;
+  const images = state.proof.faces().map((x) => x.url);
+  if (!images.length) return;
+  state.recoBusy = true; state.recoErr = ''; drawReco();
+  try {
+    const r = await apiPost('reco-check', { images, product: state.product.slug, brokerage: f.brokerage, name: f.name, title: f.title, team: f.team });
+    if (r.error) throw new Error(r.error);
+    state.reco = r;
+    if (member && (f.brokerage !== (profile.reco_brokerage || '') || f.name !== (profile.reco_name || '') || f.title !== (profile.reco_title || '') || f.team !== (profile.team_name || ''))) {
+      (await sb()).from('profiles').update({ reco_brokerage: f.brokerage || null, reco_name: f.name || null, reco_title: f.title || null, team_name: f.team || null }).eq('id', profile.id).then(() => {}, () => {});
+    }
+  } catch (e) { state.recoErr = e.message; }
+  state.recoBusy = false; drawReco();
+}
+
 function updateApproval(st) {
+  drawReco();
   const stepOn = (n) => $$('.steps span').forEach((s) => s.classList.toggle('on', Number(s.dataset.step) <= n));
   stepOn(st.complete ? 3 : st.missing.length < (state.variant?.sides || 1) ? 2 : 1);
   $('#warn-wrap').classList.toggle('hidden', !st.hasWarn || st.hasBad);
@@ -329,7 +389,7 @@ $('#add').addEventListener('click', async () => {
       job_name: $('#job').value.trim(),
       bundle: bundleEligible(v) && !!state.bundle,
       files,
-      proof: { approved_at: new Date().toISOString(), accepted_warnings: $('#accept-warn').checked, results: state.proof.summary() },
+      proof: { approved_at: new Date().toISOString(), accepted_warnings: $('#accept-warn').checked, results: state.proof.summary(), ...(state.reco ? { reco: state.reco } : {}) },
     });
     toast('Added to your cart');
     location.href = '/cart/';
