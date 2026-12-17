@@ -1,7 +1,7 @@
 // Print tips and offers subscribers.
 // Public: unsubscribe (one click from the email footer, or the List-Unsubscribe header).
 // Admin only: preview, test and send the monthly email from the Subscribers tab.
-import { admin, requireAdmin, json, CORS, HELLO_FROM, CONTACT_EMAIL } from './lib.ts';
+import { admin, requireAdmin, requireUser, json, preflight, CORS, HELLO_FROM, CONTACT_EMAIL } from './lib.ts';
 import { offerEmail } from './emails.ts';
 
 const SITE = 'https://everyprint.ca';
@@ -40,6 +40,30 @@ export async function unsubscribe(req: Request): Promise<Response> {
     .eq('token', token).select('email').maybeSingle();
   if (!data) return json({ error: 'That unsubscribe link is not valid.' }, 404);
   return json({ ok: true, email: data.email });
+}
+
+/** The signed in customer's own print tips subscription, shown as a checkbox on the account page. */
+export async function mySubscription(req: Request): Promise<Response> {
+  const pre = preflight(req); if (pre) return pre;
+  const db = admin();
+  let who;
+  try { who = await requireUser(req, db); } catch (r) { return r as Response; }
+  const email = String(who.user.email || '').toLowerCase();
+  if (who.guest || !email) return json({ error: 'Log in to manage your emails.' }, 401);
+  const b = await req.json().catch(() => ({}));
+  const { data: sub } = await db.from('subscribers').select('id, status').eq('email', email).maybeSingle();
+  if (b.action === 'set') {
+    const on = !!b.on;
+    if (on) {
+      if (sub) await db.from('subscribers').update({ status: 'subscribed', unsubscribed_at: null, consent_note: 'Ticked the box in their account' }).eq('id', sub.id);
+      else await db.from('subscribers').insert({ email, name: who.profile?.full_name || null, source: 'account signup', consent_note: 'Ticked the box in their account' });
+    } else if (sub) {
+      await db.from('subscribers').update({ status: 'unsubscribed', unsubscribed_at: new Date().toISOString() }).eq('id', sub.id);
+    }
+    await db.from('profiles').update({ marketing_opt_in: on }).eq('id', who.user.id);
+    return json({ ok: true, subscribed: on });
+  }
+  return json({ subscribed: sub?.status === 'subscribed' });
 }
 
 async function sendBatch(mails: unknown[]) {

@@ -167,13 +167,25 @@ function drawProfile() {
         <section class="card form">
           <h3 style="margin:0">Login and emails</h3>
           <p class="small" style="margin:0">You log in with <b>${esc(P.email)}</b>. To change it, email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</p>
-          <label class="check"><input type="checkbox" id="pf-news" ${P.marketing_opt_in ? 'checked' : ''}><span>Send me print tips and the odd deal (about once a month)</span></label>
+          <label class="check"><input type="checkbox" id="pf-news" disabled><span>Send me print tips and offers by email, about once a month</span></label>
+          <p class="small muted" id="pf-news-msg" style="margin:-6px 0 0" role="status" aria-live="polite">Checking…</p>
           <a class="btn secondary" href="/reset/" style="justify-self:start">Change password</a>
         </section>
         <div id="pf-msg"></div>
         <div class="pf-save"><button class="btn" type="submit">Save my profile</button></div>
       </form>
     </div>`;
+  // Print tips: reads and changes the real subscriber list, and saves the moment the box is ticked or unticked
+  const news = $('#pf-news'), newsMsg = $('#pf-news-msg');
+  const newsSay = (on) => { newsMsg.textContent = on ? 'You are subscribed. Untick the box any time to unsubscribe.' : 'You are not subscribed. Tick the box to get them.'; };
+  apiPost('my-subscription', { action: 'get' }).then((r) => { news.checked = !!r.subscribed; news.disabled = false; newsSay(r.subscribed); })
+    .catch(() => { newsMsg.textContent = 'Could not check right now. Refresh to try again.'; });
+  news.addEventListener('change', async () => {
+    const on = news.checked; news.disabled = true; newsMsg.textContent = 'Saving…';
+    try { const r = await apiPost('my-subscription', { action: 'set', on }); news.checked = !!r.subscribed; newsSay(r.subscribed); toast(r.subscribed ? 'Subscribed to print tips' : 'Unsubscribed from print tips'); }
+    catch (err) { news.checked = !on; newsMsg.textContent = err.message; }
+    news.disabled = false;
+  });
   $('#pf-postal').addEventListener('blur', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); e.target.value = v.length === 6 ? v.slice(0, 3) + ' ' + v.slice(3) : e.target.value.toUpperCase(); });
   $('#pf').addEventListener('submit', saveProfile);
   $('#pf-ind').addEventListener('change', () => { $('#bk-re').hidden = $('#pf-ind').value !== 'Real estate'; });
@@ -205,7 +217,7 @@ async function saveProfile(e) {
   const row = {
     full_name: g('#pf-name'), phone: g('#pf-phone') || null, brokerage: g('#pf-co') || null, industry: $('#pf-ind').value || null,
     address1: g('#pf-a1') || null, address2: g('#pf-a2') || null, city: g('#pf-city') || null, province: $('#pf-prov').value || null,
-    postal: postal ? postal.replace(/^(.{3})[ -]?(.{3})$/, '$1 $2') : null, marketing_opt_in: $('#pf-news').checked,
+    postal: postal ? postal.replace(/^(.{3})[ -]?(.{3})$/, '$1 $2') : null,
     reco_brokerage: g('#pf-rb') || null, reco_name: g('#pf-rn') || null, reco_title: $('#pf-rt').value || null, team_name: g('#pf-team') || null,
   };
   const btn = $('#pf button[type=submit]'); btn.disabled = true;
