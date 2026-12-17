@@ -1,9 +1,8 @@
-# Publishes the public/ folder to GitHub Pages on every push to main.
-# One time setup: repo Settings > Pages > Build and deployment > Source: GitHub Actions.
-name: Deploy to GitHub Pages
+# Retired 17 Dec 2026: everyprint.ca is now hosted on Netlify (project everyprint-site), which builds
+# from this repo on every push and sends the security headers in netlify.toml. This GitHub Pages
+# deploy only runs by hand now, as a fallback.
+name: Deploy to GitHub Pages (fallback, manual only)
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

@@ -3,7 +3,7 @@
 Print shop for every business, by EveryPrint Inc. (formerly Realty Print Group).
 
 ## How it is built
-- **`public/`** is the whole website. It is plain static files, published to **GitHub Pages** by `.github/workflows/pages.yml` on every push to `main`. `public/CNAME` points it at everyprint.ca.
+- **`public/`** is the whole website. It is plain static files, published by **Netlify** (project `everyprint-site`, HADLAMAN team) on every push to `main`. `netlify.toml` sets the publish folder, the security headers and the www redirect. DNS for everyprint.ca (GoDaddy, Adam DiLoreto's account through delegate access) points `@` to 75.2.60.5 and `www` to everyprint-site.netlify.app. The old GitHub Pages workflow is kept as a manual fallback only.
 - **`src/build.py`** regenerates the marketing pages (home, categories, blog, legal, real estate) into `public/`. Run `python3 src/build.py` after editing anything in `src/`. Needs Python `markdown`, `rsvg-convert` and the Inter / Inter Tight fonts for the share images.
 - **`src/brand/overprint.py`** draws the EveryPrint logo, favicon and app icon files from Inter Tight ExtraBold.
 - **Supabase** (project `everyprint`) holds the database, logins, artwork storage and one Edge Function, `api`, at `supabase/functions/api/`. Its routes: `checkout` (Stripe Checkout), `confirm-order`, `stripe-webhook`, `chat`, `contact`, `notify-order`, `perks`, `delete-agent`.
