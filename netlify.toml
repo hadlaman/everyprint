@@ -1,0 +1,28 @@
+# everyprint.ca on Netlify. The site is prebuilt into public/ (python3 src/build.py), so Netlify only publishes it.
+[build]
+  publish = "public"
+  command = ""
+
+# Security headers (HADLAMAN checklist)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Content-Security-Policy = "frame-ancestors 'self'"
+    X-Frame-Options = "SAMEORIGIN"
+    Strict-Transport-Security = "max-age=31536000"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# The admin and account areas are never cached by the browser
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"
+
+[[redirects]]
+  from = "https://www.everyprint.ca/*"
+  to = "https://everyprint.ca/:splat"
+  status = 301
+  force = true
