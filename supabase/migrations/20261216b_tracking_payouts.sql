@@ -1,0 +1,4 @@
+-- Applied to production on 2026-12-16 as migrations "manual_orders_tracking" and "partner_payouts".
+-- manual_orders: tracking_number, tracking_url, shipped_at, last_emailed, last_emailed_at; status adds 'shipped'.
+-- partner_payouts: one row per payment (period = first day of the order month), admin read/insert, super admin delete.
+-- settings.partner_split: EveryPrint Inc. has paid_out=false, Bashar / HADLAMAN Inc. has charges_hst=true.

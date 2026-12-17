@@ -74,6 +74,17 @@ export function totalsTable(o: any) {
     ${line('Total paid', cad(o.total) + ' CAD', true)}</table>`;
 }
 
+// Picks the carrier's own tracking page from the number SinaLite sends.
+export function trackingLink(num?: string | null, url?: string | null) {
+  if (url) return url;
+  const n = String(num || '').replace(/\s+/g, '').toUpperCase();
+  if (!n) return '';
+  if (/^1Z[0-9A-Z]{16}$/.test(n)) return `https://www.ups.com/track?loc=en_CA&tracknum=${n}`;
+  if (/^\d{16}$/.test(n) || /^[A-Z]{2}\d{9}CA$/.test(n)) return `https://www.canadapost-postescanada.ca/track-reperage/en#/search?searchFor=${n}`;
+  if (/^[A-Z]\d{11}$/.test(n) || /^D\d{14,}$/.test(n)) return `https://www.canpar.com/en/tracking/track.htm?barcode=${n}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(n + ' tracking')}`;
+}
+
 // ---------- The emails ----------
 export type Mail = { subject: string; html: string };
 const first = (name: unknown) => esc(String(name || '').trim().split(/\s+/)[0] || 'there');
@@ -132,7 +143,7 @@ export function orderEmail(event: 'received' | 'production' | 'shipped' | 'cance
     }),
   };
   if (event === 'shipped') {
-    const track = o.tracking_url || (o.tracking_number ? `https://www.google.com/search?q=${encodeURIComponent(o.tracking_number)}` : '');
+    const track = trackingLink(o.tracking_number, o.tracking_url);
     return {
       subject: `Order #${n} has shipped`,
       html: shell({
@@ -229,6 +240,44 @@ export function newsletterEmail(): Mail {
   };
 }
 
+// Orders the team takes by phone, email or in person (admin, Profit split and Orders tabs)
+// deno-lint-ignore no-explicit-any
+export function manualOrderEmail(event: 'received' | 'production' | 'shipped' | 'cancelled', r: any): Mail {
+  const n = esc(r.ref);
+  const f = first(r.customer_name);
+  const why = `You are getting this because you placed order ${n} with EveryPrint.`;
+  const what = r.description ? box(`<b>${esc(r.description)}</b>${r.quantity ? `<br>Quantity: ${Number(r.quantity).toLocaleString('en-CA')}` : ''}`) : '';
+  const line = (l: string, v: string, strong = false) => `<tr><td style="padding:4px 0;font-family:${FONT};font-size:15px;color:${strong ? C.ink : C.muted};${strong ? 'font-weight:800' : ''}">${l}</td><td style="padding:4px 0;text-align:right;font-family:${FONT};font-size:15px;color:${C.ink};${strong ? 'font-weight:800' : ''}">${v}</td></tr>`;
+  const totals = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px">${line('Your price', cad(r.client_price))}${line(`HST ${Number(r.hst_pct)}%`, cad(r.hst))}${line('Total', cad(r.client_total) + ' CAD', true)}</table>`;
+  const credit = Number(r.cashback_amount) > 0 && r.agent_id ? box(`<b>${cad(r.cashback_amount)} credit</b> is on your EveryPrint account for this order. Use it on your next one.`) : '';
+  if (event === 'received') return {
+    subject: `Order ${r.ref} confirmed`,
+    html: shell({ title: `Order ${n} confirmed`, preheader: `Thanks ${f}, we have your order.`, heading: `Thanks, ${f}! We have your order.`,
+      body: p('This is your copy of the order we set up for you. A real person checks every file before it prints, and we will email you when it goes to press and again when it ships.') + what + totals + credit +
+        small(`Need a change? Just reply to this email or call us at ${BRAND.phone}. Your order number is <b>${n}</b>.`), why }),
+  };
+  if (event === 'production') return {
+    subject: `Order ${r.ref} is in production`,
+    html: shell({ title: `Order ${n} is in production`, preheader: 'Your order is going to press.', heading: `Order ${n} is going to press`,
+      body: p(`Good news, ${f}. Your order is now in production. We will send you tracking as soon as it ships.`) + what + credit, why }),
+  };
+  if (event === 'shipped') {
+    const track = trackingLink(r.tracking_number, r.tracking_url);
+    return {
+      subject: `Order ${r.ref} has shipped`,
+      html: shell({ title: `Order ${n} has shipped`, preheader: 'Your print is on its way.', heading: `Your order is on its way, ${f}!`,
+        body: p(`Order ${n} has shipped. Thanks for printing with us.`) + (r.tracking_number ? box(`Tracking number: <b>${esc(r.tracking_number)}</b>`) : '') + what +
+          (track ? button('Track my package', track) : '') +
+          small('If anything arrives damaged or not as approved, reply within 7 days and we will make it right.'), why }),
+    };
+  }
+  return {
+    subject: `Order ${r.ref} was cancelled`,
+    html: shell({ title: `Order ${n} was cancelled`, preheader: 'Your order was cancelled.', heading: `Order ${n} was cancelled`,
+      body: p(`Hi ${f}, your order ${n} has been cancelled. If you already paid, we will refund you the same way you paid.`) + small('Questions about this? Just reply to this email.'), why }),
+  };
+}
+
 // ---------- Samples for previews and tests ----------
 const SAMPLE_ORDER = {
   order_number: 1042, ship_name: 'Jordan Lee', ship_company: 'Northside Coffee', ship_city: 'Guelph', ship_province: 'ON', email: 'jordan@example.com',
@@ -240,6 +289,7 @@ const SAMPLE_ORDER = {
     { product_name: 'Flyers', options: { Size: '8.5 x 11 in', Stock: '100lb Gloss Text' }, quantity: 250, unit_price: 120 },
   ],
 };
+const SAMPLE_MANUAL = { ref: 'M-2612-A1B2', customer_name: 'Mark Lee', description: 'Postcards 6x9, 14pt gloss', quantity: 1000, client_price: 256, hst_pct: 13, hst: 33.28, client_total: 289.28, cashback_amount: 4.8, agent_id: 'x', tracking_number: '1Z999AA10123456784' };
 const SAMPLE_MSG = { form: 'wizard', name: 'Jordan Lee', email: 'jordan@example.com', company: 'Northside Coffee', topic: 'Menu boards', message: 'Hi! We need 4 menu boards and 500 flyers for our grand opening on the 20th. Can you help with the design too?', data: { phone: '(519) 555 0101', product: 'Posters', quantity: '4', deadline: 'Jan 20', page: '/help-me-choose/' } };
 
 export const CATALOG: Record<string, { label: string; group: string; when: string; render: () => Mail }> = {
@@ -248,6 +298,9 @@ export const CATALOG: Record<string, { label: string; group: string; when: strin
   order_production: { label: 'In production', group: 'Orders', when: 'When you mark an order as sent to SinaLite.', render: () => orderEmail('production', SAMPLE_ORDER) },
   order_shipped: { label: 'Shipped', group: 'Orders', when: 'When you mark an order as shipped.', render: () => orderEmail('shipped', SAMPLE_ORDER) },
   order_cancelled: { label: 'Cancelled', group: 'Orders', when: 'When you cancel an order.', render: () => orderEmail('cancelled', SAMPLE_ORDER) },
+  manual_received: { label: 'Manual order confirmed', group: 'Manual orders', when: 'When you add a manual order and tick "Email them".', render: () => manualOrderEmail('received', SAMPLE_MANUAL) },
+  manual_production: { label: 'Manual order in production', group: 'Manual orders', when: 'When a manual order moves to In production.', render: () => manualOrderEmail('production', SAMPLE_MANUAL) },
+  manual_shipped: { label: 'Manual order shipped', group: 'Manual orders', when: 'When a manual order moves to Shipped with tracking.', render: () => manualOrderEmail('shipped', SAMPLE_MANUAL) },
   message_received: { label: 'We got your message', group: 'Messages', when: 'When someone sends a contact form, quote request or chat message.', render: () => messageReceivedEmail(SAMPLE_MSG) },
   newsletter: { label: 'Newsletter welcome', group: 'Messages', when: 'When someone signs up for print tips.', render: () => newsletterEmail() },
   admin_order: { label: 'Team: new paid order', group: 'Team alerts', when: 'Sent to the order alert email on every paid order.', render: () => adminNewOrderEmail(SAMPLE_ORDER) },

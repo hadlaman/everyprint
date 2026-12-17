@@ -21,13 +21,14 @@ const I = {
   products: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
   emails: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   split: '<path d="M21 12A9 9 0 1112 3v9z"/><path d="M15.5 3.7A9 9 0 0120.3 8.5H15.5z"/>',
+  payouts: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
-const NAV = [['dash', 'Overview'], ['orders', 'Orders'], ['customers', 'Customers'], ['messages', 'Messages'], ['split', 'Profit split'], null, ['reps', 'Sales reps'], ['products', 'Products'], ['emails', 'Emails'], ['settings', 'Settings']];
+const NAV = [['dash', 'Overview'], ['orders', 'Orders'], ['customers', 'Customers'], ['messages', 'Messages'], ['split', 'Profit split'], ['payouts', 'Payouts'], null, ['reps', 'Sales reps'], ['products', 'Products'], ['emails', 'Emails'], ['settings', 'Settings']];
 
 // ---------- Helpers ----------
-const S = { settings: null, tiers: [], products: [], people: [], orders: [], messages: [], manual: [], balance: {}, costs: {}, comm: [] };
+const S = { settings: null, tiers: [], products: [], people: [], orders: [], messages: [], manual: [], payouts: [], balance: {}, costs: {}, comm: [] };
 const LIVE = ['paid', 'sent_to_sinalite', 'shipped'];
 const sales = (o) => Number(o.subtotal) - Number(o.credit_used);
 const orderCost = (o) => o.order_items.reduce((t, i) => t + (S.costs[i.id] || 0), 0);
@@ -75,7 +76,7 @@ function priceFor(cost, productMarkup, { discount = 0, special = null } = {}) {
 
 // ---------- Data ----------
 async function load() {
-  const [st, tiers, products, people, orders, ledger, costs, comm, msgs, manual] = await Promise.all([
+  const [st, tiers, products, people, orders, ledger, costs, comm, msgs, manual, payouts] = await Promise.all([
     db.from('settings').select('*').eq('id', 1).single(),
     db.from('pricing_tiers').select('*').order('discount_pct'),
     db.from('products').select('*, product_variants(*)').eq('product_variants.is_custom', false).order('sort').order('name'),
@@ -86,10 +87,11 @@ async function load() {
     db.from('rep_commissions').select('*').order('created_at', { ascending: false }),
     db.from('messages').select('*').order('created_at', { ascending: false }).limit(2000),
     db.from('manual_orders').select('*').order('order_date', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
+    db.from('partner_payouts').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
   ]);
   for (const r of [st, tiers, products, people, orders, ledger, costs]) if (r.error) throw r.error;
   S.settings = st.data; S.tiers = tiers.data; S.products = products.data; S.people = people.data || []; S.orders = orders.data;
-  S.comm = comm.error ? [] : comm.data; S.messages = msgs.error ? [] : msgs.data; S.manual = manual.error ? [] : manual.data;
+  S.comm = comm.error ? [] : comm.data; S.messages = msgs.error ? [] : msgs.data; S.manual = manual.error ? [] : manual.data; S.payouts = payouts.error ? [] : payouts.data;
   S.balance = {};
   ledger.data.forEach((l) => (S.balance[l.agent_id] = round2((S.balance[l.agent_id] || 0) + Number(l.amount))));
   S.costs = Object.fromEntries(costs.data.map((c) => [c.order_item_id, Number(c.cost)]));
@@ -113,7 +115,7 @@ $('#scrim').addEventListener('click', () => menu(false));
 $('#signout').addEventListener('click', async () => { await signOut(); location.href = '/login/'; });
 $('#me').innerHTML = `<i>${esc(initials(ME.full_name || ME.email))}</i><div>${esc(ME.full_name || 'Team member')}<small>${ME.is_super_admin ? 'Super admin' : 'Admin'}</small></div>`;
 
-const VIEWS = { dash: ['Overview', drawDash], orders: ['Orders', drawOrders], customers: ['Customers', drawCustomers], messages: ['Messages', drawMessages], split: ['Profit split', drawSplit], reps: ['Sales reps', drawReps], products: ['Products', drawProducts], emails: ['Emails', drawEmails], settings: ['Settings', drawSettings] };
+const VIEWS = { dash: ['Overview', drawDash], orders: ['Orders', drawOrders], customers: ['Customers', drawCustomers], messages: ['Messages', drawMessages], split: ['Profit split', drawSplit], payouts: ['Payouts', drawPayouts], reps: ['Sales reps', drawReps], products: ['Products', drawProducts], emails: ['Emails', drawEmails], settings: ['Settings', drawSettings] };
 function go(tab, { push = true } = {}) {
   if (!VIEWS[tab]) tab = 'dash';
   current = tab;
@@ -151,14 +153,17 @@ gs.addEventListener('input', debounce(() => {
   if (q.length < 2) { gr.hidden = true; return; }
   const os = S.orders.filter((o) => `#${o.order_number} ${o.order_number} ${o.ship_name} ${o.email} ${o.ship_company} ${personName(custOf(o))}`.toLowerCase().includes(q)).slice(0, 6);
   const cs = customers().filter((p) => `${p.full_name} ${p.email} ${p.brokerage} ${p.phone}`.toLowerCase().includes(q)).slice(0, 6);
+  const mos = S.manual.filter((r) => `${r.ref} ${r.customer_name} ${r.company} ${r.email} ${r.phone}`.toLowerCase().includes(q)).slice(0, 5);
   const ms = S.messages.filter((x) => `${x.name} ${x.email} ${x.company} ${x.message}`.toLowerCase().includes(q)).slice(0, 5);
   const grp = (t, items) => items ? `<div class="grp">${t}</div>${items}` : '';
   gr.innerHTML = (grp('Orders', os.map((o) => `<button type="button" data-o="${o.id}"><b>#${o.order_number}</b> · ${esc(o.ship_name || '')}<small>${STATUS[o.status]?.[0] || o.status} · ${money(o.total)} · ${date(o.created_at)}</small></button>`).join('')) +
+    grp('Manual orders', mos.map((r) => `<button type="button" data-mo="${r.id}"><b>${esc(r.ref)}</b> · ${esc(r.customer_name)}<small>${esc(MANUAL_ST[r.status]?.[0] || r.status)} · ${money(r.client_total)} · ${date(r.order_date + 'T12:00:00')}</small></button>`).join('')) +
     grp('Customers', cs.map((p) => `<button type="button" data-c="${p.id}"><b>${esc(personName(p))}</b><small>${esc(p.email)}${p.brokerage ? ' · ' + esc(p.brokerage) : ''}</small></button>`).join('')) +
     grp('Messages', ms.map((x) => `<button type="button" data-m="${x.id}"><b>${esc(x.name || x.email)}</b><small>${esc(FORMS[x.form]?.[0] || x.form)} · ${esc((x.message || '').slice(0, 60))}</small></button>`).join(''))) || '<div class="empty" style="padding:18px">Nothing matches that.</div>';
   gr.hidden = false;
   $$('[data-o]', gr).forEach((b) => b.addEventListener('click', () => { gr.hidden = true; gs.value = ''; openOrder(b.dataset.o); }));
   $$('[data-c]', gr).forEach((b) => b.addEventListener('click', () => { gr.hidden = true; gs.value = ''; openCustomer(b.dataset.c); }));
+  $$('[data-mo]', gr).forEach((b) => b.addEventListener('click', () => { gr.hidden = true; gs.value = ''; openManual(b.dataset.mo); }));
   $$('[data-m]', gr).forEach((b) => b.addEventListener('click', () => { gr.hidden = true; gs.value = ''; openMessage(b.dataset.m); }));
 }, 150));
 document.addEventListener('click', (e) => { if (!e.target.closest('.adm-search')) gr.hidden = true; });
@@ -244,6 +249,7 @@ function bindGo(root) {
   $$('[data-o]', root).forEach((b) => b.addEventListener('click', () => openOrder(b.dataset.o)));
   $$('[data-c]', root).forEach((b) => b.addEventListener('click', () => openCustomer(b.dataset.c)));
   $$('[data-m]', root).forEach((b) => b.addEventListener('click', () => openMessage(b.dataset.m)));
+  $$('[data-mo]', root).forEach((b) => { b.addEventListener('click', () => openManual(b.dataset.mo)); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') openManual(b.dataset.mo); }); });
 }
 
 // ---------- Orders ----------
@@ -258,24 +264,40 @@ function orderRows(list) {
       <td data-l="Total" class="num"><b>${money(o.total)}</b></td>
     </tr>`).join('')}</tbody></table></div>`;
 }
+function manualRows(list) {
+  return `<div class="tw"><table class="t cards"><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th class="num">Invoice total</th></tr></thead><tbody>
+    ${list.map((r) => `<tr class="click" data-mo="${r.id}" tabindex="0">
+      <td class="lead"><b>${esc(r.ref)}</b> ${pill('Manual', 'ok')}<span class="sub">${esc(r.description || '')}${r.quantity ? ' · ' + r.quantity : ''}</span></td>
+      <td data-l="Customer"><span><b>${esc(r.customer_name)}</b><span class="sub">${esc(r.company || r.email || r.phone || '')}</span></span></td>
+      <td data-l="Date">${date(r.order_date + 'T12:00:00')}</td>
+      <td data-l="Status">${pill(MANUAL_ST[r.status]?.[0] || r.status, MANUAL_ST[r.status]?.[1] || '')}${r.tracking_number ? `<span class="sub mono">${esc(r.tracking_number)}</span>` : ''}</td>
+      <td data-l="Invoice total" class="num"><b>${money(r.client_total)}</b></td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
 function drawOrders() {
-  const F = [['paid', 'To send'], ['sent_to_sinalite', 'In production'], ['shipped', 'Shipped'], ['pending_payment', 'Unpaid'], ['cancelled', 'Cancelled'], ['all', 'All']];
+  const F = [['paid', 'To send'], ['sent_to_sinalite', 'In production'], ['shipped', 'Shipped'], ['manual', 'Manual'], ['pending_payment', 'Unpaid'], ['cancelled', 'Cancelled'], ['all', 'All']];
   const q = orderQ.toLowerCase();
+  const mlist = S.manual.filter((r) => !q || `${r.ref} ${r.customer_name} ${r.company} ${r.email} ${r.phone} ${r.description} ${r.referred_by}`.toLowerCase().includes(q));
   const list = S.orders.filter((o) => (orderFilter === 'all' || o.status === orderFilter) &&
     (!q || `#${o.order_number} ${o.ship_name} ${o.ship_company} ${o.email} ${personName(custOf(o))} ${o.ship_city} ${o.sinalite_order_ref || ''} ${o.tracking_number || ''}`.toLowerCase().includes(q)));
   V().innerHTML = `
     <section class="panel">
       <div class="toolbar" style="margin-bottom:14px">
-        <div class="chips">${F.map(([k, l]) => `<button type="button" data-f="${k}" class="${orderFilter === k ? 'active' : ''}">${l}<span>${k === 'all' ? S.orders.length : S.orders.filter((o) => o.status === k).length}</span></button>`).join('')}</div>
+        <div class="chips">${F.map(([k, l]) => `<button type="button" data-f="${k}" class="${orderFilter === k ? 'active' : ''}">${l}<span>${k === 'all' ? S.orders.length : k === 'manual' ? S.manual.length : S.orders.filter((o) => o.status === k).length}</span></button>`).join('')}</div>
         <div class="grow"><input type="search" id="oq" placeholder="Order #, name, email, city or tracking" value="${esc(orderQ)}" aria-label="Search orders"></div>
         <button class="btn quiet small" id="oexp" type="button">Export CSV</button>
+        <button class="btn small" id="onew" type="button">New manual order</button>
       </div>
       ${orderFilter === 'paid' && list.length ? '<p class="small muted" style="margin:0 0 12px">These are paid. Check the files, place them on SinaLite, then mark them sent. The customer is emailed at each step.</p>' : ''}
-      ${list.length ? orderRows(list) : empty(orderFilter === 'paid' ? 'Nothing to send right now' : 'No orders here', orderFilter === 'paid' ? '<br>New paid orders show up here and in your inbox.' : '')}
+      ${orderFilter === 'manual' ? (mlist.length ? manualRows(mlist) : empty('No manual orders yet', '<br>Use "New manual order" for orders taken by phone, email or in person, and for past orders you want on the books.')) : list.length ? orderRows(list) : empty(orderFilter === 'paid' ? 'Nothing to send right now' : 'No orders here', orderFilter === 'paid' ? '<br>New paid orders show up here and in your inbox.' : '')}
     </section>`;
   $$('.chips [data-f]', V()).forEach((b) => b.addEventListener('click', () => { orderFilter = b.dataset.f; drawOrders(); }));
   const inp = $('#oq');
   inp.addEventListener('input', debounce(() => { orderQ = inp.value; drawOrders(); const n = $('#oq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+  $('#onew').addEventListener('click', () => openManual(null));
+  bindGo(V());
+  if (orderFilter === 'manual') { $('#oexp').addEventListener('click', () => csv('everyprint-manual-orders', [['Order', 'Date', 'Status', 'Customer', 'Company', 'Email', 'Phone', 'What', 'Qty', 'Referred by', 'SinaLite cost', 'Other costs', 'Client price', 'HST', 'Invoice total', 'Cashback', 'Net profit', 'Notes'],
+    ...mlist.map((r) => [r.ref, r.order_date, MANUAL_ST[r.status]?.[0] || r.status, r.customer_name, r.company, r.email, r.phone, r.description, r.quantity, r.referred_by, r.sinalite_cost, r.other_cost, r.client_price, r.hst, r.client_total, r.cashback_amount, r.net_profit, r.notes])])); return; }
   $('#oexp').addEventListener('click', () => csv('everyprint-orders', [['Order', 'Date', 'Status', 'Customer', 'Email', 'Company', 'City', 'Province', 'Products', 'Credit used', 'Shipping', 'Tax', 'Total', 'Print cost', 'SinaLite ref', 'Tracking'],
     ...list.map((o) => [o.order_number, o.created_at?.slice(0, 10), STATUS[o.status]?.[0] || o.status, o.ship_name, o.email, o.ship_company, o.ship_city, o.ship_province, o.subtotal, o.credit_used, o.shipping, o.tax, o.total, round2(orderCost(o)), o.sinalite_order_ref, o.tracking_number])]));
   $$('tr[data-o]', V()).forEach((r) => { r.addEventListener('click', () => openOrder(r.dataset.o)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }); });
@@ -325,10 +347,13 @@ async function openOrder(id) {
             <label for="sref">SinaLite order number</label><input id="sref" type="text" value="${esc(o.sinalite_order_ref || '')}" style="margin-bottom:10px">
             <button class="btn block" type="button" data-act="send">Mark as in production</button>` : ''}
           ${o.status === 'sent_to_sinalite' ? `<h3>Next step</h3><p class="small" style="margin:0 0 10px">SinaLite order <b>${esc(o.sinalite_order_ref || 'not recorded')}</b>. Add tracking when it ships.</p>
+            <label for="track">Tracking number</label><input id="track" type="text" value="${esc(o.tracking_number || '')}" placeholder="Paste it from the SinaLite email" style="margin-bottom:10px">
+            <label for="turl">Tracking link (optional)</label><input id="turl" type="text" value="${esc(o.tracking_url || '')}" placeholder="We pick the carrier for you if blank" style="margin-bottom:10px">
+            <button class="btn block" type="button" data-act="ship">Mark as shipped and email the customer</button>` : ''}
+          ${o.status === 'shipped' ? `<h3>Shipped</h3><p class="small" style="margin:0 0 10px">${when(o.shipped_at)}</p>
             <label for="track">Tracking number</label><input id="track" type="text" value="${esc(o.tracking_number || '')}" style="margin-bottom:10px">
             <label for="turl">Tracking link (optional)</label><input id="turl" type="text" value="${esc(o.tracking_url || '')}" style="margin-bottom:10px">
-            <button class="btn block" type="button" data-act="ship">Mark as shipped</button>` : ''}
-          ${o.status === 'shipped' ? `<h3>Shipped</h3><p class="small" style="margin:0">${when(o.shipped_at)}${o.tracking_number ? `<br>Tracking <span class="mono">${esc(o.tracking_number)}</span>` : ''}${o.tracking_url ? `<br><a href="${esc(o.tracking_url)}" target="_blank" rel="noopener">Track package</a>` : ''}</p>` : ''}
+            <button class="btn quiet block" type="button" data-act="retrack">Update tracking and email the customer</button>` : ''}
           ${o.status === 'pending_payment' ? `<h3>Not paid</h3><p class="small" style="margin:0">They started checkout but did not pay.${o.email ? ` <a href="mailto:${esc(o.email)}?subject=${encodeURIComponent('Your EveryPrint order')}">Send a friendly follow up</a>.` : ''}</p>` : ''}
           ${cancelled ? `<h3>Cancelled</h3><p class="small" style="margin:0">${when(o.cancelled_at)}</p>` : ''}
         </div>
@@ -361,11 +386,11 @@ async function openOrder(id) {
     catch (err) { toast(err.message, true); }
     e.target.disabled = false;
   });
-  const act = async (patch, msg, btn) => {
+  const act = async (patch, msg, btn, forceEv = null) => {
     if (btn) btn.disabled = true;
     const { error } = await db.from('orders').update(patch).eq('id', o.id);
     if (error) { if (btn) btn.disabled = false; return toast(error.message, true); }
-    const ev = { sent_to_sinalite: 'production', shipped: 'shipped', cancelled: 'cancelled' }[patch.status];
+    const ev = forceEv || { sent_to_sinalite: 'production', shipped: 'shipped', cancelled: 'cancelled' }[patch.status];
     let mailed = null;
     if (ev) { try { mailed = (await apiPost('notify-order', { order_id: o.id, event: ev })).ok; } catch { mailed = false; } }
     toast(mailed === false ? `${msg} The email to the customer could not be sent.` : mailed ? `${msg} The customer was emailed.` : msg, mailed === false);
@@ -373,6 +398,7 @@ async function openOrder(id) {
   };
   $('[data-act=send]')?.addEventListener('click', (e) => act({ status: 'sent_to_sinalite', sinalite_order_ref: $('#sref').value.trim() || null }, 'Marked as in production.', e.target));
   $('[data-act=ship]')?.addEventListener('click', (e) => act({ status: 'shipped', tracking_number: $('#track').value.trim() || null, tracking_url: $('#turl').value.trim() || null }, 'Marked as shipped.', e.target));
+  $('[data-act=retrack]')?.addEventListener('click', (e) => act({ tracking_number: $('#track').value.trim() || null, tracking_url: $('#turl').value.trim() || null }, 'Tracking updated.', e.target, 'shipped'));
   $('[data-act=cancel]')?.addEventListener('click', (e) => {
     const paid = LIVE.includes(o.status);
     if (!window.confirm(`Cancel order #${o.order_number}?${paid ? '\n\nAny credit earned is reversed and credit used is returned. Remember to refund the payment in Stripe.' : ''}`)) return;
@@ -425,6 +451,7 @@ async function openCustomer(id) {
   const st = custStats(id);
   const theirOrders = S.orders.filter((o) => o.agent_id === id && o.status !== 'pending_payment');
   const theirMsgs = S.messages.filter((x) => x.email && x.email === a.email);
+  const theirManual = S.manual.filter((r) => r.agent_id === id || (!r.agent_id && r.email && a.email && r.email.toLowerCase() === a.email.toLowerCase()));
   const self = id === m.session.user.id;
   openModal(`
     ${head(`<span class="who">${avatar(a.full_name, a.email)}<span>${esc(personName(a))}</span></span>`, `${esc(a.email)} · joined ${date(a.created_at)} ${roleOf(a)}`, `<a class="btn quiet small" href="mailto:${esc(a.email)}">Email</a>`)}
@@ -485,12 +512,15 @@ async function openCustomer(id) {
         </div>
       </div>
       ${theirOrders.length ? `<div><h3 style="font-size:16px;margin:8px 0">Their orders</h3>${orderRows(theirOrders)}</div>` : ''}
+      <div><div class="panel-h" style="margin:8px 0"><h3 style="font-size:16px;margin:0">Manual orders</h3><button class="btn quiet small" type="button" id="a-newmo">Add a manual order for them</button></div>${theirManual.length ? manualRows(theirManual) : '<p class="small muted" style="margin:0">None yet. Orders you place for them by phone or in person go here, and their cashback lands on this account.</p>'}</div>
       ${theirMsgs.length ? `<div><h3 style="font-size:16px;margin:8px 0">Their messages</h3><div class="feed">${theirMsgs.map((x) => `<div class="frow" role="button" tabindex="0" data-m="${x.id}"><div><b>${esc(FORMS[x.form]?.[0] || x.form)}</b><small>${esc((x.message || '').slice(0, 90))}</small></div><span class="ago">${ago(x.created_at)}</span></div>`).join('')}</div></div>` : ''}
     </div>`, true);
 
   $$('#modal tr[data-o]').forEach((r) => r.addEventListener('click', () => openOrder(r.dataset.o)));
   $$('#modal [data-m]').forEach((b) => b.addEventListener('click', () => openMessage(b.dataset.m)));
   $('#sp-q').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); $$('#modal [data-pn]').forEach((r) => (r.style.display = r.dataset.pn.includes(q) ? '' : 'none')); });
+  $('#a-newmo')?.addEventListener('click', () => openManual(null, { agentId: a.id }));
+  $$('#modal tr[data-mo]').forEach((r) => r.addEventListener('click', () => openManual(r.dataset.mo)));
   $('#a-isrep').addEventListener('change', (e) => { $('#a-repfields').style.display = e.target.checked ? '' : 'none'; if (e.target.checked && !$('#a-code').value) $('#a-code').value = (a.full_name || '').split(' ')[0].toUpperCase().replace(/[^A-Z0-9]/g, ''); });
   $('#a-reset').addEventListener('click', async (e) => {
     e.target.disabled = true;
@@ -600,7 +630,7 @@ function openMessage(id) {
 // ---------- Profit split ----------
 // Every live order, website and manual, in one place: what came in, what it cost, the cashback given,
 // the net profit, and each partner's share so you know what to invoice each month.
-const MANUAL_ST = { quote: ['Quote', ''], ordered: ['Ordered', 'warn'], in_production: ['In production', 'warn'], delivered: ['Delivered', 'ok'], paid: ['Paid', 'ok'], cancelled: ['Cancelled', 'bad'] };
+const MANUAL_ST = { quote: ['Quote', ''], ordered: ['Ordered', 'warn'], in_production: ['In production', 'warn'], shipped: ['Shipped', 'ok'], delivered: ['Delivered', 'ok'], paid: ['Paid', 'ok'], cancelled: ['Cancelled', 'bad'] };
 const MANUAL_LIVE = (r) => !['quote', 'cancelled'].includes(r.status);
 const REFERRERS = ['Bashar', 'Lori', 'Stephanie', 'EveryPrint website', 'Other'];
 const partners = () => (Array.isArray(S.settings.partner_split) && S.settings.partner_split.length ? S.settings.partner_split : [{ name: 'EveryPrint Inc.', pct: 20 }, { name: 'Lori', pct: 20 }, { name: 'Stephanie', pct: 20 }, { name: 'Bashar / HADLAMAN Inc.', pct: 40 }]);
@@ -658,7 +688,7 @@ function drawSplit() {
     </div>
     <section class="panel">
       <div class="panel-h"><div><h2>Who gets what for ${monthName(splitYm)}</h2><p>Net profit split by partner. These are the amounts to invoice for the month.</p></div></div>
-      <div class="kpis split-cards">${P.map((p) => `<div class="kpi"><span class="l">${esc(p.name)} · ${+p.pct}%</span><span class="v">${money(shareOf(t.net, p))}</span><span class="s">${money(t.net)} × ${+p.pct}%</span></div>`).join('')}</div>
+      <div class="kpis split-cards">${P.map((p) => `<div class="kpi"><span class="l">${esc(p.name)} · ${+p.pct}%</span><span class="v">${money(shareOf(t.net, p))}</span><span class="s">${money(t.net)} × ${+p.pct}%${p.charges_hst ? ` · invoices ${money(round2(shareOf(t.net, p) * (1 + Number(S.settings.hst_pct ?? 13) / 100)))} with HST` : p.paid_out === false ? ' · stays in the company' : ''}</span></div>`).join('')}</div>
       <p class="small muted" style="margin:12px 0 0">Referred by Bashar this month: <b>${bashar.n} order${bashar.n === 1 ? '' : 's'}</b>, ${money(bashar.price)} in sales, ${money(bashar.net)} net profit.${quotes.length ? ` · ${quotes.length} open quote${quotes.length === 1 ? '' : 's'} not counted yet.` : ''}</p>
     </section>
     <section class="panel">
@@ -688,7 +718,6 @@ function drawSplit() {
       ${ME.is_super_admin ? '<button class="btn" id="ps-save" type="button" style="justify-self:start">Save split</button>' : ''}
     </section>`;
   bindGo(V());
-  $$('[data-mo]', V()).forEach((r) => { r.addEventListener('click', () => openManual(r.dataset.mo)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openManual(r.dataset.mo); }); });
   $$('tr[data-o]', V()).forEach((r) => r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }));
   $$('tr[data-ym]', V()).forEach((r) => { const f = () => { splitYm = r.dataset.ym; drawSplit(); }; r.addEventListener('click', f); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') f(); }); });
   $('#sp-prev').addEventListener('click', () => { splitYm = shiftYm(splitYm, -1); drawSplit(); });
@@ -718,7 +747,7 @@ function calcManual(v) {
   const cashback = round2(Math.max(gross, 0) * Number(v.cb || 0) / 100);
   return { mk, cost, price, hst, total: round2(price + hst), gross, cashback, net: round2(gross - cashback) };
 }
-function openManual(id) {
+function openManual(id, preset = {}) {
   const r = id ? S.manual.find((x) => x.id === id) : null;
   if (id && !r) return toast('That order could not be found.', true);
   const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -726,7 +755,7 @@ function openManual(id) {
   const custs = customers().slice().sort((a, b) => personName(a).localeCompare(personName(b)));
   const refs = [...REFERRERS, ...S.people.filter((p) => p.is_rep).map(personName)].filter((x, i, a) => a.indexOf(x) === i);
   if (r?.referred_by && !refs.includes(r.referred_by)) refs.push(r.referred_by);
-  openModal(`${head(r ? `Order ${esc(r.ref)}` : 'Add a manual order', r ? `Added ${when(r.created_at)}` : 'For orders taken by phone, email or in person')}
+  openModal(`${head(r ? `Order ${esc(r.ref)}` : 'Add a manual order', r ? `Added ${when(r.created_at)}${r.last_emailed_at ? ` · customer last emailed ${when(r.last_emailed_at)}` : ''}` : 'For orders taken by phone, email or in person, or past orders')}
     <div class="form">
       <div class="row"><div><label for="mo-date">Date</label><input id="mo-date" type="date" value="${v('order_date', iso)}"></div><div><label for="mo-status">Status</label><select id="mo-status">${Object.entries(MANUAL_ST).map(([k, [l]]) => `<option value="${k}" ${(r?.status || 'ordered') === k ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="help">Quotes and cancelled orders are not counted in profit.</div></div></div>
       <div><label for="mo-acct">Customer account (optional)</label><select id="mo-acct"><option value="">No account, or not sure</option>${custs.map((p) => `<option value="${p.id}" ${r?.agent_id === p.id ? 'selected' : ''}>${esc(personName(p))} · ${esc(p.email)}</option>`).join('')}</select><div class="help">Pick their account to fill in their details. Cashback only goes on their account as credit when one is picked.</div></div>
@@ -737,10 +766,13 @@ function openManual(id) {
       <div class="row"><div><label for="mo-sl">SinaLite cost ($)</label><input id="mo-sl" type="number" min="0" step="0.01" value="${v('sinalite_cost')}" inputmode="decimal"></div><div><label for="mo-oth">Shipping and other costs ($)</label><input id="mo-oth" type="number" min="0" step="0.01" value="${r ? v('other_cost') : ''}" inputmode="decimal"></div></div>
       <div class="row"><div><label for="mo-mk">Markup on cost (%)</label><input id="mo-mk" type="number" step="0.5" value="${r?.markup_pct ?? ''}" placeholder="${+S.settings.default_markup_pct} (default)"></div><div><label for="mo-price">Client price ($)</label><input id="mo-price" type="number" min="0" step="0.01" inputmode="decimal"><label class="check small" style="margin-top:6px"><input type="checkbox" id="mo-ovr" ${r?.price_override ? 'checked' : ''}> Set the price by hand</label></div></div>
       <div class="row"><div><label for="mo-cb">Cashback</label><select id="mo-cb">${[[0, 'None'], [2, '2% of profit'], [5, '5% of profit']].map(([k, l]) => `<option value="${k}" ${Number(r?.cashback_pct || 0) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label for="mo-notes">Notes</label><input id="mo-notes" type="text" value="${v('notes')}"></div></div>
+      <div class="row" id="mo-shiprow"><div><label for="mo-track">Tracking number</label><input id="mo-track" type="text" value="${v('tracking_number')}" placeholder="Paste it from the SinaLite email"><div class="help">Set the status to Shipped and the customer gets it by email.</div></div><div><label for="mo-turl">Tracking link (optional)</label><input id="mo-turl" type="text" inputmode="url" value="${v('tracking_url')}" placeholder="We pick the carrier for you if blank"></div></div>
+      <label class="check" id="mo-mailrow" hidden><input type="checkbox" id="mo-mail"> <span id="mo-mailtxt"></span></label>
       <div class="box" id="mo-sum" aria-live="polite"></div>
       <div class="actions"><button class="btn" id="mo-save" type="button">${r ? 'Save changes' : 'Add order'}</button>${r ? '<button class="btn quiet small" id="mo-del" type="button" style="margin-left:auto">Delete</button>' : ''}</div>
     </div>`);
   const price = $('#mo-price');
+  if (!r && preset.agentId) { $('#mo-acct').value = preset.agentId; setTimeout(() => $('#mo-acct').dispatchEvent(new Event('change')), 0); }
   if (r) price.value = Number(r.client_price).toFixed(2);
   const read = () => ({ sinalite: $('#mo-sl').value, other: $('#mo-oth').value, markup: $('#mo-mk').value, override: $('#mo-ovr').checked, price: price.value, cb: $('#mo-cb').value });
   const paint = () => {
@@ -758,6 +790,22 @@ function openManual(id) {
       ${partners().map((p) => `<span>${esc(p.name)} ${+p.pct}%</span><b>${money(shareOf(c.net, p))}</b>`).join('')}
     </div>${c.gross < 0 ? '<p class="small" style="color:var(--bad);margin:8px 0 0">This price is below cost.</p>' : ''}`;
   };
+  const EV = { ordered: 'received', in_production: 'production', shipped: 'shipped', cancelled: 'cancelled' };
+  const mailEvent = () => { const st = $('#mo-status').value; if (r && r.status === st && !(st === 'shipped' && $('#mo-track').value.trim() !== (r.tracking_number || ''))) return null; if (!r && st !== 'ordered' && st !== 'in_production' && st !== 'shipped') return null; return EV[st] || null; };
+  const mailPaint = () => {
+    const ev = mailEvent(), to = $('#mo-email').value.trim();
+    const label = { received: 'Email them a copy of this order', production: 'Email them that it is in production', shipped: 'Email them that it shipped, with tracking', cancelled: 'Email them that it was cancelled' }[ev];
+    $('#mo-mailrow').hidden = !ev;
+    if (ev) {
+      $('#mo-mailtxt').innerHTML = to ? `${label} <span class="muted">(${esc(to)})</span>` : `${label} <span class="muted">(add an email above first)</span>`;
+      $('#mo-mail').disabled = !to;
+      if (!to) $('#mo-mail').checked = false;
+      else if ($('#mo-mail').dataset.ev !== ev) { $('#mo-mail').checked = ev !== 'received' || !r && $('#mo-date').value >= iso; $('#mo-mail').dataset.ev = ev; }
+    }
+    if ($('#mo-status').value === 'shipped' && !$('#mo-track').value.trim()) $('#mo-track').placeholder = 'Add tracking so the customer can follow it';
+  };
+  ['#mo-status', '#mo-email', '#mo-track', '#mo-date', '#mo-acct'].forEach((x) => { $(x).addEventListener('input', mailPaint); $(x).addEventListener('change', mailPaint); });
+  setTimeout(mailPaint, 10);
   ['#mo-sl', '#mo-oth', '#mo-mk', '#mo-price', '#mo-cb', '#mo-ovr', '#mo-acct'].forEach((s) => { $(s).addEventListener('input', paint); $(s).addEventListener('change', paint); });
   $('#mo-acct').addEventListener('change', () => {
     const p = S.people.find((x) => x.id === $('#mo-acct').value); if (!p) return;
@@ -782,12 +830,17 @@ function openManual(id) {
       markup_pct: $('#mo-mk').value === '' ? null : Number($('#mo-mk').value),
       price_override: $('#mo-ovr').checked, client_price: c.price, hst_pct: Number(S.settings.hst_pct ?? 13),
       cashback_pct: Number($('#mo-cb').value), notes: $('#mo-notes').value.trim() || null,
+      tracking_number: $('#mo-track').value.trim() || null, tracking_url: $('#mo-turl').value.trim() || null,
     };
+    if (row.status === 'shipped' && !(r?.shipped_at)) row.shipped_at = new Date().toISOString();
+    const ev = !$('#mo-mailrow').hidden && $('#mo-mail').checked ? mailEvent() : null;
     e.target.disabled = true;
-    const { error } = r ? await db.from('manual_orders').update(row).eq('id', r.id) : await db.from('manual_orders').insert(row);
-    e.target.disabled = false;
-    if (error) return toast(error.message, true);
-    toast(r ? 'Order saved' : 'Order added'); closeModal();
+    const { data: saved, error } = r ? await db.from('manual_orders').update(row).eq('id', r.id).select().single() : await db.from('manual_orders').insert(row).select().single();
+    if (error) { e.target.disabled = false; return toast(error.message, true); }
+    let mailed = null;
+    if (ev && saved?.id) { try { mailed = (await apiPost('notify-manual', { id: saved.id, event: ev })).ok; } catch { mailed = false; } }
+    const msg = r ? 'Order saved.' : 'Order added.';
+    toast(mailed === false ? `${msg} The email to the customer could not be sent.` : mailed ? `${msg} The customer was emailed.` : msg, mailed === false); closeModal();
     splitYm = row.order_date.slice(0, 7);
     await refresh();
   });
@@ -797,6 +850,102 @@ function openManual(id) {
     if (error) return toast(error.message, true);
     toast('Order deleted'); closeModal(); await refresh();
   });
+}
+
+// ---------- Payouts ----------
+// Each month's orders are paid out on the 1st of the next month. Partners who charge HST (HADLAMAN Inc.)
+// are owed their share plus HST. EveryPrint Inc.'s share stays in the company.
+const payees = () => partners().map((p, i) => ({ ...p, key: p.key || `p${i}` })).filter((p) => p.paid_out !== false);
+const ymFirst = (ym) => `${ym}-01`;
+const dueDate = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5), 1); // the 1st of the following month
+const dueLabel = (ym) => dueDate(ym).toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' });
+function owedFor(ym, p, net) {
+  const share = shareOf(net, p);
+  const hst = p.charges_hst ? round2(share * Number(S.settings.hst_pct ?? 13) / 100) : 0;
+  const paid = round2(S.payouts.filter((x) => x.period.slice(0, 7) === ym && x.partner_key === p.key).reduce((t, x) => t + Number(x.amount), 0));
+  const due = round2(share + hst);
+  return { share, hst, due, paid, left: round2(due - paid) };
+}
+let payYm = shiftYm(ymOf(new Date()), -1);
+function drawPayouts() {
+  const all = ledger();
+  const netOf = (ym) => totals(all.filter((r) => r.ym === ym)).net;
+  const P = payees(), kept = partners().filter((p) => p.paid_out === false);
+  const net = netOf(payYm);
+  const isOpen = payYm === ymOf(new Date());
+  const overdue = !isOpen && new Date() >= dueDate(payYm);
+  const first = all.length ? all[all.length - 1].ym : payYm;
+  const months = [...Array(12)].map((_, i) => shiftYm(ymOf(new Date()), -i)).filter((ym) => ym >= first || ym === payYm);
+  const outstanding = months.filter((ym) => ym !== ymOf(new Date())).reduce((s, ym) => s + P.reduce((t, p) => t + Math.max(0, owedFor(ym, p, netOf(ym)).left), 0), 0);
+
+  V().innerHTML = `
+    <div class="toolbar" style="margin-bottom:16px">
+      <div class="monthpick"><button class="btn quiet small" type="button" id="po-prev" aria-label="Previous month">‹</button><b>${monthName(payYm)}</b><button class="btn quiet small" type="button" id="po-next" aria-label="Next month" ${isOpen ? 'disabled' : ''}>›</button></div>
+      <div class="grow"></div>
+      <button class="btn quiet small" type="button" id="po-csv">Export payouts</button>
+    </div>
+    <div class="notice ${isOpen ? 'info' : overdue && P.some((p) => owedFor(payYm, p, net).left > 0.004) ? 'warn' : 'ok'}" style="margin-bottom:16px">
+      ${isOpen ? `${monthName(payYm)} is still open. These amounts grow as orders come in and are paid out on <b>${dueLabel(payYm)}</b>.` : `Orders from ${monthName(payYm)} are paid out on <b>${dueLabel(payYm)}</b>. Net profit for the month: <b>${money(net)}</b>.`}
+    </div>
+    <div class="kpis">${P.map((p) => { const o = owedFor(payYm, p, net); const done = o.due > 0 && o.left <= 0.004; return `
+      <div class="kpi">
+        <span class="l">${esc(p.name)} · ${+p.pct}%${p.charges_hst ? ' + HST' : ''}</span>
+        <span class="v" style="${done ? 'color:var(--ok)' : ''}">${money(done ? o.paid : o.left)}</span>
+        <span class="s">${done ? `Paid in full · ${money(o.due)}` : o.paid > 0 ? `Left to pay of ${money(o.due)} · ${money(o.paid)} paid` : o.due > 0 ? (isOpen ? `So far · paid out ${dueLabel(payYm)}` : overdue ? `<span class="down">Overdue, was due ${dueLabel(payYm)}</span>` : `Due ${dueLabel(payYm)}`) : 'Nothing owed'}</span>
+        <span class="s">${money(o.share)} share${p.charges_hst ? ` + ${money(o.hst)} HST` : ''}</span>
+        ${!done && o.due > 0 ? `<button class="btn small" type="button" data-pay="${esc(p.key)}" style="margin-top:10px;justify-self:start">${isOpen ? 'Record a payout' : 'Record payout'}</button>` : ''}
+      </div>`; }).join('')}
+      ${kept.map((p) => `<div class="kpi" style="background:var(--mist);border-color:transparent"><span class="l">${esc(p.name)} · ${+p.pct}%</span><span class="v">${money(shareOf(net, p))}</span><span class="s">Stays in the company, nothing to pay out</span></div>`).join('')}
+    </div>
+    <section class="panel">
+      <div class="panel-h"><div><h2>Month by month</h2><p>${outstanding > 0.004 ? `<b>${money(outstanding)}</b> still to pay for past months.` : 'Everyone is paid up for past months.'} Tap a month to open it.</p></div></div>
+      <div class="tw"><table class="t cards"><thead><tr><th>Orders in</th><th>Paid out on</th><th class="num">Net profit</th>${P.map((p) => `<th class="num">${esc(p.name.split(' /')[0])}</th>`).join('')}</tr></thead><tbody>
+        ${months.map((ym) => { const n = netOf(ym); const open = ym === ymOf(new Date()); return `<tr class="click ${ym === payYm ? 'sel' : ''}" tabindex="0" data-pym="${ym}">
+          <td class="lead"><b>${monthName(ym)}</b>${open ? ' ' + pill('Open') : ''}</td><td data-l="Paid out on">${dueLabel(ym)}</td>
+          <td data-l="Net profit" class="num">${money(n)}</td>
+          ${P.map((p) => { const o = owedFor(ym, p, n); const st = o.due <= 0 ? '' : o.left <= 0.004 ? pill('Paid', 'ok') : open ? '' : new Date() >= dueDate(ym) ? pill(`${money(o.left)} due`, 'bad') : pill('Due', 'warn'); return `<td data-l="${esc(p.name)}" class="num">${money(o.due)}<span class="sub">${st}</span></td>`; }).join('')}
+        </tr>`; }).join('')}
+      </tbody></table></div>
+    </section>
+    <section class="panel">
+      <div class="panel-h"><div><h2>Payouts recorded</h2><p>Every e-Transfer, cheque or invoice payment, newest first.</p></div></div>
+      ${S.payouts.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paid on</th><th>To</th><th>For</th><th>How</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+        ${S.payouts.map((x) => `<tr><td class="lead"><b>${date(x.paid_on + 'T12:00:00')}</b>${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}</td><td data-l="To">${esc(partners().find((p) => p.key === x.partner_key)?.name || x.partner_key)}</td><td data-l="For">${monthName(x.period.slice(0, 7))}</td><td data-l="How">${esc(x.method || '')}</td><td data-l="Amount" class="num"><b>${money(x.amount)}</b>${Number(x.hst) ? `<span class="sub">incl. ${money(x.hst)} HST</span>` : ''}</td><td style="justify-content:flex-end">${ME.is_super_admin ? `<button class="btn quiet small" type="button" data-podel="${x.id}" aria-label="Delete payout">✕</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : empty('No payouts recorded yet', `<br>Orders from each month are paid out on the 1st of the next month. Record each payment here so everyone can see what is paid.`)}
+    </section>`;
+  $('#po-prev').addEventListener('click', () => { payYm = shiftYm(payYm, -1); drawPayouts(); });
+  $('#po-next').addEventListener('click', () => { if (!isOpen) { payYm = shiftYm(payYm, 1); drawPayouts(); } });
+  $$('tr[data-pym]', V()).forEach((r) => { const f = () => { payYm = r.dataset.pym; drawPayouts(); }; r.addEventListener('click', f); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') f(); }); });
+  $('#po-csv').addEventListener('click', () => csv('everyprint-payouts', [['Paid on', 'To', 'For month', 'Method', 'Amount', 'HST included', 'Note'], ...S.payouts.map((x) => [x.paid_on, partners().find((p) => p.key === x.partner_key)?.name || x.partner_key, x.period.slice(0, 7), x.method, x.amount, x.hst, x.note])]));
+  $$('[data-podel]', V()).forEach((b) => b.addEventListener('click', async () => {
+    if (!window.confirm('Delete this payout record? This can\'t be undone.')) return;
+    const { error } = await db.from('partner_payouts').delete().eq('id', b.dataset.podel);
+    if (error) return toast(error.message, true);
+    toast('Payout deleted'); await refresh();
+  }));
+  $$('[data-pay]', V()).forEach((b) => b.addEventListener('click', () => {
+    const p = P.find((x) => x.key === b.dataset.pay); const o = owedFor(payYm, p, net);
+    const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    openModal(`${head(`Pay ${esc(p.name)}`, `For ${monthName(payYm)} orders · ${money(o.left)} left to pay`)}
+      <div class="form">
+        <div class="row"><div><label for="po-amt">Amount paid ($)${p.charges_hst ? ', HST included' : ''}</label><input id="po-amt" type="number" step="0.01" min="0" inputmode="decimal" value="${o.left > 0 ? o.left.toFixed(2) : ''}"></div><div><label for="po-date">Paid on</label><input id="po-date" type="date" value="${iso}"></div></div>
+        <div class="row"><div><label for="po-how">How</label><select id="po-how"><option>e-Transfer</option><option>Cheque</option><option>Bank transfer</option><option>Cash</option><option>Other</option></select></div><div><label for="po-note">Note (optional)</label><input id="po-note" type="text" placeholder="${p.charges_hst ? 'e.g. HADLAMAN invoice number' : 'e.g. e-Transfer reference'}"></div></div>
+        ${p.charges_hst ? `<p class="small muted" style="margin:0" id="po-hst"></p>` : ''}
+        <button class="btn" id="po-save" type="button" style="justify-self:start">Save payout</button>
+      </div>`);
+    const rate = Number(S.settings.hst_pct ?? 13) / 100;
+    const hstOf = () => p.charges_hst ? round2((Number($('#po-amt').value) || 0) * rate / (1 + rate)) : 0;
+    const paintH = () => { if ($('#po-hst')) $('#po-hst').textContent = `That includes ${money(hstOf())} HST.`; };
+    $('#po-amt').addEventListener('input', paintH); paintH();
+    $('#po-save').addEventListener('click', async (e) => {
+      const amt = round2(Number($('#po-amt').value));
+      if (!(amt > 0)) return toast('Enter the amount you paid.', true);
+      e.target.disabled = true;
+      const { error } = await db.from('partner_payouts').insert({ period: ymFirst(payYm), partner_key: p.key, amount: amt, hst: hstOf(), paid_on: $('#po-date').value || iso, method: $('#po-how').value, note: $('#po-note').value.trim() || null });
+      if (error) { e.target.disabled = false; return toast(error.message, true); }
+      toast('Payout recorded'); closeModal(); await refresh();
+    });
+  }));
 }
 
 // ---------- Sales reps ----------
