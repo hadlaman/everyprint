@@ -83,7 +83,7 @@ def nav_html():
     cities = ''.join(f'<li><a href="/printing/{s}/">Printing in {esc(n)}</a></li>' for s, n, *_ in CITIES[:8])
     return f'''
 <a class="skip" href="#main">Skip to content</a>
-<div class="topbar"><div class="container"><span><a href="/design/"><b>Free design</b> on orders $150+</a> &nbsp;·&nbsp; <b>Free shipping</b> anywhere in Ontario</span><span class="tb-right"><a href="tel:{PHONE_TEL}">{ICON_PHONE}<span>Call 24/7 {PHONE}</span></a><span class="tb-sep" aria-hidden="true">·</span><a class="tb-lyn" href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=topbar" target="_blank" rel="noopener">AI receptionist powered by <b>Hellolyn</b></a></span></div></div>
+<div class="topbar"><div class="container"><span><a href="/design/"><b>Free design</b> on orders $150+</a> &nbsp;·&nbsp; <b>Free shipping</b> anywhere in Ontario</span><span class="tb-right"><a href="tel:{PHONE_TEL}">{ICON_PHONE}<span>Call 24/7 {PHONE}</span></a></span></div></div>
 <header class="site-header">
   <div class="container bar">
     <a class="logo" href="/" aria-label="{NAME} home"><img src="/assets/ep-logo-horizontal.svg" alt="{NAME}" width="215" height="40"></a>
@@ -114,7 +114,7 @@ def nav_html():
           </div>
           <div class="mega-col mega-list"><h4>Printing near you</h4><ul class="mega-ul">{cities}<li><a class="textlink" href="/printing/">All Ontario cities</a></li></ul></div>
           <div class="mega-col mega-list"><h4>Company</h4><ul class="mega-ul"><li><a href="/how-it-works/">How it works</a></li><li><a href="/cashback/">2% back</a></li><li><a href="/business-pricing/">Business pricing</a></li><li><a href="/real-estate/">Real estate print</a></li><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact</a></li></ul></div>
-          <div class="mega-feature"><h3>Call us 24/7</h3><p>Questions about a file, a deadline or a big order? Call any time, day or night. Lyn, our AI receptionist powered by Hellolyn, answers every call and passes your request straight to our team.</p><a class="btn light small" href="tel:{PHONE_TEL}">{PHONE}</a><a class="textlink light" href="/contact/" data-message-wizard>Send a message</a></div>
+          <div class="mega-feature"><h3>Call us 24/7</h3><p>Questions about a file, a deadline or a big order? Call any time, day or night. Our AI receptionist answers every call and passes your request straight to our team.</p><a class="btn light small" href="tel:{PHONE_TEL}">{PHONE}</a><a class="textlink light" href="/contact/" data-message-wizard>Send a message</a></div>
         </div></div>
       </div>
       <a href="/shop/" data-nav="shop">Shop</a>
@@ -175,7 +175,7 @@ def footer_html():
       <div class="brand">
         <img src="/assets/ep-logo-horizontal-reversed.svg" alt="{NAME}" width="236" height="44" loading="lazy">
         <p>Print for every business, from business cards to banners. Prices for everyone, every file checked by a person and free shipping anywhere in Ontario.</p>
-        <p class="ft-contact"><a href="tel:{PHONE_TEL}">{ICON_PHONE} Call 24/7 {PHONE}</a><a href="https://hellolyn.com/?utm_source=everyprint&amp;utm_medium=footer" target="_blank" rel="noopener" class="ft-lyn">AI receptionist powered by Hellolyn</a><a href="mailto:{EMAIL}">{EMAIL}</a><a href="/contact/" data-message-wizard>Send us a message</a><a href="mailto:{DESIGN_EMAIL}?subject=Design%20request">{ICON_PEN} Design help: {DESIGN_EMAIL}</a></p>
+        <p class="ft-contact"><a href="tel:{PHONE_TEL}">{ICON_PHONE} Call 24/7 {PHONE}</a><a href="mailto:{EMAIL}">{EMAIL}</a><a href="/contact/" data-message-wizard>Send us a message</a><a href="mailto:{DESIGN_EMAIL}?subject=Design%20request">{ICON_PEN} Design help: {DESIGN_EMAIL}</a></p>
         <ul class="ft-social" aria-label="EveryPrint on social media"><li><a href="{IG_URL}" target="_blank" rel="noopener" aria-label="EveryPrint on Instagram">{ICON_IG}</a></li><li><a href="{FB_URL}" target="_blank" rel="noopener" aria-label="EveryPrint on Facebook">{ICON_FB}</a></li></ul>
         <form class="newsletter" data-form="tips">
           <p class="hidden"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>

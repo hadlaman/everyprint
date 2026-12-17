@@ -122,7 +122,7 @@ HOME_FAQ = [
     ('Is shipping really free?', 'Yes, anywhere in Ontario, on every order with no minimum. Outside Ontario we charge one flat shipping fee per order, shown at checkout before you pay.'),
     ('How do I pay?', 'By credit or debit card, Apple Pay or Google Pay, through Stripe\'s secure checkout. We never see your card number.'),
     ('Where do you ship?', 'Everywhere in Canada. Shipping is free anywhere in Ontario, and one flat fee per order applies outside Ontario.'),
-    ('How do I reach you?', f'Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, day or night. Lyn, our AI receptionist powered by Hellolyn, answers 24/7 and passes your request to our team. You can also <a href="/contact/">send us a message</a> and our team replies within one business day.'),
+    ('How do I reach you?', f'Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time, day or night. Our AI receptionist answers 24/7 and passes your request to our team. You can also <a href="/contact/">send us a message</a> and our team replies within one business day.'),
 ]
 home = f'''
 <section class="vhero" aria-labelledby="hero-h">
@@ -151,7 +151,7 @@ home = f'''
         <a href="/print/flyers-brochures/">Flyers</a><a href="/print/signs/">Yard signs</a>
         <a href="/print/banners-displays/">Banners</a><a href="/print/door-hangers/">Door hangers</a>
       </div>
-      <p style="margin:16px 0 0;font-size:14px">Questions? Call <a href="tel:{PHONE_TEL}" style="color:#fff;font-weight:700">{PHONE}</a>, answered 24/7 by our AI receptionist, powered by <a href="https://hellolyn.com/?utm_source=everyprint" target="_blank" rel="noopener" style="color:#fff;font-weight:700">Hellolyn</a>.</p>
+      <p style="margin:16px 0 0;font-size:14px">Questions? Call <a href="tel:{PHONE_TEL}" style="color:#fff;font-weight:700">{PHONE}</a>, answered 24/7.</p>
     </div>
   </div>
   <button class="vhero-pause" type="button" aria-label="Pause background video">&#10074;&#10074;</button>
@@ -513,7 +513,7 @@ simple('/contact/', 'Contact Us', 'Contact EveryPrint about a print order, busin
  'Talk to us', f'Questions about an order, a quote or a file? Call {PHONE} any time, or send us a message in three quick steps and a real person will reply within one business day.', f'''
 <section class="section"><div class="container split" style="align-items:start">
 <div><div class="inline-wizard" id="message-wizard"><noscript><p>Please email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a> or call (548) 325-8998.</p></noscript></div></div>
-<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Phone: <a href="tel:{PHONE_TEL}">{PHONE}</a>, answered 24/7 by our AI receptionist, powered by <a href="https://hellolyn.com/?utm_source=everyprint" target="_blank" rel="noopener">Hellolyn</a></p><p>Prefer to chat? <button type="button" class="linkish" data-open-chat>Open the EveryPrint assistant</button></p><p>Existing order? Reply to your order email, or log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How the 2% back works</a></li></ul></div>
+<div class="prose"><h2>Other ways to reach us</h2><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p>Phone: <a href="tel:{PHONE_TEL}">{PHONE}</a>, answered 24/7 by our AI receptionist</p><p>Prefer to chat? <button type="button" class="linkish" data-open-chat>Open the EveryPrint assistant</button></p><p>Existing order? Reply to your order email, or log in to <a href="/account/">your account</a> to see its status and tracking.</p><h3>Quick answers</h3><ul><li><a href="/faq/">Frequently asked questions</a></li><li><a href="/blog/print-file-setup-bleed-safe-zone-resolution/">How to set up a print file</a></li><li><a href="/cashback/">How the 2% back works</a></li></ul></div>
 </div></section>''', [('Contact', None)])
 
 simple('/thanks/', 'Thank You', 'Thanks for getting in touch with EveryPrint.', 'Thank you!', 'We have your message and will reply within one business day.',
@@ -600,7 +600,7 @@ for slug, city, region, nearby, note in CITIES:
 <p>We print for businesses all over {esc(city)}, from {esc(note)}. Whether you need cards for a new hire, signs for a job site or postcards for the neighbourhood, you can order in minutes without driving across town.</p>
 <h2>Popular in {esc(city)}</h2><ul class="ticks"><li>Business cards on thick 16pt and premium stocks</li><li>Postcards and door hangers for local neighbourhood marketing</li><li>Coroplast yard signs, A frames and aluminum signs</li><li>Pull up banners and vinyl banners for events and storefronts</li><li>Flyers, menus and brochures</li></ul>
 <h2>Also serving</h2><p>{', '.join(esc(n) for n in nearby)} and all of {esc(region)}.</p></div>
-<div class="city-facts" style="grid-template-columns:1fr"><div><b>Free Ontario shipping</b>On every order to {esc(city)}, no minimum.</div><div><b>Every file checked twice</b>Instant proof check when you upload, then a real person before it prints.</div><div><b>Answered 24/7</b>Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time. Our AI receptionist is powered by <a href="https://hellolyn.com/?utm_source=everyprint" target="_blank" rel="noopener">Hellolyn</a>.</div></div>
+<div class="city-facts" style="grid-template-columns:1fr"><div><b>Free Ontario shipping</b>On every order to {esc(city)}, no minimum.</div><div><b>Every file checked twice</b>Instant proof check when you upload, then a real person before it prints.</div><div><b>Answered 24/7</b>Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time. Our AI receptionist picks up and passes your request to our team.</div></div>
 </div></section>
 <section class="section bg-mist"><div class="container"><div class="section-head"><div><p class="kicker">Products</p><h2>What {esc(city)} businesses order.</h2></div><a class="textlink" href="/shop/">Shop all</a></div><div class="grid cols-3">{''.join(cat_card(CAT_BY[c]) for c in tops)}</div></div></section>
 <section class="section"><div class="container"><div class="section-head"><div><p class="kicker">By industry</p><h2>Print for every {esc(city)} business.</h2></div></div><div class="chip-row">{''.join(f'<a href="/industries/{x[0]}/">{esc(x[1])}</a>' for x in INDUSTRIES)}</div></div></section>

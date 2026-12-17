@@ -715,7 +715,7 @@ html.mw-lock { overflow: hidden; }
 .inline-wizard { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); }
 @media (max-width: 560px) { .mw-opts, .mw-row { grid-template-columns: 1fr; } .mw-card { padding: 22px 18px; } }
 
-/* Payments row and Hellolyn credit */
+/* Payments row */
 .pay-row { border-top: 1px solid rgba(255,255,255,.1); margin-top: 40px; padding-top: 24px; text-align: center; }
 .pay-row ul { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .pay-row img { height: 32px; width: auto; display: block; border-radius: 5px; }
