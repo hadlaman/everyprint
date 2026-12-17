@@ -48,7 +48,7 @@ async function draw() {
       <td>${date(l.created_at)}</td>
       <td>${esc(kind[l.kind] || l.kind)}${l.note && l.kind !== 'earn' ? `<br><span class="small muted">${esc(l.note)}</span>` : ''}</td>
       <td>${esc(l.agent_name || '')}</td>
-      <td class="num">${l.order_number ? `#${l.order_number}<br><span class="small muted">${money(l.order_subtotal)}</span>` : ''}</td>
+      <td class="num">${l.order_ref || (l.order_number ? `#${l.order_number}` : '') ? `${esc(l.order_ref || `#${l.order_number}`)}<br><span class="small muted">${money(l.order_subtotal)}</span>` : ''}</td>
       <td class="num" style="font-weight:700;color:${Number(l.amount) < 0 ? 'var(--bad, #b42318)' : 'var(--ok)'}">${money(l.amount)}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="muted">Commission shows up here as soon as your customers start ordering.</p>';
 

@@ -1,0 +1,4 @@
+-- Applied as migration manual_order_rep_commission (see Supabase migration history).
+-- Adds a sales rep and commission % to manual orders. The rep's cut comes off profit after
+-- cashback, before the partner split, and is written to rep_commissions (manual_order_id)
+-- by the manual_order_rep trigger. Quotes and cancelled orders pay no commission.

@@ -300,8 +300,8 @@ function drawOrders() {
   inp.addEventListener('input', debounce(() => { orderQ = inp.value; drawOrders(); const n = $('#oq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
   $('#onew').addEventListener('click', () => openManual(null));
   bindGo(V());
-  if (orderFilter === 'manual') { $('#oexp').addEventListener('click', () => csv('everyprint-manual-orders', [['Order', 'Date', 'Status', 'Customer', 'Company', 'Email', 'Phone', 'What', 'Qty', 'Referred by', 'SinaLite cost', 'Other costs', 'Client price', 'HST', 'Invoice total', 'Cashback', 'Net profit', 'Notes'],
-    ...mlist.map((r) => [r.ref, r.order_date, MANUAL_ST[r.status]?.[0] || r.status, r.customer_name, r.company, r.email, r.phone, r.description, r.quantity, r.referred_by, r.sinalite_cost, r.other_cost, r.client_price, r.hst, r.client_total, r.cashback_amount, r.net_profit, r.notes])])); return; }
+  if (orderFilter === 'manual') { $('#oexp').addEventListener('click', () => csv('everyprint-manual-orders', [['Order', 'Date', 'Status', 'Customer', 'Company', 'Email', 'Phone', 'What', 'Qty', 'Referred by', 'SinaLite cost', 'Other costs', 'Client price', 'HST', 'Invoice total', 'Cashback', 'Sales rep', 'Rep commission', 'Net profit', 'Notes'],
+    ...mlist.map((r) => [r.ref, r.order_date, MANUAL_ST[r.status]?.[0] || r.status, r.customer_name, r.company, r.email, r.phone, r.description, r.quantity, r.referred_by, r.sinalite_cost, r.other_cost, r.client_price, r.hst, r.client_total, r.cashback_amount, r.rep_id ? repName(r.rep_id) : '', r.rep_commission || 0, r.net_profit, r.notes])])); return; }
   $('#oexp').addEventListener('click', () => csv('everyprint-orders', [['Order', 'Date', 'Status', 'Customer', 'Email', 'Company', 'City', 'Province', 'Products', 'Credit used', 'Shipping', 'Tax', 'Total', 'Print cost', 'SinaLite ref', 'Tracking'],
     ...list.map((o) => [o.order_number, o.created_at?.slice(0, 10), STATUS[o.status]?.[0] || o.status, o.ship_name, o.email, o.ship_company, o.ship_city, o.ship_province, o.subtotal, o.credit_used, o.shipping, o.tax, o.total, round2(orderCost(o)), o.sinalite_order_ref, o.tracking_number])]));
   $$('tr[data-o]', V()).forEach((r) => { r.addEventListener('click', () => openOrder(r.dataset.o)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }); });
@@ -847,7 +847,7 @@ function ledger() {
     const c = custOf(o);
     return { src: 'web', id: o.id, ym: ymOf(o.paid_at || o.created_at), day: (o.paid_at || o.created_at), ref: `#${o.order_number}`, customer: o.ship_name || personName(c), company: o.ship_company || '', what: o.order_items.map((i) => i.product_name).join(', '), referred: c?.referred_by ? repName(c.referred_by) : 'EveryPrint website', status: STATUS[o.status]?.[0] || o.status, cost, price, gross: round2(price - cost), cashback: cb, rep, net: round2(price - cost - cb - rep) };
   });
-  const man = S.manual.filter(MANUAL_LIVE).map((r) => ({ src: 'manual', id: r.id, ym: r.order_date.slice(0, 7), day: r.order_date + 'T12:00:00', ref: r.ref, customer: r.customer_name, company: r.company || '', what: r.description || '', referred: r.referred_by || '', status: MANUAL_ST[r.status]?.[0] || r.status, cost: round2(Number(r.sinalite_cost) + Number(r.other_cost)), price: Number(r.client_price), gross: Number(r.gross_profit), cashback: Number(r.cashback_amount), rep: 0, net: Number(r.net_profit) }));
+  const man = S.manual.filter(MANUAL_LIVE).map((r) => ({ src: 'manual', id: r.id, ym: r.order_date.slice(0, 7), day: r.order_date + 'T12:00:00', ref: r.ref, customer: r.customer_name, company: r.company || '', what: r.description || '', referred: r.referred_by || '', status: MANUAL_ST[r.status]?.[0] || r.status, cost: round2(Number(r.sinalite_cost) + Number(r.other_cost)), price: Number(r.client_price), gross: Number(r.gross_profit), cashback: Number(r.cashback_amount), rep: Number(r.rep_commission) || 0, net: Number(r.net_profit) }));
   return [...web, ...man].sort((a, b) => new Date(b.day) - new Date(a.day));
 }
 function totals(rows) {
@@ -946,7 +946,8 @@ function calcManual(v) {
   const hst = round2(price * Number(S.settings.hst_pct ?? 13) / 100);
   const gross = round2(price - cost);
   const cashback = round2(Math.max(gross, 0) * Number(v.cb || 0) / 100);
-  return { mk, cost, price, hst, total: round2(price + hst), gross, cashback, net: round2(gross - cashback) };
+  const rep = v.rep ? round2(Math.max(gross - cashback, 0) * Number(v.repPct || 0) / 100) : 0;
+  return { mk, cost, price, hst, total: round2(price + hst), gross, cashback, rep, net: round2(gross - cashback - rep) };
 }
 function paintInvoice(r) {
   const el = $('#mo-inv'); if (!el) return;
@@ -994,6 +995,7 @@ function openManual(id, preset = {}) {
       <div class="row"><div><label for="mo-sl">SinaLite cost ($)</label><input id="mo-sl" type="number" min="0" step="0.01" value="${v('sinalite_cost')}" inputmode="decimal"></div><div><label for="mo-oth">Shipping and other costs ($)</label><input id="mo-oth" type="number" min="0" step="0.01" value="${r ? v('other_cost') : ''}" inputmode="decimal"></div></div>
       <div class="row"><div><label for="mo-mk">Markup on cost (%)</label><input id="mo-mk" type="number" step="0.5" value="${r?.markup_pct ?? ''}" placeholder="${+S.settings.default_markup_pct} (default)"></div><div><label for="mo-price">Client price ($)</label><input id="mo-price" type="number" min="0" step="0.01" inputmode="decimal"><label class="check small" style="margin-top:6px"><input type="checkbox" id="mo-ovr" ${r?.price_override ? 'checked' : ''}> Set the price by hand</label></div></div>
       <div class="row"><div><label for="mo-cb">Cashback</label><select id="mo-cb">${[[0, 'None'], [2, '2% of profit'], [5, '5% of profit']].map(([k, l]) => `<option value="${k}" ${Number(r?.cashback_pct || 0) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label for="mo-notes">Notes</label><input id="mo-notes" type="text" value="${v('notes')}"></div></div>
+      <div class="row"><div><label for="mo-rep">Sales rep who gets a cut</label><select id="mo-rep"><option value="">No rep commission</option>${S.people.filter((p) => p.is_rep || p.id === r?.rep_id).map((p) => `<option value="${p.id}" data-pct="${+(p.rep_commission_pct ?? 25)}" ${r?.rep_id === p.id ? 'selected' : ''}>${esc(personName(p))} (${+(p.rep_commission_pct ?? 25)}%)</option>`).join('')}</select><div class="help">Their cut comes off the profit after cashback, before the partner split, and is added to their balance in Sales reps.</div></div><div><label for="mo-reppct">Their commission (% of profit)</label><input id="mo-reppct" type="number" min="0" max="100" step="0.5" value="${r?.rep_id ? +r.rep_pct : ''}" placeholder="Pick a rep first" ${r?.rep_id ? '' : 'disabled'}></div></div>
       <div class="row" id="mo-shiprow"><div><label for="mo-track">Tracking number</label><input id="mo-track" type="text" value="${v('tracking_number')}" placeholder="Paste it from the SinaLite email"><div class="help">Set the status to Shipped and the customer gets it by email.</div></div><div><label for="mo-turl">Tracking link (optional)</label><input id="mo-turl" type="text" inputmode="url" value="${v('tracking_url')}" placeholder="We pick the carrier for you if blank"></div></div>
       <label class="check" id="mo-mailrow" hidden><input type="checkbox" id="mo-mail"> <span id="mo-mailtxt"></span></label>
       ${r ? `<div class="box" id="mo-inv"></div>` : `<label class="check"><input type="checkbox" id="mo-invnew"> <span>Email them an invoice to pay online <span class="muted">(card, Apple Pay or Google Pay, due in ${+(S.settings.invoice_days_due ?? 7)} days)</span></span></label>`}
@@ -1003,7 +1005,7 @@ function openManual(id, preset = {}) {
   const price = $('#mo-price');
   if (!r && preset.agentId) { $('#mo-acct').value = preset.agentId; setTimeout(() => $('#mo-acct').dispatchEvent(new Event('change')), 0); }
   if (r) price.value = Number(r.client_price).toFixed(2);
-  const read = () => ({ sinalite: $('#mo-sl').value, other: $('#mo-oth').value, markup: $('#mo-mk').value, override: $('#mo-ovr').checked, price: price.value, cb: $('#mo-cb').value });
+  const read = () => ({ sinalite: $('#mo-sl').value, other: $('#mo-oth').value, markup: $('#mo-mk').value, override: $('#mo-ovr').checked, price: price.value, cb: $('#mo-cb').value, rep: $('#mo-rep').value, repPct: $('#mo-reppct').value });
   const paint = () => {
     const c = calcManual(read());
     price.readOnly = !$('#mo-ovr').checked;
@@ -1015,6 +1017,7 @@ function openManual(id, preset = {}) {
       <span>Invoice total</span><b>${money(c.total)}</b>
       <span>Gross profit</span><b>${money(c.gross)}${c.price ? ` (${Math.round((c.gross / c.price) * 100)}% margin)` : ''}</b>
       <span>Cashback</span><b>${money(c.cashback)}${c.cashback && !linked ? ' · not credited, no account picked' : ''}</b>
+      ${c.rep ? `<span>Rep commission, ${esc($('#mo-rep').selectedOptions[0].text.replace(/ \(.*\)$/, ''))} ${+$('#mo-reppct').value || 0}%</span><b>${money(c.rep)}</b>` : ''}
       <span>Net profit</span><b style="color:var(--ok)">${money(c.net)}</b>
       ${partners().map((p) => `<span>${esc(p.name)} ${+p.pct}%</span><b>${money(shareOf(c.net, p))}</b>`).join('')}
     </div>${c.gross < 0 ? '<p class="small" style="color:var(--bad);margin:8px 0 0">This price is below cost.</p>' : ''}`;
@@ -1041,13 +1044,21 @@ function openManual(id, preset = {}) {
   }
   if (r) paintInvoice(r);
   setTimeout(mailPaint, 10);
-  ['#mo-sl', '#mo-oth', '#mo-mk', '#mo-price', '#mo-cb', '#mo-ovr', '#mo-acct'].forEach((s) => { $(s).addEventListener('input', paint); $(s).addEventListener('change', paint); });
+  ['#mo-sl', '#mo-oth', '#mo-mk', '#mo-price', '#mo-cb', '#mo-ovr', '#mo-acct', '#mo-reppct'].forEach((s) => { $(s).addEventListener('input', paint); $(s).addEventListener('change', paint); });
+  $('#mo-rep').addEventListener('change', () => {
+    const o = $('#mo-rep').selectedOptions[0], on = !!$('#mo-rep').value;
+    $('#mo-reppct').disabled = !on; $('#mo-reppct').placeholder = on ? '' : 'Pick a rep first';
+    $('#mo-reppct').value = on ? o.dataset.pct : '';
+    if (on && !$('#mo-ref').value) { const n = o.text.replace(/ \(.*\)$/, ''); if (![...$('#mo-ref').options].some((x) => x.value === n)) $('#mo-ref').add(new Option(n, n)); $('#mo-ref').value = n; }
+    paint();
+  });
   $('#mo-acct').addEventListener('change', () => {
     const p = S.people.find((x) => x.id === $('#mo-acct').value); if (!p) return;
     if (!$('#mo-name').value) $('#mo-name').value = p.full_name || '';
     if (!$('#mo-email').value) $('#mo-email').value = p.email || '';
     if (!$('#mo-phone').value) $('#mo-phone').value = p.phone || '';
     if (!$('#mo-co').value) $('#mo-co').value = p.brokerage || '';
+    if (!$('#mo-rep').value && p.referred_by && [...$('#mo-rep').options].some((o) => o.value === p.referred_by)) { $('#mo-rep').value = p.referred_by; $('#mo-rep').dispatchEvent(new Event('change')); }
     if (!$('#mo-ref').value && p.referred_by) { const n = repName(p.referred_by); if (![...$('#mo-ref').options].some((o) => o.value === n)) $('#mo-ref').add(new Option(n, n)); $('#mo-ref').value = n; }
   });
   paint();
@@ -1065,6 +1076,7 @@ function openManual(id, preset = {}) {
       markup_pct: $('#mo-mk').value === '' ? null : Number($('#mo-mk').value),
       price_override: $('#mo-ovr').checked, client_price: c.price, hst_pct: Number(S.settings.hst_pct ?? 13),
       cashback_pct: Number($('#mo-cb').value), notes: $('#mo-notes').value.trim() || null,
+      rep_id: $('#mo-rep').value || null, rep_pct: $('#mo-rep').value ? Math.min(100, Math.max(0, Number($('#mo-reppct').value) || 0)) : 0,
       tracking_number: $('#mo-track').value.trim() || null, tracking_url: $('#mo-turl').value.trim() || null,
     };
     if (row.status === 'shipped' && !(r?.shipped_at)) row.shipped_at = new Date().toISOString();
