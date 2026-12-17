@@ -248,3 +248,4 @@ input[readonly] { background: var(--mist); color: var(--ink); }
   .monthpick b { min-width: 0; }
   .t.cards tr.tot td.lead:empty, .t.cards tr.tot td:not([data-l]):not(.lead) { display: none; }
 }
+.adm [hidden] { display: none !important; }

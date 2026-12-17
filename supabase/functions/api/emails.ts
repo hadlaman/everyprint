@@ -278,6 +278,29 @@ export function manualOrderEmail(event: 'received' | 'production' | 'shipped' | 
   };
 }
 
+// The invoice email for a manual order: Stripe hosts the invoice and the card payment page,
+// and the email itself comes from orders@everyprint.ca.
+// deno-lint-ignore no-explicit-any
+export function invoiceEmail(r: any, inv: { url: string; pdf?: string; number?: string; due?: string | null }, reminder = false): Mail {
+  const f = first(r.customer_name);
+  const n = esc(inv.number || r.ref);
+  const due = inv.due ? new Date(inv.due + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+  const what = r.description ? `<b>${esc(r.description)}</b>${r.quantity ? `<br>Quantity: ${Number(r.quantity).toLocaleString('en-CA')}` : ''}<br>` : '';
+  return {
+    subject: `${reminder ? 'Reminder: ' : ''}Invoice ${inv.number || r.ref} from EveryPrint, ${cad(r.client_total)}`,
+    html: shell({
+      title: `Invoice ${n}`, preheader: `${cad(r.client_total)}${due ? ` due ${due}` : ''}. Pay securely online in a minute.`,
+      heading: reminder ? `A friendly reminder, ${f}` : `Here is your invoice, ${f}`,
+      body: p(reminder ? `Just a quick reminder that invoice ${n} is still open. You can pay it online in a minute with a card, Apple Pay or Google Pay.` : `Thanks for your order! Here is your invoice for order ${esc(r.ref)}. You can pay it online in a minute with a card, Apple Pay or Google Pay.`) +
+        box(`${what}Total with HST: <b>${cad(r.client_total)}</b>${due ? `<br>Due: <b>${due}</b>` : ''}`) +
+        button('View and pay invoice', inv.url) +
+        (inv.pdf ? small(`Need a copy for your records? <a href="${inv.pdf}" style="color:${C.blue}">Download the PDF</a>.`) : '') +
+        small(`Questions about this invoice? Just reply to this email or call ${BRAND.phone}.`) + linkFallback(inv.url),
+      why: `You are getting this because you placed order ${esc(r.ref)} with EveryPrint.`,
+    }),
+  };
+}
+
 // ---------- Samples for previews and tests ----------
 const SAMPLE_ORDER = {
   order_number: 1042, ship_name: 'Jordan Lee', ship_company: 'Northside Coffee', ship_city: 'Guelph', ship_province: 'ON', email: 'jordan@example.com',
@@ -299,6 +322,7 @@ export const CATALOG: Record<string, { label: string; group: string; when: strin
   order_shipped: { label: 'Shipped', group: 'Orders', when: 'When you mark an order as shipped.', render: () => orderEmail('shipped', SAMPLE_ORDER) },
   order_cancelled: { label: 'Cancelled', group: 'Orders', when: 'When you cancel an order.', render: () => orderEmail('cancelled', SAMPLE_ORDER) },
   manual_received: { label: 'Manual order confirmed', group: 'Manual orders', when: 'When you add a manual order and tick "Email them".', render: () => manualOrderEmail('received', SAMPLE_MANUAL) },
+  manual_invoice: { label: 'Invoice to pay', group: 'Manual orders', when: 'When you email an invoice for a manual order.', render: () => invoiceEmail({ ...SAMPLE_MANUAL, client_total: 289.28 }, { url: 'https://invoice.stripe.com/i/sample', pdf: 'https://pay.stripe.com/invoice/sample/pdf', number: 'EP-0001', due: '2027-01-08' }) },
   manual_production: { label: 'Manual order in production', group: 'Manual orders', when: 'When a manual order moves to In production.', render: () => manualOrderEmail('production', SAMPLE_MANUAL) },
   manual_shipped: { label: 'Manual order shipped', group: 'Manual orders', when: 'When a manual order moves to Shipped with tracking.', render: () => manualOrderEmail('shipped', SAMPLE_MANUAL) },
   message_received: { label: 'We got your message', group: 'Messages', when: 'When someone sends a contact form, quote request or chat message.', render: () => messageReceivedEmail(SAMPLE_MSG) },

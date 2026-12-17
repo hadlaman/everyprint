@@ -1,0 +1,4 @@
+-- Applied to production on 2026-12-16 as migration "manual_order_invoices".
+-- manual_orders: stripe_invoice_id, invoice_number, invoice_url, invoice_pdf, invoice_status (open|paid|void),
+--   invoice_amount, invoice_due, invoice_sent_at, paid_at, paid_via.
+-- settings: hst_number (printed on invoices), invoice_days_due (default 7).

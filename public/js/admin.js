@@ -270,7 +270,7 @@ function manualRows(list) {
       <td class="lead"><b>${esc(r.ref)}</b> ${pill('Manual', 'ok')}<span class="sub">${esc(r.description || '')}${r.quantity ? ' · ' + r.quantity : ''}</span></td>
       <td data-l="Customer"><span><b>${esc(r.customer_name)}</b><span class="sub">${esc(r.company || r.email || r.phone || '')}</span></span></td>
       <td data-l="Date">${date(r.order_date + 'T12:00:00')}</td>
-      <td data-l="Status">${pill(MANUAL_ST[r.status]?.[0] || r.status, MANUAL_ST[r.status]?.[1] || '')}${r.tracking_number ? `<span class="sub mono">${esc(r.tracking_number)}</span>` : ''}</td>
+      <td data-l="Status">${pill(MANUAL_ST[r.status]?.[0] || r.status, MANUAL_ST[r.status]?.[1] || '')} ${r.invoice_status === 'paid' && r.status !== 'paid' ? pill('Paid', 'ok') : r.invoice_status === 'open' ? pill('Invoiced', 'warn') : ''}${r.tracking_number ? `<span class="sub mono">${esc(r.tracking_number)}</span>` : ''}</td>
       <td data-l="Invoice total" class="num"><b>${money(r.client_total)}</b></td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -715,6 +715,7 @@ function drawSplit() {
       <div class="panel-h" style="margin:0"><div><h2>Split settings</h2><p>${ME.is_super_admin ? 'Shares must add up to 100%. Changes apply to every month shown here.' : 'Only a super admin can change the split.'}</p></div></div>
       <div class="split-set">${P.map((p, i) => `<div class="row"><div><label for="ps-n${i}">Partner</label><input id="ps-n${i}" type="text" value="${esc(p.name)}" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label for="ps-p${i}">Share of net profit (%)</label><input id="ps-p${i}" type="number" step="0.5" min="0" max="100" value="${+p.pct}" ${ME.is_super_admin ? '' : 'disabled'}></div></div>`).join('')}</div>
       <div class="row"><div><label for="ps-hst">HST on manual orders (%)</label><input id="ps-hst" type="number" step="0.5" value="${+(S.settings.hst_pct ?? 13)}" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label>Default markup on cost</label><input type="text" value="${+S.settings.default_markup_pct}% (change it in Settings)" disabled></div></div>
+      <div class="row"><div><label for="ps-hstno">HST number (shown on invoices)</label><input id="ps-hstno" type="text" value="${esc(S.settings.hst_number || '')}" placeholder="123456789 RT0001" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label for="ps-days">Invoices are due in</label><select id="ps-days" ${ME.is_super_admin ? '' : 'disabled'}>${[[0, 'On receipt'], [7, '7 days'], [14, '14 days'], [30, '30 days']].map(([d, l]) => `<option value="${d}" ${d === +(S.settings.invoice_days_due ?? 7) ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       ${ME.is_super_admin ? '<button class="btn" id="ps-save" type="button" style="justify-self:start">Save split</button>' : ''}
     </section>`;
   bindGo(V());
@@ -731,7 +732,7 @@ function drawSplit() {
     const next = P.map((p, i) => ({ ...p, name: $(`#ps-n${i}`).value.trim() || p.name, pct: Number($(`#ps-p${i}`).value) || 0 }));
     const sum = next.reduce((s, p) => s + p.pct, 0);
     if (Math.abs(sum - 100) > 0.001) return toast(`The shares add up to ${sum}%. They need to make 100%.`, true);
-    const { error } = await db.from('settings').update({ partner_split: next, hst_pct: Number($('#ps-hst').value) || 0, updated_at: new Date().toISOString() }).eq('id', 1);
+    const { error } = await db.from('settings').update({ partner_split: next, hst_pct: Number($('#ps-hst').value) || 0, hst_number: $('#ps-hstno').value.trim() || null, invoice_days_due: Number($('#ps-days').value), updated_at: new Date().toISOString() }).eq('id', 1);
     if (error) return toast(error.message, true);
     toast('Split saved'); await refresh();
   });
@@ -746,6 +747,33 @@ function calcManual(v) {
   const gross = round2(price - cost);
   const cashback = round2(Math.max(gross, 0) * Number(v.cb || 0) / 100);
   return { mk, cost, price, hst, total: round2(price + hst), gross, cashback, net: round2(gross - cashback) };
+}
+function paintInvoice(r) {
+  const el = $('#mo-inv'); if (!el) return;
+  const st = r.invoice_status;
+  const changed = st === 'open' && r.invoice_amount != null && Math.abs(Number(r.invoice_amount) - Number(r.client_total)) > 0.004;
+  const days = +(S.settings.invoice_days_due ?? 7);
+  if (!st || st === 'void') {
+    el.innerHTML = `<h3>Invoice</h3><p class="small" style="margin:0 0 10px">${st === 'void' ? 'The last invoice was cancelled. ' : ''}Email ${r.email ? `<b>${esc(r.email)}</b>` : 'the customer'} an invoice for <b>${money(r.client_total)}</b> with HST. They pay online by card, Apple Pay or Google Pay, and the order is marked paid on its own.</p>
+      <div class="actions"><select id="inv-days" aria-label="Due">${[[0, 'Due on receipt'], [7, 'Due in 7 days'], [14, 'Due in 14 days'], [30, 'Due in 30 days']].map(([d, l]) => `<option value="${d}" ${d === days ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn small" type="button" id="inv-make" ${r.email && Number(r.client_price) > 0 ? '' : 'disabled'}>Email an invoice</button></div>${r.email ? '' : '<p class="small muted" style="margin:8px 0 0">Add an email above and save first.</p>'}`;
+  } else if (st === 'open') {
+    el.innerHTML = `<h3>Invoice ${esc(r.invoice_number || '')} ${pill('Waiting for payment', 'warn')}</h3>
+      <p class="small" style="margin:0 0 10px">${money(r.invoice_amount)} · ${r.invoice_sent_at ? `emailed ${when(r.invoice_sent_at)}` : 'not emailed yet'}${r.invoice_due ? ` · due ${date(r.invoice_due + 'T12:00:00')}` : ''}</p>
+      ${changed ? `<p class="small" style="margin:0 0 10px;color:var(--bad)">The order total is now ${money(r.client_total)}. Cancel this invoice and send a new one.</p>` : ''}
+      <div class="actions" style="flex-wrap:wrap"><a class="btn quiet small" href="${esc(r.invoice_url)}" target="_blank" rel="noopener">Open invoice</a><button class="btn quiet small" type="button" id="inv-copy">Copy pay link</button><button class="btn quiet small" type="button" id="inv-resend">Send a reminder</button><button class="btn quiet small" type="button" id="inv-off">Mark paid (e-Transfer, cash)</button><button class="btn quiet small" type="button" id="inv-void">Cancel invoice</button></div>`;
+  } else {
+    el.innerHTML = `<h3>Invoice ${esc(r.invoice_number || '')} ${pill('Paid', 'ok')}</h3><p class="small" style="margin:0">${money(r.invoice_amount)} paid ${r.paid_at ? when(r.paid_at) : ''}${r.paid_via ? ` · ${esc(r.paid_via)}` : ''}</p>${r.invoice_url ? `<div class="actions" style="margin-top:10px"><a class="btn quiet small" href="${esc(r.invoice_url)}" target="_blank" rel="noopener">Open invoice</a>${r.invoice_pdf ? `<a class="btn quiet small" href="${esc(r.invoice_pdf)}" target="_blank" rel="noopener">PDF</a>` : ''}</div>` : ''}`;
+  }
+  const call = async (btn, body, ok) => {
+    btn.disabled = true;
+    try { const x = await apiPost('invoice-manual', { id: r.id, ...body }); if (x.error) throw new Error(x.error); toast(typeof ok === 'function' ? ok(x) : ok); closeModal(); await refresh(); }
+    catch (e) { btn.disabled = false; toast(e.message, true); }
+  };
+  $('#inv-make')?.addEventListener('click', (e) => call(e.target, { action: 'create', days: Number($('#inv-days').value) }, (x) => x.sent ? `Invoice ${x.invoice_number} emailed to ${r.email}.` : `Invoice ${x.invoice_number} made, but the email could not be sent. Use "Copy pay link".`));
+  $('#inv-resend')?.addEventListener('click', (e) => call(e.target, { action: 'resend' }, 'Reminder sent.'));
+  $('#inv-copy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.invoice_url); toast('Pay link copied. Paste it in a text or email.'); } catch { window.prompt('Copy this pay link:', r.invoice_url); } });
+  $('#inv-off')?.addEventListener('click', (e) => { const via = window.prompt('How did they pay? (for example e-Transfer, cheque or cash)', 'e-Transfer'); if (via) call(e.target, { action: 'paid-offline', via }, 'Marked paid.'); });
+  $('#inv-void')?.addEventListener('click', (e) => { if (window.confirm(`Cancel invoice ${r.invoice_number}? The customer can no longer pay it. You can send a new one after.`)) call(e.target, { action: 'void' }, 'Invoice cancelled.'); });
 }
 function openManual(id, preset = {}) {
   const r = id ? S.manual.find((x) => x.id === id) : null;
@@ -768,6 +796,7 @@ function openManual(id, preset = {}) {
       <div class="row"><div><label for="mo-cb">Cashback</label><select id="mo-cb">${[[0, 'None'], [2, '2% of profit'], [5, '5% of profit']].map(([k, l]) => `<option value="${k}" ${Number(r?.cashback_pct || 0) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label for="mo-notes">Notes</label><input id="mo-notes" type="text" value="${v('notes')}"></div></div>
       <div class="row" id="mo-shiprow"><div><label for="mo-track">Tracking number</label><input id="mo-track" type="text" value="${v('tracking_number')}" placeholder="Paste it from the SinaLite email"><div class="help">Set the status to Shipped and the customer gets it by email.</div></div><div><label for="mo-turl">Tracking link (optional)</label><input id="mo-turl" type="text" inputmode="url" value="${v('tracking_url')}" placeholder="We pick the carrier for you if blank"></div></div>
       <label class="check" id="mo-mailrow" hidden><input type="checkbox" id="mo-mail"> <span id="mo-mailtxt"></span></label>
+      ${r ? `<div class="box" id="mo-inv"></div>` : `<label class="check"><input type="checkbox" id="mo-invnew"> <span>Email them an invoice to pay online <span class="muted">(card, Apple Pay or Google Pay, due in ${+(S.settings.invoice_days_due ?? 7)} days)</span></span></label>`}
       <div class="box" id="mo-sum" aria-live="polite"></div>
       <div class="actions"><button class="btn" id="mo-save" type="button">${r ? 'Save changes' : 'Add order'}</button>${r ? '<button class="btn quiet small" id="mo-del" type="button" style="margin-left:auto">Delete</button>' : ''}</div>
     </div>`);
@@ -805,6 +834,12 @@ function openManual(id, preset = {}) {
     if ($('#mo-status').value === 'shipped' && !$('#mo-track').value.trim()) $('#mo-track').placeholder = 'Add tracking so the customer can follow it';
   };
   ['#mo-status', '#mo-email', '#mo-track', '#mo-date', '#mo-acct'].forEach((x) => { $(x).addEventListener('input', mailPaint); $(x).addEventListener('change', mailPaint); });
+  if (!r) {
+    const invPaint = () => { const ok = !!$('#mo-email').value.trim() && $('#mo-status').value !== 'quote'; $('#mo-invnew').disabled = !ok; if (!ok) $('#mo-invnew').checked = false; };
+    ['#mo-email', '#mo-status'].forEach((x) => { $(x).addEventListener('input', invPaint); $(x).addEventListener('change', invPaint); }); invPaint();
+    $('#mo-invnew').addEventListener('change', () => { if ($('#mo-invnew').checked && $('#mo-mailtxt').textContent.startsWith('Email them a copy')) $('#mo-mail').checked = false; });
+  }
+  if (r) paintInvoice(r);
   setTimeout(mailPaint, 10);
   ['#mo-sl', '#mo-oth', '#mo-mk', '#mo-price', '#mo-cb', '#mo-ovr', '#mo-acct'].forEach((s) => { $(s).addEventListener('input', paint); $(s).addEventListener('change', paint); });
   $('#mo-acct').addEventListener('change', () => {
@@ -833,13 +868,19 @@ function openManual(id, preset = {}) {
       tracking_number: $('#mo-track').value.trim() || null, tracking_url: $('#mo-turl').value.trim() || null,
     };
     if (row.status === 'shipped' && !(r?.shipped_at)) row.shipped_at = new Date().toISOString();
-    const ev = !$('#mo-mailrow').hidden && $('#mo-mail').checked ? mailEvent() : null;
+    const wantInv = !r && $('#mo-invnew')?.checked;
+    let ev = !$('#mo-mailrow').hidden && $('#mo-mail').checked ? mailEvent() : null;
+    if (wantInv && ev === 'received') ev = null;
     e.target.disabled = true;
     const { data: saved, error } = r ? await db.from('manual_orders').update(row).eq('id', r.id).select().single() : await db.from('manual_orders').insert(row).select().single();
     if (error) { e.target.disabled = false; return toast(error.message, true); }
     let mailed = null;
     if (ev && saved?.id) { try { mailed = (await apiPost('notify-manual', { id: saved.id, event: ev })).ok; } catch { mailed = false; } }
-    const msg = r ? 'Order saved.' : 'Order added.';
+    let msg = r ? 'Order saved.' : 'Order added.';
+    if (wantInv && saved?.id) {
+      try { const x = await apiPost('invoice-manual', { id: saved.id, action: 'create' }); if (x.error) throw new Error(x.error); msg += x.sent ? ` Invoice ${x.invoice_number} emailed.` : ` Invoice ${x.invoice_number} made, but the email could not be sent.`; }
+      catch (err) { msg += ` The invoice could not be made: ${err.message}`; mailed = false; }
+    }
     toast(mailed === false ? `${msg} The email to the customer could not be sent.` : mailed ? `${msg} The customer was emailed.` : msg, mailed === false); closeModal();
     splitYm = row.order_date.slice(0, 7);
     await refresh();
