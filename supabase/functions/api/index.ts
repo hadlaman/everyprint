@@ -16,6 +16,7 @@ import notifyManual from './notify-manual.ts';
 import invoiceManual from './invoice-manual.ts';
 import recoCheck from './reco-check.ts';
 import subscribers, { unsubscribe, mySubscription } from './subscribers.ts';
+import invite, { join } from './invite.ts';
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   checkout,
@@ -35,6 +36,8 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   subscribers,
   unsubscribe,
   'my-subscription': mySubscription,
+  'invite-client': invite,
+  join,
 };
 
 Deno.serve(async (req) => {

@@ -415,9 +415,10 @@ async function openOrder(id) {
 let custFilter = 'all', custQ = '';
 const tierName = (id) => S.tiers.find((t) => t.id === id)?.name || 'Standard';
 const custStats = (id) => { const os = S.orders.filter((o) => o.agent_id === id && LIVE.includes(o.status)); return { n: os.length, spent: os.reduce((s, o) => s + sales(o), 0), last: os[0]?.created_at }; };
-const roleOf = (p) => p.is_super_admin ? pill('Super admin') : p.is_admin ? pill('Admin') : p.is_rep ? pill('Rep', 'ok') : p.status === 'rejected' ? pill('Blocked', 'bad') : '';
+const invitedOnly = (p) => !!p.invited_at && !p.joined_at;
+const roleOf = (p) => p.is_super_admin ? pill('Super admin') : p.is_admin ? pill('Admin') : p.is_rep ? pill('Rep', 'ok') : p.status === 'rejected' ? pill('Blocked', 'bad') : invitedOnly(p) ? pill('Invited', 'warn') : '';
 function drawCustomers() {
-  const F = [['all', 'All', (p) => true], ['buyers', 'Have ordered', (p) => custStats(p.id).n > 0], ['reps', 'Sales reps', (p) => p.is_rep], ['team', 'Team', (p) => p.is_admin], ['blocked', 'Blocked', (p) => p.status === 'rejected']];
+  const F = [['all', 'All', (p) => true], ['buyers', 'Have ordered', (p) => custStats(p.id).n > 0], ['reps', 'Sales reps', (p) => p.is_rep], ['invited', 'Invited', invitedOnly], ['team', 'Team', (p) => p.is_admin], ['blocked', 'Blocked', (p) => p.status === 'rejected']];
   const f = F.find((x) => x[0] === custFilter) || F[0];
   const q = custQ.toLowerCase();
   const list = customers().filter((p) => f[2](p) && (!q || `${p.full_name} ${p.email} ${p.brokerage} ${p.phone} ${p.city}`.toLowerCase().includes(q)));
@@ -427,6 +428,7 @@ function drawCustomers() {
         <div class="chips">${F.map(([k, l, fn]) => `<button type="button" data-f="${k}" class="${custFilter === k ? 'active' : ''}">${l}<span>${customers().filter(fn).length}</span></button>`).join('')}</div>
         <div class="grow"><input type="search" id="cq" placeholder="Name, email, company or phone" value="${esc(custQ)}" aria-label="Search customers"></div>
         <button class="btn quiet small" id="cexp" type="button">Export CSV</button>
+        <button class="btn small" id="cinv" type="button">Invite a client</button>
       </div>
       ${list.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Customer</th><th>Company</th><th>Joined</th><th class="num">Orders</th><th class="num">Spent</th><th class="num">Credit</th><th>Pricing</th></tr></thead><tbody>
         ${list.map((p) => { const st = custStats(p.id); return `<tr class="click" data-c="${p.id}" tabindex="0">
@@ -442,12 +444,45 @@ function drawCustomers() {
   $$('.chips [data-f]', V()).forEach((b) => b.addEventListener('click', () => { custFilter = b.dataset.f; drawCustomers(); }));
   const inp = $('#cq');
   inp.addEventListener('input', debounce(() => { custQ = inp.value; drawCustomers(); const n = $('#cq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+  $('#cinv').addEventListener('click', () => openInvite());
   $('#cexp').addEventListener('click', () => csv('everyprint-customers', [['Name', 'Email', 'Phone', 'Company', 'City', 'Joined', 'Orders', 'Spent', 'Credit', 'Pricing tier', 'Status'],
-    ...list.map((p) => { const st = custStats(p.id); return [p.full_name, p.email, p.phone, p.brokerage, p.city, p.created_at?.slice(0, 10), st.n, round2(st.spent), S.balance[p.id] || 0, tierName(p.tier_id), p.status === 'rejected' ? 'Blocked' : 'Active']; })]));
+    ...list.map((p) => { const st = custStats(p.id); return [p.full_name, p.email, p.phone, p.brokerage, p.city, p.created_at?.slice(0, 10), st.n, round2(st.spent), S.balance[p.id] || 0, tierName(p.tier_id), p.status === 'rejected' ? 'Blocked' : invitedOnly(p) ? 'Invited, not joined yet' : 'Active']; })]));
   $$('tr[data-c]', V()).forEach((r) => { r.addEventListener('click', () => openCustomer(r.dataset.c)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openCustomer(r.dataset.c); }); });
 }
 
 const repName = (id) => personName(S.people.find((x) => x.id === id));
+// Invites a client: makes their account (so orders can be linked now) and emails them a link to choose a password
+async function inviteClient(body) {
+  const x = await apiPost('invite-client', { action: 'invite', ...body });
+  if (x.error && !x.id) throw new Error(x.error);
+  const { data: p } = await db.from('profiles').select('*').eq('id', x.id).single();
+  if (p) { const i = S.people.findIndex((q) => q.id === p.id); if (i >= 0) S.people[i] = p; else S.people.unshift(p); }
+  const linked = x.linked ? ` ${x.linked} manual order${x.linked === 1 ? ' is' : 's are'} now on their account.` : '';
+  toast(x.exists ? `${body.email} already has an account, so nothing was sent.${linked}` : x.sent ? `Invite ${x.resent ? 'sent again' : 'sent'} to ${body.email}.${linked}` : (x.warning || x.error || 'The invite email could not be sent.'), !x.exists && !x.sent);
+  return x;
+}
+function openInvite(pre = {}) {
+  const unlinked = (em) => { const e = em.trim().toLowerCase(); return e ? S.manual.filter((r) => !r.agent_id && (r.email || '').toLowerCase() === e).length : 0; };
+  openModal(`${head('Invite a client', 'We make their account now and email them a link to choose a password. You can add manual orders to it right away.')}
+    <div class="form">
+      <div class="row"><div><label for="iv-name">Name</label><input id="iv-name" type="text" value="${esc(pre.name || '')}" autocomplete="off"></div><div><label for="iv-email">Email</label><input id="iv-email" type="email" value="${esc(pre.email || '')}" autocomplete="off"></div></div>
+      <div class="row"><div><label for="iv-co">Company</label><input id="iv-co" type="text" value="${esc(pre.company || '')}"></div><div><label for="iv-phone">Phone</label><input id="iv-phone" type="tel" value="${esc(pre.phone || '')}"></div></div>
+      <div class="row"><div><label for="iv-rep">Brought in by</label><select id="iv-rep"><option value="">Nobody (no commission)</option>${S.people.filter((r) => r.is_rep).map((r) => `<option value="${r.id}">${esc(personName(r))}</option>`).join('')}</select><div class="help">Their rep earns commission on their website orders too.</div></div><div></div></div>
+      <div><label for="iv-note">Personal note (optional)</label><textarea id="iv-note" rows="3" maxlength="600" placeholder="e.g. Great chatting today! Your postcards are already in your account."></textarea></div>
+      <label class="check" id="iv-linkrow" hidden><input type="checkbox" id="iv-link" checked> <span id="iv-linktxt"></span></label>
+      <div class="actions"><button class="btn" id="iv-send" type="button">Send invite</button></div>
+    </div>`);
+  const linkPaint = () => { const n = unlinked($('#iv-email').value); $('#iv-linkrow').hidden = !n; $('#iv-linktxt').textContent = `Put the ${n === 1 ? 'manual order' : `${n} manual orders`} with this email on their account (their cashback goes on as credit)`; };
+  $('#iv-email').addEventListener('input', linkPaint); linkPaint();
+  $('#iv-send').addEventListener('click', async (e) => {
+    const body = { name: $('#iv-name').value.trim(), email: $('#iv-email').value.trim(), company: $('#iv-co').value.trim(), phone: $('#iv-phone').value.trim(), rep_id: $('#iv-rep').value || null, note: $('#iv-note').value.trim(), link_orders: $('#iv-link').checked };
+    if (!body.name) return toast('Add their name.', true);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.email)) return toast('Add a valid email address.', true);
+    e.target.disabled = true; e.target.textContent = 'Sending…';
+    try { const x = await inviteClient(body); closeModal(); await refresh(); if (x.id && !x.exists) openCustomer(x.id); }
+    catch (err) { e.target.disabled = false; e.target.textContent = 'Send invite'; toast(err.message, true); }
+  });
+}
 async function openCustomer(id) {
   const a = S.people.find((x) => x.id === id);
   if (!a) return toast('That customer could not be found.', true);
@@ -466,6 +501,7 @@ async function openCustomer(id) {
       <div class="kpi"><span class="l">Credit</span><span class="v">${money(S.balance[id] || 0)}</span></div>
       <div class="kpi"><span class="l">Last order</span><span class="v" style="font-size:20px">${st.last ? date(st.last) : 'None yet'}</span></div>
     </div>
+    ${invitedOnly(a) ? `<div class="notice warn" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Invited ${when(a.invited_at)}</b>, they have not chosen a password yet.</span><button class="btn quiet small" type="button" id="a-reinv">Resend invite</button></div>` : a.invited_at ? `<p class="small muted" style="margin:-6px 0 14px">Joined from an invite on ${date(a.joined_at)}.</p>` : ''}
     <div class="form">
       <div class="row">
         <div><label for="a-name">Name</label><input id="a-name" type="text" value="${esc(a.full_name || '')}"></div>
@@ -532,6 +568,11 @@ async function openCustomer(id) {
     const { error } = await db.auth.resetPasswordForEmail(a.email, { redirectTo: location.origin + '/reset/' });
     e.target.disabled = false;
     toast(error ? error.message : `Password reset link sent to ${a.email}.`, !!error);
+  });
+  $('#a-reinv')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { const x = await apiPost('invite-client', { action: 'resend', profile_id: id }); if (x.error) throw new Error(x.error); toast(`Invite sent again to ${x.to}.`); await refresh(); }
+    catch (err) { e.target.disabled = false; toast(err.message, true); }
   });
   $('#a-welcome').addEventListener('click', async (e) => {
     e.target.disabled = true;
@@ -1015,7 +1056,7 @@ function openManual(id, preset = {}) {
   openModal(`${head(r ? `Order ${esc(r.ref)}` : 'Add a manual order', r ? `Added ${when(r.created_at)}${r.last_emailed_at ? ` · customer last emailed ${when(r.last_emailed_at)}` : ''}` : 'For orders taken by phone, email or in person, or past orders')}
     <div class="form">
       <div class="row"><div><label for="mo-date">Date</label><input id="mo-date" type="date" value="${v('order_date', iso)}"></div><div><label for="mo-status">Status</label><select id="mo-status">${Object.entries(MANUAL_ST).map(([k, [l]]) => `<option value="${k}" ${(r?.status || 'ordered') === k ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="help">Quotes and cancelled orders are not counted in profit.</div></div></div>
-      <div><label for="mo-acct">Customer account (optional)</label><select id="mo-acct"><option value="">No account, or not sure</option>${custs.map((p) => `<option value="${p.id}" ${r?.agent_id === p.id ? 'selected' : ''}>${esc(personName(p))} · ${esc(p.email)}</option>`).join('')}</select><div class="help">Pick their account to fill in their details. Cashback only goes on their account as credit when one is picked.</div></div>
+      <div><label for="mo-acct">Customer account (optional)</label><select id="mo-acct"><option value="">No account, or not sure</option>${custs.map((p) => `<option value="${p.id}" ${r?.agent_id === p.id ? 'selected' : ''}>${esc(personName(p))} · ${esc(p.email)}</option>`).join('')}</select><div class="help">Pick their account to fill in their details. Cashback only goes on their account as credit when one is picked.</div><p id="mo-invrow" hidden style="margin:8px 0 0"><button class="btn quiet small" type="button" id="mo-invacct">Invite them to create an account</button> <span class="small muted">Uses the name and email below, and links this order.</span></p></div>
       <div class="row"><div><label for="mo-name">Customer name</label><input id="mo-name" type="text" value="${v('customer_name')}" required></div><div><label for="mo-co">Company</label><input id="mo-co" type="text" value="${v('company')}"></div></div>
       <div class="row"><div><label for="mo-email">Email</label><input id="mo-email" type="email" value="${v('email')}"></div><div><label for="mo-phone">Phone</label><input id="mo-phone" type="tel" value="${v('phone')}"></div></div>
       <div class="row"><div><label for="mo-what">What they ordered</label><input id="mo-what" type="text" value="${v('description')}" placeholder="e.g. Postcards 6x9, 14pt gloss"></div><div><label for="mo-qty">Quantity</label><input id="mo-qty" type="number" min="0" step="1" value="${v('quantity')}"></div></div>
@@ -1081,6 +1122,19 @@ function openManual(id, preset = {}) {
     $('#mo-reppct').value = on ? o.dataset.pct : '';
     if (on && !$('#mo-ref').value) { const n = o.text.replace(/ \(.*\)$/, ''); if (![...$('#mo-ref').options].some((x) => x.value === n)) $('#mo-ref').add(new Option(n, n)); $('#mo-ref').value = n; }
     paint();
+  });
+  // No account yet: invite them from here and pick the new account
+  const invRow = () => { const ok = !$('#mo-acct').value && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('#mo-email').value.trim()) && !!$('#mo-name').value.trim(); $('#mo-invrow').hidden = !ok; };
+  ['#mo-acct', '#mo-email', '#mo-name'].forEach((x) => { $(x).addEventListener('input', invRow); $(x).addEventListener('change', invRow); }); invRow();
+  $('#mo-invacct').addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Sending invite…';
+    try {
+      const x = await inviteClient({ name: $('#mo-name').value.trim(), email: $('#mo-email').value.trim(), company: $('#mo-co').value.trim(), phone: $('#mo-phone').value.trim(), rep_id: $('#mo-rep').value || null, link_orders: true });
+      const p = S.people.find((q) => q.id === x.id);
+      if (p && ![...$('#mo-acct').options].some((o) => o.value === p.id)) $('#mo-acct').add(new Option(`${personName(p)} · ${p.email}`, p.id));
+      $('#mo-acct').value = x.id; $('#mo-acct').dispatchEvent(new Event('change'));
+    } catch (err) { toast(err.message, true); }
+    e.target.disabled = false; e.target.textContent = 'Invite them to create an account';
   });
   $('#mo-acct').addEventListener('change', () => {
     const p = S.people.find((x) => x.id === $('#mo-acct').value); if (!p) return;

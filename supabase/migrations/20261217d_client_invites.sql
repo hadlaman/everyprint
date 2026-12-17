@@ -1,0 +1,3 @@
+-- Applied as migration client_invites (see Supabase migration history).
+-- profiles.invited_at / joined_at, client_invites (admin read only, one per account, 30 day one time token),
+-- and a trigger on auth.users that marks an invited client joined when they first sign in.

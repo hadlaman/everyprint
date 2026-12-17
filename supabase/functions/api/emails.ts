@@ -110,6 +110,28 @@ export function welcomeEmail({ name, credit = 2 }: { name?: string; credit?: num
   };
 }
 
+// A client invite from the admin: we set up their account, they choose a password
+export function inviteEmail({ name, url, note, linked = 0, from, credit = 2 }: { name?: string; url: string; note?: string; linked?: number; from?: string; credit?: number }): Mail {
+  const f = first(name);
+  return {
+    subject: `${f}, your EveryPrint account is ready`,
+    html: shell({
+      title: 'Your EveryPrint account', preheader: 'Choose a password and you are all set. It takes a minute.',
+      heading: `You are invited, ${f}!`,
+      body: p(`We set up a free EveryPrint account for you${from ? ` (${esc(from)} on our team sent this)` : ''}. Choose a password and you are all set.`) +
+        (note ? box(esc(note).replace(/\n/g, '<br>')) : '') +
+        perks([
+          [`${credit}% back on every order`, 'Added to your account as credit, to use on anything, any time.'],
+          [linked ? `Your ${linked === 1 ? 'order is' : `${linked} orders are`} already there` : 'Your orders in one place', 'Track every order, see your invoices and reorder in a few taps.'],
+          ['Free shipping anywhere in Ontario', 'No minimums and no surprise fees at checkout.'],
+        ]) +
+        button('Choose my password', url) +
+        small(`This link works for 30 days. Questions? Just reply to this email or call ${BRAND.phone}.`) + linkFallback(url),
+      why: 'You are getting this because our team invited you to EveryPrint. If you were not expecting it, you can ignore this email.',
+    }),
+  };
+}
+
 // deno-lint-ignore no-explicit-any
 export function orderEmail(event: 'received' | 'production' | 'shipped' | 'cancelled', o: any, opts: { isGuest?: boolean; cashback?: number } = {}): Mail {
   const n = o.order_number;
@@ -341,6 +363,7 @@ export const CATALOG: Record<string, { label: string; group: string; when: strin
   order_production: { label: 'In production', group: 'Orders', when: 'When you mark an order as sent to SinaLite.', render: () => orderEmail('production', SAMPLE_ORDER) },
   order_shipped: { label: 'Shipped', group: 'Orders', when: 'When you mark an order as shipped.', render: () => orderEmail('shipped', SAMPLE_ORDER) },
   order_cancelled: { label: 'Cancelled', group: 'Orders', when: 'When you cancel an order.', render: () => orderEmail('cancelled', SAMPLE_ORDER) },
+  client_invite: { label: 'Client invite', group: 'Accounts', when: 'When you invite a client from Customers or a manual order.', render: () => inviteEmail({ name: 'Jordan Lee', url: `${BRAND.site}/join/?t=sample`, note: 'Great chatting today! Your postcards are already in your account.', linked: 1, from: 'Bashar' }) },
   manual_received: { label: 'Manual order confirmed', group: 'Manual orders', when: 'When you add a manual order and tick "Email them".', render: () => manualOrderEmail('received', SAMPLE_MANUAL) },
   manual_invoice: { label: 'Invoice to pay', group: 'Manual orders', when: 'When you email an invoice for a manual order.', render: () => invoiceEmail({ ...SAMPLE_MANUAL, client_total: 289.28 }, { url: 'https://invoice.stripe.com/i/sample', pdf: 'https://pay.stripe.com/invoice/sample/pdf', number: 'EP-0001', due: '2027-01-08' }) },
   manual_production: { label: 'Manual order in production', group: 'Manual orders', when: 'When a manual order moves to In production.', render: () => manualOrderEmail('production', SAMPLE_MANUAL) },

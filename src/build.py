@@ -531,6 +531,38 @@ UNSUB_JS = """<script>
     .catch(function (e) { say('<div class="notice bad">' + String(e.message).replace(/</g, '&lt;') + ' Reply to any of our emails with "unsubscribe" and we will take you off the list.</div>'); });
 })();
 </script>"""
+# Invited clients choose a password here. The link from the invite email carries a one time code (?t=...).
+JOIN_JS = """<script type="module">
+var box = document.getElementById('join');
+var t = new URLSearchParams(location.search).get('t') || '';
+var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var call = function (body) { return fetch(window.EP_API + '/join', { method: 'POST', headers: { 'content-type': 'application/json', apikey: window.EP_ANON, authorization: 'Bearer ' + window.EP_ANON }, body: JSON.stringify(Object.assign({ t: t }, body)) }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong.'), d); return d; }); }); };
+var stuck = function (msg) { box.innerHTML = '<div class="notice warn">' + e(msg) + '</div><p style="margin-top:16px"><a class="btn" href="/login/">Log in</a></p><p class="small muted">Already chose a password? Log in. Forgot it? Use "Forgot your password?" on the log in page. Need a hand? Call <a href="tel:+15483258998">(548) 325-8998</a> or email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</p>'; };
+try {
+  var d = await call({ action: 'peek' });
+  box.innerHTML = '<p class="lead">Hi ' + e(d.name || 'there') + '! Choose a password and your account is ready.</p>' +
+    '<form class="form card" id="jf" novalidate><div><label for="je">Email</label><input id="je" type="email" autocomplete="username" value="' + e(d.email) + '" readonly></div>' +
+    '<div><label for="jp">Password</label><input id="jp" type="password" autocomplete="new-password" minlength="8" required><div class="help">At least 8 characters.</div></div>' +
+    '<div id="jm" role="status" aria-live="polite"></div><button class="btn" type="submit">Create my account</button></form>';
+  document.getElementById('jf').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var pw = document.getElementById('jp').value, btn = ev.target.querySelector('button'), m = document.getElementById('jm');
+    if (pw.length < 8) { m.innerHTML = '<div class="notice bad">Use at least 8 characters.</div>'; return; }
+    btn.disabled = true; btn.textContent = 'Setting up…';
+    try {
+      var r = await call({ action: 'set', password: pw });
+      var db = await (await import('/js/common.js')).sb();
+      var li = await db.auth.signInWithPassword({ email: r.email, password: pw });
+      if (li.error) { location.href = '/login/'; return; }
+      location.href = '/account/';
+    } catch (err) { btn.disabled = false; btn.textContent = 'Create my account'; m.innerHTML = '<div class="notice bad">' + e(err.message) + '</div>'; }
+  });
+} catch (err) { stuck(err.message); }
+</script>"""
+write('/join/', page('/join/', 'Join EveryPrint', 'Finish setting up your EveryPrint account.', head_block('Welcome to EveryPrint', 'Your account is almost ready.', [('Join', None)]) +
+  '<section class="section"><div class="container" style="max-width:480px"><div id="join"><p class="muted">One moment…</p></div></div></section>',
+  noindex=True, scripts=JOIN_JS, crumbs=[('Join', None)]), sitemap=False)
+
 # Invoice preview for the admin's test email. The details ride in the link (#...), so nothing is stored or sent to a server.
 INVPREV_JS = """<script>
 (function () {
