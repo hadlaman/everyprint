@@ -232,7 +232,7 @@ try {
   document.addEventListener('click', function (e) { var t = e.target.closest('[data-message-wizard]'); if (t) { e.preventDefault(); openModal(); } });
 })();
 
-// ---------- EveryPrint assistant: AI chat powered by HADLAMAN Artificial Intelligence ----------
+// ---------- EveryPrint assistant (Zoe) ----------
 (function () {
   if (/^\/(everyprint\/)?(admin|rep)\//.test(location.pathname)) return;
   var KEY = 'ep_chat_v2', TTL = 24 * 3600e3;
@@ -270,7 +270,7 @@ try {
       '<div class="rpg-chat-wiz" hidden></div>' +
       '<div class="rpg-chat-chips"></div>' +
       '<form class="rpg-chat-form"><label class="sr-only" for="ep-chat-in">Your message</label><textarea id="ep-chat-in" rows="1" maxlength="1500" placeholder="Ask Zoe anything…" autocomplete="off" enterkeyhint="send"></textarea><button type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
-      '<p class="rpg-chat-foot"><a href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=chat" target="_blank" rel="noopener">Powered by <b>HADLAMAN</b> Artificial Intelligence</a><span>AI can make mistakes. A real person checks every order.</span></p>' +
+      '<p class="rpg-chat-foot"><span>AI can make mistakes. A real person checks every order.</span></p>' +
     '</div>';
   document.body.appendChild(root);
   var fab = root.querySelector('.rpg-chat-fab'), panel = root.querySelector('.rpg-chat-panel'), body = root.querySelector('.rpg-chat-body'),

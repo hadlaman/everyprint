@@ -143,7 +143,6 @@ def a11y_html():
     </div>
     <button type="button" class="btn secondary small block" data-a11y-reset>Reset</button>
     <p class="a11y-note">Need help ordering? Call <a href="tel:{PHONE_TEL}">{PHONE}</a> any time.</p>
-    <a class="a11y-powered" href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=accessibility" target="_blank" rel="noopener">Accessibility powered by <b>HADLAMAN</b></a>
   </div>
 </div>'''
 
@@ -195,7 +194,6 @@ def footer_html():
       <p>Secure checkout. Your card details are encrypted and never touch our servers.</p>
     </div>
     <div class="legal"><span>© {YEAR} EveryPrint Inc. · All prices in Canadian dollars.</span><nav aria-label="Legal"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/accessibility/">Accessibility</a><a href="/refunds/">Refunds and reprints</a><a href="/sitemap.xml">Sitemap</a></nav></div>
-    <div class="powered"><a href="https://hadlaman.com/?utm_source=everyprint&amp;utm_medium=footer" rel="noopener" target="_blank"><span>Website powered by</span><img src="/assets/hadlaman-logo-white.svg" alt="HADLAMAN" width="120" height="18" loading="lazy"></a></div>
   </div>
 </footer>
 {a11y_html()}'''
