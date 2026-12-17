@@ -1,0 +1,3 @@
+-- Applied as migration account_manual_orders (see Supabase migration history).
+-- account_manual_orders(p_agent): a customer's manual orders without costs, profit, cashback or rep figures.
+-- Customers read their own; admins can read anyone's (used by "View their account").

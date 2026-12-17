@@ -494,7 +494,7 @@ async function openCustomer(id) {
   const theirManual = S.manual.filter((r) => r.agent_id === id || (!r.agent_id && r.email && a.email && r.email.toLowerCase() === a.email.toLowerCase()));
   const self = id === m.session.user.id;
   openModal(`
-    ${head(`<span class="who">${avatar(a.full_name, a.email)}<span>${esc(personName(a))}</span></span>`, `${esc(a.email)} · joined ${date(a.created_at)} ${roleOf(a)}`, `<a class="btn quiet small" href="mailto:${esc(a.email)}">Email</a>`)}
+    ${head(`<span class="who">${avatar(a.full_name, a.email)}<span>${esc(personName(a))}</span></span>`, `${esc(a.email)} · joined ${date(a.created_at)} ${roleOf(a)}`, `<a class="btn quiet small" href="/account/?as=${a.id}" target="_blank" rel="noopener">View their account</a><a class="btn quiet small" href="mailto:${esc(a.email)}">Email</a>`)}
     <div class="kpis" style="margin-bottom:18px">
       <div class="kpi"><span class="l">Orders</span><span class="v">${st.n}</span></div>
       <div class="kpi"><span class="l">Spent</span><span class="v">${money(st.spent)}</span></div>

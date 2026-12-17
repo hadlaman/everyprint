@@ -3,25 +3,44 @@ import { chrome, sb, requireLogin, money, esc, $, $$, qs, date, statusPill, opti
 chrome('account');
 const m = await requireLogin();
 if (!m) throw new Error('redirecting');
-const { profile } = m;
 const db = await sb();
+let profile = m.profile;
+
+// Admins can look at a customer's account exactly as they see it (?as=<their id>). Read only: nothing is saved or sent.
+const asId = qs('as');
+const viewAs = !!(asId && (m.profile?.is_admin || m.profile?.is_super_admin) && asId !== m.profile.id);
+if (viewAs) {
+  const { data: them } = await db.from('profiles').select('*').eq('id', asId).maybeSingle();
+  if (!them) { $('#banner').innerHTML = '<div class="notice bad">That customer could not be found. <a href="/admin/#customers">Back to admin</a></div>'; throw new Error('not found'); }
+  profile = them;
+  document.body.classList.add('viewing-as');
+  $('#logout').style.display = 'none';
+}
 
 // First visit after confirming a new account: send the welcome email (the server makes sure it only goes once).
-if (profile.email && !profile.welcomed_at) apiPost('welcome', {}).catch(() => {});
+if (!viewAs && profile.email && !profile.welcomed_at) apiPost('welcome', {}).catch(() => {});
 
 $('#hello').textContent = `Hi ${(profile.full_name || '').split(' ')[0] || 'there'}`;
 $('#sub').textContent = [profile.brokerage && profile.brokerage.toUpperCase() !== 'NA' ? profile.brokerage : '', profile.email].filter(Boolean).join(' · ');
 $('#logout').addEventListener('click', signOut);
 
-if (profile.status === 'rejected') $('#banner').innerHTML = `<div class="notice bad">This account cannot place orders right now. If you think this is a mistake, email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</div>`;
+const viewBanner = viewAs ? `<div class="notice warn view-as" style="margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>You are viewing ${esc(profile.full_name || profile.email)}'s account</b>, exactly as they see it. Read only: nothing you do here changes their account or emails them.</span><a class="btn secondary small" href="/admin/#customers">Back to admin</a></div>` : '';
+if (viewAs) $('#banner').innerHTML = viewBanner;
+if (profile.status === 'rejected') $('#banner').innerHTML = viewBanner + `<div class="notice bad">This account cannot place orders right now. If you think this is a mistake, email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</div>`;
 const thanks = qs('thanks');
 
-const [{ data: orders }, { data: balance }, { data: ledger }] = await Promise.all([
-  db.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }),
+const [{ data: orders }, { data: balance }, { data: ledger }, { data: manual }] = await Promise.all([
+  db.from('orders').select('*, order_items(*)').eq('agent_id', profile.id).order('created_at', { ascending: false }),
   db.rpc('credit_balance', { p_agent: profile.id }),
-  db.from('credit_ledger').select('*').order('created_at', { ascending: false }).limit(200),
+  db.from('credit_ledger').select('*').eq('agent_id', profile.id).order('created_at', { ascending: false }).limit(200),
+  db.rpc('account_manual_orders', { p_agent: profile.id }),
 ]);
 const visible = (orders || []).filter((o) => o.status !== 'pending_payment' || o.id === thanks);
+// Orders we took by phone, email or in person, with their invoice and tracking
+const MANUAL = { ordered: ['Order received', 'info'], in_production: ['In production', 'warn'], shipped: ['Shipped', 'ok'], delivered: ['Delivered', 'ok'], paid: ['Paid', 'ok'], cancelled: ['Cancelled', 'bad'] };
+const mPill = (r) => r.invoice_status === 'open' && r.status !== 'cancelled' ? '<span class="pill warn">Invoice to pay</span>' : `<span class="pill ${MANUAL[r.status]?.[1] || ''}">${esc(MANUAL[r.status]?.[0] || r.status)}</span>`;
+const mine = manual || [];
+const rows = [...visible.map((o) => ({ kind: 'web', id: o.id, day: o.created_at, o })), ...mine.map((r) => ({ kind: 'manual', id: r.id, day: r.order_date + 'T12:00:00', r }))].sort((a, b) => new Date(b.day) - new Date(a.day));
 const lifetime = (ledger || []).filter((l) => l.kind === 'earn').reduce((s, l) => s + Number(l.amount), 0);
 
 if (thanks) {
@@ -32,23 +51,58 @@ if (thanks) {
 $('#stats').innerHTML = `
   <div class="card flat"><p class="muted small" style="margin:0">Credit available</p><div style="font-size:30px;font-weight:800;color:var(--deep)">${money(balance)}</div></div>
   <div class="card flat"><p class="muted small" style="margin:0">Credit earned all time</p><div style="font-size:30px;font-weight:800">${money(lifetime)}</div></div>
-  <div class="card flat"><p class="muted small" style="margin:0">Orders</p><div style="font-size:30px;font-weight:800">${visible.length}</div></div>`;
+  <div class="card flat"><p class="muted small" style="margin:0">Orders</p><div style="font-size:30px;font-weight:800">${visible.length + mine.filter((r) => r.status !== 'cancelled').length}</div></div>`;
+const toPay = mine.filter((r) => r.invoice_status === 'open' && r.status !== 'cancelled');
+if (toPay.length) $('#banner').insertAdjacentHTML('beforeend', `<div class="notice info">${toPay.length === 1 ? `Invoice ${esc(toPay[0].invoice_number || toPay[0].ref)} for ${money(toPay[0].client_total)} is ready to pay.` : `You have ${toPay.length} invoices ready to pay.`} <a href="${esc(toPay[0].invoice_url)}" target="_blank" rel="noopener">${toPay.length === 1 ? 'Pay it online' : 'Pay the first one'}</a></div>`);
 
 // Orders
-$('#tab-orders').innerHTML = visible.length ? `
+$('#tab-orders').innerHTML = rows.length ? `
   <div class="table-wrap"><table>
     <thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Status</th><th class="num">Total</th><th></th></tr></thead>
-    <tbody>${visible.map((o) => `<tr>
+    <tbody>${rows.map(({ kind, o, r }) => kind === 'web' ? `<tr>
       <td><b>#${o.order_number}</b></td>
       <td>${date(o.created_at)}</td>
       <td>${o.order_items.map((i) => esc(i.product_name)).join(', ')}</td>
       <td>${statusPill(o.status)}</td>
       <td class="num">${money(o.total)}</td>
       <td><button class="btn secondary small" data-order="${o.id}">View</button></td>
+    </tr>` : `<tr>
+      <td><b>${esc(r.ref)}</b></td>
+      <td>${date(r.order_date + 'T12:00:00')}</td>
+      <td>${esc(r.description || 'Printing')}${r.quantity ? ` <span class="muted">(${Number(r.quantity).toLocaleString('en-CA')})</span>` : ''}</td>
+      <td>${mPill(r)}</td>
+      <td class="num">${money(r.client_total)}</td>
+      <td><button class="btn secondary small" data-morder="${r.id}">View</button></td>
     </tr>`).join('')}</tbody>
   </table></div>` : `<div class="card"><p>No orders yet.</p><a class="btn" href="/shop/">Start an order</a></div>`;
 
 $$('[data-order]').forEach((b) => b.addEventListener('click', () => openOrder(visible.find((o) => o.id === b.dataset.order))));
+$$('[data-morder]').forEach((b) => b.addEventListener('click', () => openManualOrder(mine.find((r) => r.id === b.dataset.morder))));
+
+function openManualOrder(r) {
+  const open = r.invoice_status === 'open' && r.status !== 'cancelled';
+  $('#modal').innerHTML = `
+    <div class="modal-back" data-close>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+          <div><h2 id="mtitle" style="font-size:26px;margin-bottom:4px">Order ${esc(r.ref)}</h2><p class="muted small" style="margin:0">${date(r.order_date + 'T12:00:00')} · ${mPill(r)}</p></div>
+          <button class="btn secondary small" data-close>Close</button>
+        </div>
+        ${open ? `<div class="notice info" style="margin-top:16px">Invoice ${esc(r.invoice_number || '')} for <b>${money(r.client_total)}</b> is ready${r.invoice_due ? `, due ${date(r.invoice_due + 'T12:00:00')}` : ''}. <a class="btn small" style="margin-left:6px" href="${esc(r.invoice_url)}" target="_blank" rel="noopener">Pay invoice</a></div>` : ''}
+        ${r.paid_at ? `<div class="notice ok" style="margin-top:16px">Paid ${date(r.paid_at)}. Thank you!</div>` : ''}
+        ${r.tracking_number ? `<div class="notice ok" style="margin-top:16px">Shipped. Tracking: ${r.tracking_url ? `<a href="${esc(r.tracking_url)}" target="_blank" rel="noopener">${esc(r.tracking_number)}</a>` : esc(r.tracking_number)}</div>` : ''}
+        <div class="cart-item"><div class="ph"></div><div><h3 style="margin:0 0 4px">${esc(r.description || 'Printing')}</h3>${r.quantity ? `<p class="small muted" style="margin:0">${Number(r.quantity).toLocaleString('en-CA')} pieces</p>` : ''}<p class="small muted" style="margin:0">Ordered with our team</p></div><div class="right" style="text-align:right"><b>${money(r.client_price)}</b></div></div>
+        <div class="summary" style="margin-top:16px;max-width:360px;margin-left:auto">
+          <div class="line"><span>Subtotal</span><span>${money(r.client_price)}</span></div>
+          <div class="line"><span>HST ${+r.hst_pct}%</span><span>${money(r.hst)}</span></div>
+          <div class="line total"><span>Total</span><span>${money(r.client_total)}</span></div>
+        </div>
+        ${r.invoice_pdf ? `<p class="small" style="margin-top:16px"><a href="${esc(r.invoice_pdf)}" target="_blank" rel="noopener">Download the invoice PDF</a></p>` : ''}
+        <p class="small muted" style="margin-top:8px">Questions about this order? Call <a href="tel:+15483258998">(548) 325-8998</a> or email <a href="mailto:hello@everyprint.ca">hello@everyprint.ca</a>.</p>
+      </div>
+    </div>`;
+  $$('[data-close]').forEach((el) => el.addEventListener('click', (e) => { if (e.target === el) $('#modal').innerHTML = ''; }));
+}
 
 async function openOrder(o) {
   const paths = o.order_items.flatMap((i) => (i.files || []).map((f) => f.proof_path)).filter(Boolean);
@@ -178,7 +232,9 @@ function drawProfile() {
   // Print tips: reads and changes the real subscriber list, and saves the moment the box is ticked or unticked
   const news = $('#pf-news'), newsMsg = $('#pf-news-msg');
   const newsSay = (on) => { newsMsg.textContent = on ? 'You are subscribed. Untick the box any time to unsubscribe.' : 'You are not subscribed. Tick the box to get them.'; };
-  apiPost('my-subscription', { action: 'get' }).then((r) => { news.checked = !!r.subscribed; news.disabled = false; newsSay(r.subscribed); })
+  if (viewAs) {
+    db.from('subscribers').select('status').eq('email', String(P.email || '').toLowerCase()).maybeSingle().then(({ data }) => { const on = data?.status === 'subscribed'; news.checked = on; newsMsg.textContent = on ? 'They are subscribed.' : 'They are not subscribed.'; });
+  } else apiPost('my-subscription', { action: 'get' }).then((r) => { news.checked = !!r.subscribed; news.disabled = false; newsSay(r.subscribed); })
     .catch(() => { newsMsg.textContent = 'Could not check right now. Refresh to try again.'; });
   news.addEventListener('change', async () => {
     const on = news.checked; news.disabled = true; newsMsg.textContent = 'Saving…';
@@ -208,6 +264,7 @@ async function showThumb(sel, path) {
   if (data?.signedUrl && $(sel)) $(sel).innerHTML = `<img src="${esc(data.signedUrl)}" alt="">`;
 }
 async function saveProfile(e) {
+  if (viewAs) { e.preventDefault(); return; }
   e.preventDefault();
   const g = (id) => $(id).value.trim();
   const postal = g('#pf-postal').toUpperCase();
@@ -228,7 +285,14 @@ async function saveProfile(e) {
   me(true); toast('Profile saved'); drawProfile();
   $('#hello').textContent = `Hi ${(P.full_name || '').split(' ')[0] || 'there'}`;
 }
+// View as: everything on the profile shows, but nothing can be changed or uploaded
+function lockProfile() {
+  $$('#tab-profile input, #tab-profile select, #tab-profile textarea, #tab-profile button').forEach((el) => { el.disabled = true; });
+  $$('#tab-profile label.btn, #tab-profile a.btn').forEach((el) => { el.setAttribute('aria-disabled', 'true'); el.style.pointerEvents = 'none'; el.style.opacity = '.5'; el.tabIndex = -1; });
+  const save = $('#tab-profile .pf-save'); if (save) save.innerHTML = '<p class="small muted" style="margin:0">Read only while viewing as this customer.</p>';
+}
 drawProfile();
+if (viewAs) lockProfile();
 
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
