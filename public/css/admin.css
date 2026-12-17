@@ -182,7 +182,7 @@ button.kpi:hover { border-color: var(--deep); transform: translateY(-1px); }
 .adm .btn.quiet:hover { background: var(--ice); border-color: var(--ice); }
 .adm .btn.dangerous { background: #fff; border: 1px solid #F1C3BE; color: var(--bad) !important; }
 .adm .btn.dangerous:hover { background: var(--bad-bg); }
-.adm input[type=text], .adm input[type=email], .adm input[type=number], .adm input[type=search], .adm select, .adm textarea { font-size: 16px; }
+.adm input[type=text], .adm input[type=email], .adm input[type=number], .adm input[type=search], .adm input[type=url], .adm select, .adm textarea { font-size: 16px; }
 
 /* Tablet */
 @media (max-width: 1180px) {

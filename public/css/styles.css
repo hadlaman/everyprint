@@ -54,6 +54,7 @@ p { margin: 0 0 1em; }
 .bg-midnight .muted, .bg-midnight p { color: #C9CFDB; }
 .bg-midnight .kicker, .bg-midnight .eyebrow { color: #8FA8FF; }
 .hidden { display: none !important; }
+.hp { position: absolute !important; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 10px 14px; z-index: 200; }
 .skip:focus { left: 8px; }
@@ -301,7 +302,7 @@ input[type=range] { width: 100%; accent-color: var(--deep); min-height: 32px; }
 .form .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 640px) { .form .row { grid-template-columns: 1fr; } }
 label { display: block; font-weight: 600; font-size: 15px; margin-bottom: 6px; color: var(--ink); }
-input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=search], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=search], input[type=url], select, textarea {
   width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #BFC5D2; border-radius: var(--radius); font: inherit; font-size: 16px; color: var(--ink); background: #fff;
 }
 textarea { min-height: 96px; resize: vertical; }

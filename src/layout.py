@@ -59,6 +59,8 @@ ICON_CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="
 ICON_CART = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/></svg>'
 ICON_MENU = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
 
+GA4_ID = 'G-48CTSLJ87H'  # Google Analytics 4, property 570786493 (EveryPrint, everyprint.ca)
+
 def sicon(path):
     return f'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#1446F5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>'
 ICONS = {
@@ -178,7 +180,7 @@ def footer_html():
         <p class="ft-contact"><a href="tel:{PHONE_TEL}">{ICON_PHONE} Call 24/7 {PHONE}</a><a href="mailto:{EMAIL}">{EMAIL}</a><a href="/contact/" data-message-wizard>Send us a message</a><a href="mailto:{DESIGN_EMAIL}?subject=Design%20request">{ICON_PEN} Design help: {DESIGN_EMAIL}</a></p>
         <ul class="ft-social" aria-label="EveryPrint on social media"><li><a href="{IG_URL}" target="_blank" rel="noopener" aria-label="EveryPrint on Instagram">{ICON_IG}</a></li><li><a href="{FB_URL}" target="_blank" rel="noopener" aria-label="EveryPrint on Facebook">{ICON_FB}</a></li></ul>
         <form class="newsletter" data-form="tips">
-          <p class="hidden"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
+          <p class="hp" aria-hidden="true"><label>Leave this empty <input name="website_url" tabindex="-1" autocomplete="off"></label></p>
           <label class="sr-only" for="tips-email">Email for print tips</label>
           <input id="tips-email" type="email" name="email" placeholder="Your email for monthly print tips" required>
           <button class="btn small" type="submit">Join</button>
@@ -250,6 +252,9 @@ def page(path, title, desc, body, *, schema=None, og_image='/assets/og/og-home.p
 <meta property="og:locale" content="en_CA">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1220">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script async src="https://www.googletagmanager.com/gtag/js?id={GA4_ID}"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments);}}gtag('js',new Date());gtag('config','{GA4_ID}');</script>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">

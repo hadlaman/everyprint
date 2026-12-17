@@ -15,6 +15,7 @@ import adminTools from './admin-tools.ts';
 import notifyManual from './notify-manual.ts';
 import invoiceManual from './invoice-manual.ts';
 import recoCheck from './reco-check.ts';
+import subscribers, { unsubscribe } from './subscribers.ts';
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   checkout,
@@ -31,6 +32,8 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   'notify-manual': notifyManual,
   'invoice-manual': invoiceManual,
   'reco-check': recoCheck,
+  subscribers,
+  unsubscribe,
 };
 
 Deno.serve(async (req) => {

@@ -20,15 +20,16 @@ const I = {
   reps: '<path d="M8 12l3 3 6-6"/><path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0z"/>',
   products: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
   emails: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  subs: '<path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/>',
   split: '<path d="M21 12A9 9 0 1112 3v9z"/><path d="M15.5 3.7A9 9 0 0120.3 8.5H15.5z"/>',
   payouts: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
-const NAV = [['dash', 'Overview'], ['orders', 'Orders'], ['customers', 'Customers'], ['messages', 'Messages'], ['split', 'Profit split'], ['payouts', 'Payouts'], null, ['reps', 'Sales reps'], ['products', 'Products'], ['emails', 'Emails'], ['settings', 'Settings']];
+const NAV = [['dash', 'Overview'], ['orders', 'Orders'], ['customers', 'Customers'], ['messages', 'Messages'], ['subs', 'Subscribers'], ['split', 'Profit split'], ['payouts', 'Payouts'], null, ['reps', 'Sales reps'], ['products', 'Products'], ['emails', 'Emails'], ['settings', 'Settings']];
 
 // ---------- Helpers ----------
-const S = { settings: null, tiers: [], products: [], people: [], orders: [], messages: [], manual: [], payouts: [], balance: {}, costs: {}, comm: [] };
+const S = { subs: [], camps: [], settings: null, tiers: [], products: [], people: [], orders: [], messages: [], manual: [], payouts: [], balance: {}, costs: {}, comm: [] };
 const LIVE = ['paid', 'sent_to_sinalite', 'shipped'];
 const sales = (o) => Number(o.subtotal) - Number(o.credit_used);
 const orderCost = (o) => o.order_items.reduce((t, i) => t + (S.costs[i.id] || 0), 0);
@@ -76,7 +77,7 @@ function priceFor(cost, productMarkup, { discount = 0, special = null } = {}) {
 
 // ---------- Data ----------
 async function load() {
-  const [st, tiers, products, people, orders, ledger, costs, comm, msgs, manual, payouts] = await Promise.all([
+  const [st, tiers, products, people, orders, ledger, costs, comm, msgs, manual, payouts, subs, camps] = await Promise.all([
     db.from('settings').select('*').eq('id', 1).single(),
     db.from('pricing_tiers').select('*').order('discount_pct'),
     db.from('products').select('*, product_variants(*)').eq('product_variants.is_custom', false).order('sort').order('name'),
@@ -88,10 +89,13 @@ async function load() {
     db.from('messages').select('*').order('created_at', { ascending: false }).limit(2000),
     db.from('manual_orders').select('*').order('order_date', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
     db.from('partner_payouts').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
+    db.from('subscribers').select('*').order('created_at', { ascending: false }).limit(20000),
+    db.from('subscriber_campaigns').select('*').order('created_at', { ascending: false }).limit(50),
   ]);
   for (const r of [st, tiers, products, people, orders, ledger, costs]) if (r.error) throw r.error;
   S.settings = st.data; S.tiers = tiers.data; S.products = products.data; S.people = people.data || []; S.orders = orders.data;
   S.comm = comm.error ? [] : comm.data; S.messages = msgs.error ? [] : msgs.data; S.manual = manual.error ? [] : manual.data; S.payouts = payouts.error ? [] : payouts.data;
+  S.subs = subs.error ? [] : subs.data; S.camps = camps.error ? [] : camps.data;
   S.balance = {};
   ledger.data.forEach((l) => (S.balance[l.agent_id] = round2((S.balance[l.agent_id] || 0) + Number(l.amount))));
   S.costs = Object.fromEntries(costs.data.map((c) => [c.order_item_id, Number(c.cost)]));
@@ -115,7 +119,7 @@ $('#scrim').addEventListener('click', () => menu(false));
 $('#signout').addEventListener('click', async () => { await signOut(); location.href = '/login/'; });
 $('#me').innerHTML = `<i>${esc(initials(ME.full_name || ME.email))}</i><div>${esc(ME.full_name || 'Team member')}<small>${ME.is_super_admin ? 'Super admin' : 'Admin'}</small></div>`;
 
-const VIEWS = { dash: ['Overview', drawDash], orders: ['Orders', drawOrders], customers: ['Customers', drawCustomers], messages: ['Messages', drawMessages], split: ['Profit split', drawSplit], payouts: ['Payouts', drawPayouts], reps: ['Sales reps', drawReps], products: ['Products', drawProducts], emails: ['Emails', drawEmails], settings: ['Settings', drawSettings] };
+const VIEWS = { dash: ['Overview', drawDash], orders: ['Orders', drawOrders], customers: ['Customers', drawCustomers], messages: ['Messages', drawMessages], subs: ['Subscribers', drawSubs], split: ['Profit split', drawSplit], payouts: ['Payouts', drawPayouts], reps: ['Sales reps', drawReps], products: ['Products', drawProducts], emails: ['Emails', drawEmails], settings: ['Settings', drawSettings] };
 function go(tab, { push = true } = {}) {
   if (!VIEWS[tab]) tab = 'dash';
   current = tab;
@@ -571,7 +575,7 @@ async function openCustomer(id) {
 // ---------- Messages ----------
 let msgFilter = 'new', msgQ = '';
 function drawMessages() {
-  const F = [['new', 'New', (x) => !x.handled_at && x.form !== 'tips'], ['handled', 'Answered', (x) => x.handled_at && x.form !== 'tips'], ['quotes', 'Quotes', (x) => ['wizard', 'business'].includes(x.form)], ['tips', 'Newsletter', (x) => x.form === 'tips'], ['all', 'All', () => true]];
+  const F = [['new', 'New', (x) => !x.handled_at && x.form !== 'tips'], ['handled', 'Answered', (x) => x.handled_at && x.form !== 'tips'], ['quotes', 'Quotes', (x) => ['wizard', 'business'].includes(x.form)], ['all', 'All', () => true]];
   const f = F.find((x) => x[0] === msgFilter) || F[0];
   const q = msgQ.toLowerCase();
   const list = S.messages.filter((x) => f[2](x) && (!q || `${x.name} ${x.email} ${x.company} ${x.topic} ${x.message}`.toLowerCase().includes(q)));
@@ -626,6 +630,201 @@ function openMessage(id) {
   };
   $('#m-done')?.addEventListener('click', async () => { await mark(!x.handled_at); toast(x.handled_at ? 'Marked as answered' : 'Moved back to new'); closeModal(); });
   $('#m-reply').addEventListener('click', () => { if (!x.handled_at && x.form !== 'tips') setTimeout(() => mark(true), 400); });
+}
+
+// ---------- Subscribers ----------
+// Everyone on the monthly print tips and offers list: website signups, account signups, people added by hand
+// and CSV imports. Write and send the monthly email from here. Every email carries a one click unsubscribe.
+const SUB_SRC = { website: ['Website', ''], 'account signup': ['Account signup', 'ok'], manual: ['Added by hand', 'warn'], 'csv import': ['CSV import', 'warn'] };
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/;
+let subFilter = 'subscribed', subQ = '';
+function drawSubs() {
+  const on = S.subs.filter((x) => x.status === 'subscribed'), off = S.subs.filter((x) => x.status !== 'subscribed');
+  const ym = ymOf(new Date()), fresh = on.filter((x) => ymOf(x.created_at) === ym).length;
+  const last = S.camps.find((c) => c.sent_at);
+  const F = [['subscribed', 'Subscribed', on], ['unsubscribed', 'Unsubscribed', off], ['all', 'All', S.subs]];
+  const f = F.find((x) => x[0] === subFilter) || F[0];
+  const q = subQ.toLowerCase();
+  const list = f[2].filter((x) => !q || `${x.email} ${x.name || ''} ${x.source}`.toLowerCase().includes(q));
+  const shown = list.slice(0, 500);
+  V().innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><span class="l"><i class="dot g"></i>Subscribed</span><span class="v">${on.length}</span><span class="s">Will get the next monthly email</span></div>
+      <div class="kpi"><span class="l"><i class="dot"></i>New this month</span><span class="v">${fresh}</span><span class="s">${monthName(ym)}</span></div>
+      <div class="kpi"><span class="l"><i class="dot m"></i>Unsubscribed</span><span class="v">${off.length}</span><span class="s">Never emailed again</span></div>
+      <div class="kpi"><span class="l"><i class="dot"></i>Last email</span><span class="v" style="font-size:20px">${last ? date(last.sent_at) : 'Not yet'}</span><span class="s">${last ? `${esc(last.subject)} · ${last.sent_count} sent` : 'Write your first one below'}</span></div>
+    </div>
+    <section class="panel">
+      <div class="toolbar" style="margin-bottom:14px">
+        <button class="btn" id="s-write" type="button">Write the monthly email</button>
+        <button class="btn quiet" id="s-add" type="button">Add a contact</button>
+        <button class="btn quiet" id="s-imp" type="button">Import CSV</button>
+        <button class="btn quiet" id="s-exp" type="button">Export CSV</button>
+      </div>
+      <div class="toolbar" style="margin-bottom:14px">
+        <div class="chips">${F.map(([k, l, arr]) => `<button type="button" data-f="${k}" class="${subFilter === k ? 'active' : ''}">${l}<span>${arr.length}</span></button>`).join('')}</div>
+        <div class="grow"><input type="search" id="sq" placeholder="Search by email or name" value="${esc(subQ)}" aria-label="Search subscribers"></div>
+      </div>
+      <p class="small muted" style="margin:0 0 12px">People join from the "monthly print tips" box at the bottom of every page and the checkbox when they create an account. Only add people by hand or by CSV if they agreed to get emails from EveryPrint (Canada's anti spam law, CASL).</p>
+      ${shown.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Subscriber</th><th>Source</th><th>Status</th><th>Joined</th><th>Last emailed</th><th></th></tr></thead><tbody>
+        ${shown.map((x) => `<tr>
+          <td class="lead"><div class="who">${avatar(x.name, x.email)}<div><b>${esc(x.name || x.email)}</b><span class="sub">${x.name ? esc(x.email) : ''}</span></div></div></td>
+          <td data-l="Source">${pill(SUB_SRC[x.source]?.[0] || x.source, SUB_SRC[x.source]?.[1] || '')}</td>
+          <td data-l="Status">${x.status === 'subscribed' ? pill('Subscribed', 'ok') : pill('Unsubscribed', 'bad')}</td>
+          <td data-l="Joined">${date(x.created_at)}</td>
+          <td data-l="Last emailed">${x.last_emailed_at ? ago(x.last_emailed_at) : '<span class="muted">Not yet</span>'}</td>
+          <td><button class="btn quiet small" type="button" data-s="${x.id}">${x.status === 'subscribed' ? 'Unsubscribe' : 'Resubscribe'}</button> <button class="btn quiet small" type="button" data-del="${x.id}" aria-label="Remove ${esc(x.email)}">Remove</button></td>
+        </tr>`).join('')}</tbody></table></div>${list.length > shown.length ? `<p class="small muted">Showing the first 500 of ${list.length}. Search to find someone, or export the full list.</p>` : ''}` : empty(S.subs.length ? 'Nobody here' : 'No subscribers yet', S.subs.length ? '' : '<br>Signups from the website show up here, or add people by hand or by CSV.')}
+    </section>
+    ${S.camps.length ? `<section class="panel"><h3 style="margin:0 0 12px">Sent emails</h3><div class="tw"><table class="t"><thead><tr><th>Subject</th><th>Sent</th><th>Delivered to</th></tr></thead><tbody>
+      ${S.camps.map((c) => `<tr class="click" data-camp="${c.id}" tabindex="0"><td><b>${esc(c.subject)}</b></td><td>${c.sent_at ? when(c.sent_at) : '<span class="muted">Not sent</span>'}</td><td>${c.sent_count}${c.failed_count ? ` · ${pill(c.failed_count + ' failed', 'bad')}` : ''}</td></tr>`).join('')}</tbody></table></div><p class="small muted" style="margin:10px 0 0">Tap one to start a new email from it.</p></section>` : ''}`;
+  $$('.chips [data-f]', V()).forEach((b) => b.addEventListener('click', () => { subFilter = b.dataset.f; drawSubs(); }));
+  const inp = $('#sq');
+  inp.addEventListener('input', debounce(() => { subQ = inp.value; drawSubs(); const n = $('#sq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+  $('#s-exp').addEventListener('click', () => csv('everyprint-subscribers', [['Email', 'Name', 'Status', 'Source', 'Joined', 'Last emailed', 'Consent'], ...list.map((x) => [x.email, x.name, x.status, x.source, x.created_at?.slice(0, 10), x.last_emailed_at?.slice(0, 10), x.consent_note])]));
+  $('#s-add').addEventListener('click', addSub);
+  $('#s-imp').addEventListener('click', importSubs);
+  $('#s-write').addEventListener('click', () => writeOffer());
+  $$('[data-camp]', V()).forEach((r) => r.addEventListener('click', () => writeOffer(S.camps.find((c) => c.id === r.dataset.camp))));
+  $$('[data-s]', V()).forEach((b) => b.addEventListener('click', async () => {
+    const x = S.subs.find((y) => y.id === b.dataset.s); const on = x.status !== 'subscribed';
+    const patch = on ? { status: 'subscribed', unsubscribed_at: null } : { status: 'unsubscribed', unsubscribed_at: new Date().toISOString() };
+    const { error } = await db.from('subscribers').update(patch).eq('id', x.id);
+    if (error) return toast(error.message, true);
+    Object.assign(x, patch); toast(on ? 'Subscribed again' : 'Unsubscribed'); drawSubs();
+  }));
+  $$('[data-del]', V()).forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure? Remove'; b.classList.add('dangerous'); setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Remove'; b.classList.remove('dangerous'); } }, 4000); return; }
+    const { error } = await db.from('subscribers').delete().eq('id', b.dataset.del);
+    if (error) return toast(error.message, true);
+    S.subs = S.subs.filter((y) => y.id !== b.dataset.del); toast('Removed from the list'); drawSubs();
+  }));
+}
+function addSub() {
+  openModal(`${head('Add a contact', 'They get the next monthly email.')}
+    <div class="form"><div class="row"><div><label for="as-email">Email</label><input id="as-email" type="email" autocomplete="off" required></div><div><label for="as-name">Name <span class="muted">(optional)</span></label><input type="text" id="as-name" autocomplete="off"></div></div>
+    <label for="as-note">How did they agree? <span class="muted">(kept with their record)</span></label><input type="text" id="as-note" placeholder="For example: asked at the open house on Dec 12">
+    <label class="check"><input type="checkbox" id="as-ok"><span>This person agreed to get print tips and offers from EveryPrint by email.</span></label>
+    <div class="actions"><button class="btn" id="as-go" type="button">Add to the list</button></div><div id="as-msg"></div></div>`);
+  $('#as-go').addEventListener('click', async () => {
+    const email = $('#as-email').value.trim().toLowerCase(), name = $('#as-name').value.trim();
+    const msg = (t) => { $('#as-msg').innerHTML = `<div class="notice warn" style="margin-top:10px">${t}</div>`; };
+    if (!EMAIL_RE.test(email)) return msg('Please enter a valid email.');
+    if (!$('#as-ok').checked) return msg('Tick the box to confirm they agreed to get emails. Canada\'s anti spam law requires it.');
+    const had = S.subs.find((x) => x.email.toLowerCase() === email);
+    if (had?.status === 'subscribed') return msg('They are already on the list.');
+    const note = `Added by ${ME.full_name || ME.email}: ${$('#as-note').value.trim() || 'agreed to get emails'}`;
+    const r = had
+      ? await db.from('subscribers').update({ status: 'subscribed', unsubscribed_at: null, name: name || had.name, consent_note: note }).eq('id', had.id).select().single()
+      : await db.from('subscribers').insert({ email, name: name || null, source: 'manual', consent_note: note }).select().single();
+    if (r.error) return msg(esc(r.error.message));
+    S.subs = [r.data, ...S.subs.filter((x) => x.id !== r.data.id)];
+    closeModal(); toast('Added to the list'); drawSubs();
+  });
+}
+// Small CSV reader: handles quotes, commas inside quotes and Windows line endings
+function parseContactsCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',' || c === ';' || c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+function readContacts(text) {
+  const rows = parseContactsCSV(text.replace(/^\uFEFF/, ''));
+  if (!rows.length) return [];
+  const h = rows[0].map((x) => x.trim().toLowerCase());
+  let ei = h.findIndex((x) => /e-?mail/.test(x));
+  const ni = h.findIndex((x) => x === 'name' || x === 'full name' || x === 'contact name');
+  const fi = h.findIndex((x) => /^first/.test(x)), li = h.findIndex((x) => /^last/.test(x));
+  let body = rows.slice(1);
+  if (ei < 0) { ei = rows[0].findIndex((x) => EMAIL_RE.test(x.trim())); body = rows; } // no header row
+  if (ei < 0) return [];
+  return body.map((r) => ({ email: String(r[ei] || '').trim().toLowerCase(), name: (ni >= 0 ? r[ni] : [fi >= 0 ? r[fi] : '', li >= 0 ? r[li] : ''].join(' ')).trim() }));
+}
+function importSubs() {
+  openModal(`${head('Import contacts from a CSV', 'Any spreadsheet saved as CSV works. We look for an Email column, and Name or First and Last name if they are there.')}
+    <div class="form"><label for="im-file">CSV file</label><input id="im-file" type="file" accept=".csv,text/csv,text/plain">
+    <div id="im-sum"></div>
+    <label for="im-note">Where did these contacts come from? <span class="muted">(kept with each record)</span></label><input type="text" id="im-note" placeholder="For example: open house sign in sheet, December">
+    <label class="check"><input type="checkbox" id="im-ok"><span>Everyone in this file agreed to get print tips and offers from EveryPrint by email.</span></label>
+    <div class="actions"><button class="btn" id="im-go" type="button" disabled>Import</button></div><div id="im-msg"></div></div>`);
+  let todo = [], fname = '';
+  $('#im-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    fname = file.name;
+    const all = readContacts(await file.text());
+    const seen = new Set(), have = new Set(S.subs.map((x) => x.email.toLowerCase()));
+    let bad = 0, dupe = 0, already = 0; todo = [];
+    for (const c of all) {
+      if (!EMAIL_RE.test(c.email)) { bad++; continue; }
+      if (seen.has(c.email)) { dupe++; continue; }
+      seen.add(c.email);
+      if (have.has(c.email)) { already++; continue; }
+      todo.push(c);
+    }
+    $('#im-sum').innerHTML = all.length ? `<div class="box" style="margin:10px 0"><b>${todo.length} new contact${todo.length === 1 ? '' : 's'} to add.</b><br><span class="small muted">${already} already on the list (left as they are, so anyone who unsubscribed stays unsubscribed) · ${dupe} repeated in the file · ${bad} without a valid email</span>${todo.length ? `<div class="small" style="margin-top:8px">${todo.slice(0, 5).map((c) => esc(c.name ? `${c.name} <${c.email}>` : c.email)).join('<br>')}${todo.length > 5 ? `<br>and ${todo.length - 5} more` : ''}</div>` : ''}</div>`
+      : '<div class="notice warn" style="margin:10px 0">We could not find an email column in that file.</div>';
+    $('#im-go').disabled = !todo.length;
+  });
+  $('#im-go').addEventListener('click', async () => {
+    const msg = (t) => { $('#im-msg').innerHTML = `<div class="notice warn" style="margin-top:10px">${t}</div>`; };
+    if (!$('#im-ok').checked) return msg('Tick the box to confirm everyone agreed to get emails. Canada\'s anti spam law requires it.');
+    const b = $('#im-go'); b.disabled = true; b.textContent = 'Importing…';
+    const note = `CSV import (${fname}) by ${ME.full_name || ME.email} on ${new Date().toISOString().slice(0, 10)}: ${$('#im-note').value.trim() || 'agreed to get emails'}`;
+    let added = 0;
+    for (let i = 0; i < todo.length; i += 500) {
+      const { data, error } = await db.from('subscribers').insert(todo.slice(i, i + 500).map((c) => ({ email: c.email, name: c.name || null, source: 'csv import', consent_note: note }))).select();
+      if (error) { msg(`Stopped after ${added}: ${esc(error.message)}`); b.textContent = 'Import'; await refresh(); return; }
+      added += data.length; S.subs = [...data, ...S.subs];
+    }
+    closeModal(); toast(`Added ${added} contact${added === 1 ? '' : 's'}`); drawSubs();
+  });
+}
+function writeOffer(from) {
+  const on = S.subs.filter((x) => x.status === 'subscribed').length;
+  const v = (k) => esc(from?.[k] || '');
+  openModal(`${head('Write the monthly email', `Goes to ${on} subscriber${on === 1 ? '' : 's'} from hello@everyprint.ca, with your logo, a one click unsubscribe and our mailing address added for you.`)}
+    <div class="split-cards" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">
+      <div class="form">
+        <label for="of-subj">Subject line</label><input type="text" id="of-subj" maxlength="150" value="${v('subject')}" placeholder="For example: 3 ways to make your holiday cards pop">
+        <label for="of-pre">Preview text <span class="muted">(the grey line after the subject in the inbox)</span></label><input type="text" id="of-pre" maxlength="150" placeholder="For example: plus 10% off postcards this month">
+        <label for="of-head">Headline</label><input type="text" id="of-head" maxlength="150" value="${v('heading')}" placeholder="Big title at the top of the email">
+        <label for="of-body">Your message</label><textarea id="of-body" rows="10" placeholder="Write plain sentences. Leave a blank line between paragraphs. Put **two stars** around words to make them bold.">${v('body')}</textarea>
+        <div class="row"><div><label for="of-bl">Button label <span class="muted">(optional)</span></label><input type="text" id="of-bl" maxlength="60" value="${v('button_label')}" placeholder="Shop postcards"></div><div><label for="of-bu">Button link</label><input id="of-bu" type="url" value="${v('button_url')}" placeholder="https://everyprint.ca/shop/"></div></div>
+        <div class="actions" style="flex-wrap:wrap"><button class="btn quiet" id="of-prev" type="button">Preview</button><button class="btn quiet" id="of-test" type="button">Send me a test</button><button class="btn" id="of-send" type="button" ${on ? '' : 'disabled'}>Send to ${on} subscriber${on === 1 ? '' : 's'}</button></div>
+        <div id="of-msg"></div>
+      </div>
+      <div><iframe id="of-frame" title="Email preview" style="width:100%;height:620px;border:1px solid var(--line);border-radius:12px;background:#F3F1EC"></iframe></div>
+    </div>`, true);
+  const data = () => ({ subject: $('#of-subj').value, preheader: $('#of-pre').value, heading: $('#of-head').value, body: $('#of-body').value, button_label: $('#of-bl').value, button_url: $('#of-bu').value.trim() });
+  const msg = (t, cls = 'warn') => { $('#of-msg').innerHTML = t ? `<div class="notice ${cls}" style="margin-top:10px">${t}</div>` : ''; };
+  const preview = async () => {
+    try { const r = await apiPost('subscribers', { action: 'preview', ...data() }); $('#of-frame').srcdoc = r.html; } catch (e) { msg(esc(e.message)); }
+  };
+  if (from) preview();
+  $('#of-prev').addEventListener('click', preview);
+  $('#of-test').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { const r = await apiPost('subscribers', { action: 'test', ...data() }); msg(`Test sent to ${esc(r.to)}. Check how it looks on your phone too.`, 'ok'); preview(); } catch (err) { msg(esc(err.message)); }
+    b.disabled = false;
+  });
+  $('#of-send').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = `Yes, email ${on} people now`; b.classList.add('dangerous'); msg(`This goes out right away to ${on} subscriber${on === 1 ? '' : 's'} and cannot be undone. Send yourself a test first if you have not.`); return; }
+    b.disabled = true; b.textContent = 'Sending…';
+    try {
+      const r = await apiPost('subscribers', { action: 'send', expected: on, ...data() });
+      toast(`Sent to ${r.sent} subscriber${r.sent === 1 ? '' : 's'}${r.failed ? `, ${r.failed} failed` : ''}`, !!r.failed);
+      closeModal(); await refresh();
+    } catch (err) { msg(esc(err.message), 'bad'); b.disabled = false; b.dataset.sure = ''; b.textContent = `Send to ${on} subscribers`; b.classList.remove('dangerous'); }
+  });
 }
 
 // ---------- Profit split ----------

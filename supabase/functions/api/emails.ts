@@ -226,7 +226,10 @@ export function messageReceivedEmail(m: any): Mail {
   };
 }
 
-export function newsletterEmail(): Mail {
+export const MAIL_ADDRESS = 'EveryPrint Inc., 42 Carden Street, Guelph, ON N1H 3A2';
+const unsubLine = (url?: string) => `You are getting this because you signed up for print tips and offers from EveryPrint.<br>${MAIL_ADDRESS}<br>${url ? `<a href="${url}" style="color:#5B6475">Unsubscribe</a> any time with one click.` : 'Reply with "unsubscribe" any time to stop.'}`;
+
+export function newsletterEmail(unsubUrl?: string): Mail {
   return {
     subject: 'You are on the list',
     html: shell({
@@ -235,7 +238,23 @@ export function newsletterEmail(): Mail {
       body: p('Thanks for signing up. About once a month we will send you short, useful print tips, new products and offers. No spam, ever.') +
         box('<b>A tip to start:</b> for anything you hand out, 16pt stock with a matte or soft touch finish feels noticeably more premium for only a few dollars more.') +
         button('Shop print', `${BRAND.site}/shop/`),
-      why: 'You are getting this because you signed up for print tips on everyprint.ca. Reply with "unsubscribe" any time to stop.',
+      why: unsubLine(unsubUrl),
+    }),
+  };
+}
+
+/** The monthly tips and offers email, written in the admin Subscribers tab. Plain text in, branded email out. */
+export function offerEmail(c: { subject: string; heading?: string; body?: string; button_label?: string; button_url?: string; preheader?: string }, unsubUrl?: string): Mail {
+  const paras = String(c.body || '').trim().split(/\n\s*\n/).filter(Boolean)
+    .map((x) => p(esc(x.trim()).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'))).join('');
+  const url = /^https:\/\//.test(c.button_url || '') ? esc(c.button_url) : '';
+  return {
+    subject: c.subject,
+    html: shell({
+      title: c.subject, preheader: c.preheader || '',
+      heading: esc(c.heading || c.subject),
+      body: paras + (url && c.button_label ? button(esc(c.button_label), url) : ''),
+      why: unsubLine(unsubUrl),
     }),
   };
 }
@@ -326,7 +345,8 @@ export const CATALOG: Record<string, { label: string; group: string; when: strin
   manual_production: { label: 'Manual order in production', group: 'Manual orders', when: 'When a manual order moves to In production.', render: () => manualOrderEmail('production', SAMPLE_MANUAL) },
   manual_shipped: { label: 'Manual order shipped', group: 'Manual orders', when: 'When a manual order moves to Shipped with tracking.', render: () => manualOrderEmail('shipped', SAMPLE_MANUAL) },
   message_received: { label: 'We got your message', group: 'Messages', when: 'When someone sends a contact form, quote request or chat message.', render: () => messageReceivedEmail(SAMPLE_MSG) },
-  newsletter: { label: 'Newsletter welcome', group: 'Messages', when: 'When someone signs up for print tips.', render: () => newsletterEmail() },
+  newsletter: { label: 'Newsletter welcome', group: 'Messages', when: 'When someone signs up for print tips.', render: () => newsletterEmail(`${BRAND.site}/unsubscribe/?t=sample`) },
+  monthly_offer: { label: 'Monthly tips and offers', group: 'Messages', when: 'When you send a monthly email from the Subscribers tab.', render: () => offerEmail({ subject: 'Your monthly print tips from EveryPrint', heading: 'A sample monthly email', body: 'This is where your note goes. Write it in plain sentences, with a blank line between paragraphs.\n\n**Bold text** works with two stars on each side, and the button below can point to any page on everyprint.ca.', button_label: 'Shop print', button_url: `${BRAND.site}/shop/` }, `${BRAND.site}/unsubscribe/?t=sample`) },
   admin_order: { label: 'Team: new paid order', group: 'Team alerts', when: 'Sent to the order alert email on every paid order.', render: () => adminNewOrderEmail(SAMPLE_ORDER) },
   admin_message: { label: 'Team: new message', group: 'Team alerts', when: 'Sent to the order alert email for every form or chat message.', render: () => adminMessageEmail(SAMPLE_MSG) },
 };

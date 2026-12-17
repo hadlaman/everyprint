@@ -437,7 +437,7 @@ simple('/business-pricing/', 'Business, Team and Brokerage Pricing', 'Business p
 <div class="prose"><h2>Built for teams</h2><p>When several people order print for one company, things get messy: different versions of the logo, the wrong phone number on a card and invoices nobody can match up. Business pricing fixes that.</p>
 <ul><li>Special rates for every person on your account</li><li>Consistent branding on every order</li><li>Each person keeps their own login, order history and 2% back</li><li>Starter kits for new hires and new locations</li><li>Brokerage and team pricing for real estate offices</li><li>A real person who knows your account</li></ul></div>
 <div class="card"><h3>Request business pricing</h3><p class="muted small">Tell us about your team and what you order most. We will reply within one business day.</p>
-<form class="form" data-form="business"><p class="hidden"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+<form class="form" data-form="business"><p class="hp" aria-hidden="true"><label>Leave this empty <input name="website_url" tabindex="-1" autocomplete="off"></label></p>
 <div><label for="b-name">Your name</label><input id="b-name" name="name" type="text" required autocomplete="name"></div>
 <div><label for="b-co">Company or brokerage</label><input id="b-co" name="company_name" type="text" required autocomplete="organization"></div>
 <div class="row"><div><label for="b-email">Email</label><input id="b-email" name="email" type="email" required autocomplete="email"></div><div><label for="b-size">How many people order print?</label><input id="b-size" name="size" type="number" min="1"></div></div>
@@ -518,6 +518,22 @@ simple('/contact/', 'Contact Us', 'Contact EveryPrint about a print order, busin
 
 simple('/thanks/', 'Thank You', 'Thanks for getting in touch with EveryPrint.', 'Thank you!', 'We have your message and will reply within one business day.',
  '<section class="section"><div class="container"><a class="btn" href="/">Back to home</a> <a class="btn secondary" href="/shop/">Shop products</a></div></section>', [('Thank you', None)], cta=False, noindex=True)
+
+# One click unsubscribe from the monthly print tips and offers email
+UNSUB_JS = """<script>
+(function () {
+  var t = new URLSearchParams(location.search).get('t') || '', out = document.getElementById('unsub-msg');
+  function say(h) { out.innerHTML = h; }
+  if (!/^[0-9a-f-]{36}$/i.test(t)) { say('<div class="notice warn">This link is missing its code. Reply to any of our emails with "unsubscribe" and we will take you off the list.</div>'); return; }
+  fetch(window.EP_API + '/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json', apikey: window.EP_ANON, authorization: 'Bearer ' + window.EP_ANON }, body: JSON.stringify({ t: t }) })
+    .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); })
+    .then(function (d) { say('<div class="notice ok"><b>You are unsubscribed.</b> We will not send ' + String(d.email || 'you').replace(/</g, '&lt;') + ' any more print tips or offers. Order emails still arrive as usual.</div><p>Changed your mind? You can join again any time from the bottom of any page.</p>'); })
+    .catch(function (e) { say('<div class="notice bad">' + String(e.message).replace(/</g, '&lt;') + ' Reply to any of our emails with "unsubscribe" and we will take you off the list.</div>'); });
+})();
+</script>"""
+write('/unsubscribe/', page('/unsubscribe/', 'Unsubscribe', 'Stop getting print tips and offers from EveryPrint.', head_block('Unsubscribe', 'Taking you off the print tips and offers list.', [('Unsubscribe', None)]) +
+  '<section class="section"><div class="container narrow"><div id="unsub-msg" role="status" aria-live="polite"><p class="muted">One moment…</p></div><p style="margin-top:18px"><a class="btn secondary" href="/">Back to everyprint.ca</a></p></div></section>',
+  noindex=True, scripts=UNSUB_JS, crumbs=[('Unsubscribe', None)]), sitemap=False)
 
 LEGAL_NOTE = f'<p class="muted small">Last updated {datetime.date.today().strftime("%B %-d, %Y")}. EveryPrint Inc., 42 Carden Street, Guelph, ON N1H 3A2. Questions about this policy? Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>'
 simple('/terms/', 'Terms of Service', 'Terms of service for using the EveryPrint website and ordering print.', 'Terms of service', '', f'''<section class="section"><div class="container narrow prose">{LEGAL_NOTE}
@@ -665,14 +681,14 @@ APP = [
     ('products', '/shop/', 'Shop Print Products', 'Shop business cards, postcards, flyers, signs, banners, door hangers, magnets and stationery. Prices for everyone and free shipping in Ontario.', False),
     ('product', '/shop/product/', 'Product', 'Order print with prices up front, an instant proof check and free shipping in Ontario.', False),
     ('cart', '/cart/', 'Your Cart', 'Your EveryPrint cart.', True),
-    ('checkout', '/checkout/', 'Checkout', 'Secure checkout.', True),
+    ('checkout', '/checkout/', 'Checkout', 'Secure checkout for your EveryPrint order, with free shipping anywhere in Ontario.', True),
     ('success', '/checkout/success/', 'Thank You', 'Your order is confirmed.', True),
     ('account', '/account/', 'My Account', 'Your orders, credit and profile.', True),
     ('login', '/login/', 'Log In', 'Log in to your EveryPrint account.', False),
     ('register', '/register/', 'Create a Free Account', 'Create a free EveryPrint account to earn 2% back as credit on every order and keep your order history in one place.', False),
     ('reset', '/reset/', 'Reset Password', 'Reset your password.', True),
     ('admin', '/admin/', 'Admin', 'Admin', True),
-    ('rep', '/rep/', 'Rep dashboard', 'Rep dashboard', True),
+    ('rep', '/rep/', 'Rep dashboard', 'Your EveryPrint sales rep dashboard: referrals, orders and commission.', True),
 ]
 for name, path, title, desc, noindex in APP:
     raw = open(os.path.join(SRC, 'app', f'{name}.html')).read()

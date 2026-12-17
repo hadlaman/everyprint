@@ -174,7 +174,7 @@ try {
           '<label>Your message <textarea name="message" rows="4" required placeholder="Sizes, finishes, questions, anything that helps">' + esc(st.d.message) + '</textarea></label></div>' +
           '<div class="mw-nav"><button type="button" class="btn secondary small" data-back>Back</button><button type="button" class="btn small" data-next>Next</button></div>';
       } else if (st.step === 3) {
-        h = bar() + '<h3 class="mw-h" tabindex="-1">How do we reach you?</h3><div class="mw-fields"><p class="hidden"><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>' +
+        h = bar() + '<h3 class="mw-h" tabindex="-1">How do we reach you?</h3><div class="mw-fields"><p class="hp" aria-hidden="true"><label>Leave this empty <input name="website_url" tabindex="-1" autocomplete="off"></label></p>' +
           '<div class="mw-row"><label>Name <input name="name" autocomplete="name" required value="' + esc(st.d.name) + '"></label><label>Company <span class="muted">(optional)</span> <input name="company_name" autocomplete="organization" value="' + esc(st.d.company_name) + '"></label></div>' +
           '<div class="mw-row"><label>Email <input name="email" type="email" autocomplete="email" required value="' + esc(st.d.email) + '"></label><label>Phone <span class="muted">(optional)</span> <input name="phone" type="tel" autocomplete="tel" value="' + esc(st.d.phone) + '"></label></div>' +
           '<fieldset class="mw-pref"><legend>Best way to reach you</legend>' + ['Email', 'Phone call'].map(function (x) { return '<label><input type="radio" name="contact_pref" value="' + x + '"' + ((st.d.contact_pref || 'Email') === x ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</fieldset></div>' +
@@ -202,7 +202,7 @@ try {
         if (opts.extra) payload.message = (payload.message || '') + opts.extra();
         fetch([API, 'contact'].join('/'), { method: 'POST', headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + ANON }, body: JSON.stringify(payload) })
           .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Could not send'); }); })
-          .then(function () { st.step = 4; draw(); })
+          .then(function () { if (window.gtag) gtag('event', 'generate_lead', { form_name: payload.form }); st.step = 4; draw(); })
           .catch(function (err) { b.disabled = false; b.textContent = 'Send message'; msg.innerHTML = '<div class="notice bad">' + esc(err.message) + ' You can also email hello@everyprint.ca or call (548) 325-8998.</div>'; });
       }
     });
@@ -384,7 +384,7 @@ try {
       if (btn) { btn.disabled = true; btn.setAttribute('data-label', btn.textContent); btn.textContent = 'Sending…'; }
       fetch([window.EP_API, 'contact'].join('/'), { method: 'POST', headers: { 'content-type': 'application/json', apikey: window.EP_ANON, authorization: 'Bearer ' + window.EP_ANON }, body: JSON.stringify(data) })
         .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Could not send'); }); })
-        .then(function () { location.href = '/thanks/'; })
+        .then(function () { if (window.gtag) gtag('event', data.form === 'tips' ? 'sign_up' : 'generate_lead', { form_name: data.form }); setTimeout(function () { location.href = '/thanks/'; }, 150); })
         .catch(function (err) {
           var m = f.querySelector('.form-msg');
           if (!m) { m = document.createElement('div'); m.className = 'form-msg'; f.appendChild(m); }
