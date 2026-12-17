@@ -300,8 +300,8 @@ function drawOrders() {
   inp.addEventListener('input', debounce(() => { orderQ = inp.value; drawOrders(); const n = $('#oq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
   $('#onew').addEventListener('click', () => openManual(null));
   bindGo(V());
-  if (orderFilter === 'manual') { $('#oexp').addEventListener('click', () => csv('everyprint-manual-orders', [['Order', 'Date', 'Status', 'Customer', 'Company', 'Email', 'Phone', 'What', 'Qty', 'Referred by', 'SinaLite cost', 'Other costs', 'Client price', 'HST', 'Invoice total', 'Cashback', 'Sales rep', 'Rep commission', 'Net profit', 'Notes'],
-    ...mlist.map((r) => [r.ref, r.order_date, MANUAL_ST[r.status]?.[0] || r.status, r.customer_name, r.company, r.email, r.phone, r.description, r.quantity, r.referred_by, r.sinalite_cost, r.other_cost, r.client_price, r.hst, r.client_total, r.cashback_amount, r.rep_id ? repName(r.rep_id) : '', r.rep_commission || 0, r.net_profit, r.notes])])); return; }
+  if (orderFilter === 'manual') { $('#oexp').addEventListener('click', () => csv('everyprint-manual-orders', [['Order', 'Date', 'Status', 'Customer', 'Company', 'Email', 'Phone', 'What', 'Qty', 'Referred by', 'SinaLite cost', 'Other costs', 'Client price', 'HST', 'Invoice total', 'Cashback', 'Sales rep', 'Rep commission', 'How they pay', 'Stripe fees', 'Net profit', 'Notes'],
+    ...mlist.map((r) => [r.ref, r.order_date, MANUAL_ST[r.status]?.[0] || r.status, r.customer_name, r.company, r.email, r.phone, r.description, r.quantity, r.referred_by, r.sinalite_cost, r.other_cost, r.client_price, r.hst, r.client_total, r.cashback_amount, r.rep_id ? repName(r.rep_id) : '', r.rep_commission || 0, r.pay_method === 'offline' ? 'e-Transfer, cheque or cash' : 'Card (Stripe)', r.stripe_fee || 0, r.net_profit, r.notes])])); return; }
   $('#oexp').addEventListener('click', () => csv('everyprint-orders', [['Order', 'Date', 'Status', 'Customer', 'Email', 'Company', 'City', 'Province', 'Products', 'Credit used', 'Shipping', 'Tax', 'Total', 'Print cost', 'SinaLite ref', 'Tracking'],
     ...list.map((o) => [o.order_number, o.created_at?.slice(0, 10), STATUS[o.status]?.[0] || o.status, o.ship_name, o.email, o.ship_company, o.ship_city, o.ship_province, o.subtotal, o.credit_used, o.shipping, o.tax, o.total, round2(orderCost(o)), o.sinalite_order_ref, o.tracking_number])]));
   $$('tr[data-o]', V()).forEach((r) => { r.addEventListener('click', () => openOrder(r.dataset.o)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }); });
@@ -843,15 +843,15 @@ const repCut = (id) => round2(S.comm.filter((c) => c.order_id === id && c.kind !
 // One row shape for both kinds of order
 function ledger() {
   const web = S.orders.filter((o) => LIVE.includes(o.status)).map((o) => {
-    const price = round2(sales(o)), cost = round2(orderCost(o)), cb = round2(Number(o.cashback_earned) || 0), rep = repCut(o.id);
+    const price = round2(sales(o)), cost = round2(orderCost(o)), cb = round2(Number(o.cashback_earned) || 0), rep = repCut(o.id), fee = round2(Number(o.stripe_fee) || 0);
     const c = custOf(o);
-    return { src: 'web', id: o.id, ym: ymOf(o.paid_at || o.created_at), day: (o.paid_at || o.created_at), ref: `#${o.order_number}`, customer: o.ship_name || personName(c), company: o.ship_company || '', what: o.order_items.map((i) => i.product_name).join(', '), referred: c?.referred_by ? repName(c.referred_by) : 'EveryPrint website', status: STATUS[o.status]?.[0] || o.status, cost, price, gross: round2(price - cost), cashback: cb, rep, net: round2(price - cost - cb - rep) };
+    return { src: 'web', id: o.id, ym: ymOf(o.paid_at || o.created_at), day: (o.paid_at || o.created_at), ref: `#${o.order_number}`, customer: o.ship_name || personName(c), company: o.ship_company || '', what: o.order_items.map((i) => i.product_name).join(', '), referred: c?.referred_by ? repName(c.referred_by) : 'EveryPrint website', status: STATUS[o.status]?.[0] || o.status, cost, price, gross: round2(price - cost), cashback: cb, rep, fee, net: round2(price - cost - cb - rep - fee) };
   });
-  const man = S.manual.filter(MANUAL_LIVE).map((r) => ({ src: 'manual', id: r.id, ym: r.order_date.slice(0, 7), day: r.order_date + 'T12:00:00', ref: r.ref, customer: r.customer_name, company: r.company || '', what: r.description || '', referred: r.referred_by || '', status: MANUAL_ST[r.status]?.[0] || r.status, cost: round2(Number(r.sinalite_cost) + Number(r.other_cost)), price: Number(r.client_price), gross: Number(r.gross_profit), cashback: Number(r.cashback_amount), rep: Number(r.rep_commission) || 0, net: Number(r.net_profit) }));
+  const man = S.manual.filter(MANUAL_LIVE).map((r) => ({ src: 'manual', id: r.id, ym: r.order_date.slice(0, 7), day: r.order_date + 'T12:00:00', ref: r.ref, customer: r.customer_name, company: r.company || '', what: r.description || '', referred: r.referred_by || '', status: MANUAL_ST[r.status]?.[0] || r.status, cost: round2(Number(r.sinalite_cost) + Number(r.other_cost)), price: Number(r.client_price), gross: Number(r.gross_profit), cashback: Number(r.cashback_amount), rep: Number(r.rep_commission) || 0, fee: Number(r.stripe_fee) || 0, net: Number(r.net_profit) }));
   return [...web, ...man].sort((a, b) => new Date(b.day) - new Date(a.day));
 }
 function totals(rows) {
-  const t = rows.reduce((a, r) => ({ n: a.n + 1, price: a.price + r.price, cost: a.cost + r.cost, gross: a.gross + r.gross, cashback: a.cashback + r.cashback, rep: a.rep + r.rep, net: a.net + r.net }), { n: 0, price: 0, cost: 0, gross: 0, cashback: 0, rep: 0, net: 0 });
+  const t = rows.reduce((a, r) => ({ n: a.n + 1, price: a.price + r.price, cost: a.cost + r.cost, gross: a.gross + r.gross, cashback: a.cashback + r.cashback, rep: a.rep + r.rep, fee: a.fee + (r.fee || 0), net: a.net + r.net }), { n: 0, price: 0, cost: 0, gross: 0, cashback: 0, rep: 0, fee: 0, net: 0 });
   for (const k of Object.keys(t)) if (k !== 'n') t[k] = round2(t[k]);
   t.margin = t.price > 0 ? Math.round((t.net / t.price) * 100) : 0;
   return t;
@@ -893,15 +893,16 @@ function drawSplit() {
     </section>
     <section class="panel">
       <div class="panel-h"><div><h2>Orders in ${monthName(splitYm)}</h2><p>Website orders come in on their own. Add phone, email and walk in orders with "Add manual order".</p></div></div>
-      ${rows.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Order</th><th>Customer</th><th>Referred by</th><th class="num">Cost</th><th class="num">Client price</th><th class="num">Cashback</th><th class="num">Net profit</th></tr></thead><tbody>
+      ${rows.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Order</th><th>Customer</th><th>Referred by</th><th class="num">Cost</th><th class="num">Client price</th><th class="num">Cashback</th><th class="num">Stripe fees</th><th class="num">Net profit</th></tr></thead><tbody>
         ${rows.map((r) => `<tr class="click" tabindex="0" ${r.src === 'web' ? `data-o="${r.id}"` : `data-mo="${r.id}"`}>
           <td class="lead"><b>${esc(r.ref)}</b> ${pill(r.src === 'web' ? 'Website' : 'Manual', r.src === 'web' ? '' : 'ok')}<span class="sub">${date(r.day)} · ${esc(r.status)}${r.what ? ' · ' + esc(r.what.slice(0, 60)) : ''}</span></td>
           <td data-l="Customer"><span><b>${esc(r.customer)}</b><span class="sub">${esc(r.company)}</span></span></td>
           <td data-l="Referred by">${esc(r.referred || '')}</td>
           <td data-l="Cost" class="num">${money(r.cost)}</td><td data-l="Client price" class="num">${money(r.price)}</td>
           <td data-l="Cashback" class="num">${r.cashback ? money(r.cashback) : ''}</td>
+          <td data-l="Stripe fees" class="num">${r.fee ? money(r.fee) : ''}</td>
           <td data-l="Net profit" class="num" style="font-weight:800;color:var(--ok)">${money(r.net)}</td></tr>`).join('')}
-        <tr class="tot"><td class="lead"><b>Total</b></td><td></td><td></td><td data-l="Cost" class="num"><b>${money(t.cost)}</b></td><td data-l="Client price" class="num"><b>${money(t.price)}</b></td><td data-l="Cashback" class="num"><b>${money(t.cashback)}</b></td><td data-l="Net profit" class="num"><b>${money(t.net)}</b></td></tr>
+        <tr class="tot"><td class="lead"><b>Total</b></td><td></td><td></td><td data-l="Cost" class="num"><b>${money(t.cost)}</b></td><td data-l="Client price" class="num"><b>${money(t.price)}</b></td><td data-l="Cashback" class="num"><b>${money(t.cashback)}</b></td><td data-l="Stripe fees" class="num"><b>${money(t.fee)}</b></td><td data-l="Net profit" class="num"><b>${money(t.net)}</b></td></tr>
       </tbody></table></div>` : empty('No orders this month yet', '<br>Website orders show up here once paid. Add your manual orders with the button above.')}
     </section>
     ${quotes.length ? `<section class="panel"><div class="panel-h"><div><h2>Open quotes</h2><p>Not counted in profit until you change the status to Ordered.</p></div></div><div class="feed">${quotes.map((r) => `<div class="frow" role="button" tabindex="0" data-mo="${r.id}">${avatar(r.customer_name, r.email)}<div><b>${esc(r.ref)} · ${esc(r.customer_name)}</b><small>${esc(r.description || '')} · ${money(r.client_price)}</small></div><span class="ago">${date(r.order_date + 'T12:00:00')}</span></div>`).join('')}</div></section>` : ''}
@@ -916,6 +917,8 @@ function drawSplit() {
       <div class="split-set">${P.map((p, i) => `<div class="row"><div><label for="ps-n${i}">Partner</label><input id="ps-n${i}" type="text" value="${esc(p.name)}" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label for="ps-p${i}">Share of net profit (%)</label><input id="ps-p${i}" type="number" step="0.5" min="0" max="100" value="${+p.pct}" ${ME.is_super_admin ? '' : 'disabled'}></div></div>`).join('')}</div>
       <div class="row"><div><label for="ps-hst">HST on manual orders (%)</label><input id="ps-hst" type="number" step="0.5" value="${+(S.settings.hst_pct ?? 13)}" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label>Default markup on cost</label><input type="text" value="${+S.settings.default_markup_pct}% (change it in Settings)" disabled></div></div>
       <div class="row"><div><label for="ps-hstno">HST number (shown on invoices)</label><input id="ps-hstno" type="text" value="${esc(S.settings.hst_number || '')}" placeholder="123456789 RT0001" ${ME.is_super_admin ? '' : 'disabled'}></div><div><label for="ps-days">Invoices are due in</label><select id="ps-days" ${ME.is_super_admin ? '' : 'disabled'}>${[[0, 'On receipt'], [7, '7 days'], [14, '14 days'], [30, '30 days']].map(([d, l]) => `<option value="${d}" ${d === +(S.settings.invoice_days_due ?? 7) ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="row"><div><label for="ps-fpct">Stripe card fee (%)</label><input id="ps-fpct" type="number" step="0.01" min="0" value="${+(S.settings.stripe_fee_pct ?? 2.9)}" ${ME.is_super_admin ? '' : 'disabled'}><div class="help">Plus a fixed amount per payment. Stripe Canada: 2.9% + $0.30.</div></div><div><label for="ps-ffix">Stripe fixed fee per payment ($)</label><input id="ps-ffix" type="number" step="0.01" min="0" value="${(+(S.settings.stripe_fee_fixed ?? 0.3)).toFixed(2)}" ${ME.is_super_admin ? '' : 'disabled'}></div></div>
+      <div class="row"><div><label for="ps-finv">Stripe invoicing fee (% per paid invoice)</label><input id="ps-finv" type="number" step="0.01" min="0" value="${+(S.settings.stripe_invoice_pct ?? 0.4)}" ${ME.is_super_admin ? '' : 'disabled'}><div class="help">Used for estimates. Once Stripe reports the real fee on a paid order, that is used instead.</div></div><div></div></div>
       ${ME.is_super_admin ? '<button class="btn" id="ps-save" type="button" style="justify-self:start">Save split</button>' : ''}
     </section>`;
   bindGo(V());
@@ -925,20 +928,42 @@ function drawSplit() {
   $('#sp-next').addEventListener('click', () => { if (!isNow) { splitYm = shiftYm(splitYm, 1); drawSplit(); } });
   $('#sp-add').addEventListener('click', () => openManual(null));
   $('#sp-csv').addEventListener('click', () => csv(`everyprint-profit-${splitYm}`, [
-    ['Order', 'Source', 'Date', 'Status', 'Customer', 'Company', 'What', 'Referred by', 'Cost', 'Client price', 'Gross profit', 'Cashback', 'Rep commission', 'Net profit', ...P.map((p) => `${p.name} ${+p.pct}%`)],
-    ...rows.map((r) => [r.ref, r.src === 'web' ? 'Website' : 'Manual', r.day.slice(0, 10), r.status, r.customer, r.company, r.what, r.referred, r.cost, r.price, r.gross, r.cashback, r.rep, r.net, ...P.map((p) => shareOf(r.net, p))]),
-    ['Total', '', '', '', '', '', '', '', t.cost, t.price, t.gross, t.cashback, t.rep, t.net, ...P.map((p) => shareOf(t.net, p))]]));
+    ['Order', 'Source', 'Date', 'Status', 'Customer', 'Company', 'What', 'Referred by', 'Cost', 'Client price', 'Gross profit', 'Cashback', 'Rep commission', 'Stripe fees', 'Net profit', ...P.map((p) => `${p.name} ${+p.pct}%`)],
+    ...rows.map((r) => [r.ref, r.src === 'web' ? 'Website' : 'Manual', r.day.slice(0, 10), r.status, r.customer, r.company, r.what, r.referred, r.cost, r.price, r.gross, r.cashback, r.rep, r.fee || 0, r.net, ...P.map((p) => shareOf(r.net, p))]),
+    ['Total', '', '', '', '', '', '', '', t.cost, t.price, t.gross, t.cashback, t.rep, t.fee, t.net, ...P.map((p) => shareOf(t.net, p))]]));
   $('#ps-save')?.addEventListener('click', async () => {
     const next = P.map((p, i) => ({ ...p, name: $(`#ps-n${i}`).value.trim() || p.name, pct: Number($(`#ps-p${i}`).value) || 0 }));
     const sum = next.reduce((s, p) => s + p.pct, 0);
     if (Math.abs(sum - 100) > 0.001) return toast(`The shares add up to ${sum}%. They need to make 100%.`, true);
-    const { error } = await db.from('settings').update({ partner_split: next, hst_pct: Number($('#ps-hst').value) || 0, hst_number: $('#ps-hstno').value.trim() || null, invoice_days_due: Number($('#ps-days').value), updated_at: new Date().toISOString() }).eq('id', 1);
+    const { error } = await db.from('settings').update({ partner_split: next, hst_pct: Number($('#ps-hst').value) || 0, hst_number: $('#ps-hstno').value.trim() || null, invoice_days_due: Number($('#ps-days').value), stripe_fee_pct: Number($('#ps-fpct').value) || 0, stripe_fee_fixed: Number($('#ps-ffix').value) || 0, stripe_invoice_pct: Number($('#ps-finv').value) || 0, updated_at: new Date().toISOString() }).eq('id', 1);
     if (error) return toast(error.message, true);
+    const rateChanged = ['stripe_fee_pct', 'stripe_fee_fixed', 'stripe_invoice_pct'].some((k, i) => Number(S.settings[k]) !== Number($(['#ps-fpct', '#ps-ffix', '#ps-finv'][i]).value));
+    if (rateChanged) await db.from('manual_orders').update({ updated_at: new Date().toISOString() }).eq('stripe_fee_actual', false).eq('pay_method', 'card');
     toast('Split saved'); await refresh();
   });
 }
 
 // Same math as the database trigger and the spreadsheet
+// Stripe's card fee: 2.9% + $0.30 on the full amount charged, plus 0.4% on invoices (rates in Profit split settings)
+function stripeFeeEst(total, invoice) {
+  if (!(Number(total) > 0)) return 0;
+  const pct = Number(S.settings.stripe_fee_pct ?? 2.9) + (invoice ? Number(S.settings.stripe_invoice_pct ?? 0.4) : 0);
+  return round2(Number(total) * pct / 100 + Number(S.settings.stripe_fee_fixed ?? 0.3));
+}
+// Emails the signed in admin a test copy of the invoice. Nothing is made in Stripe.
+async function sendTestInvoice(btn, ref) {
+  const price = Number($('#mo-price').value);
+  if (!(price > 0)) return toast('Add the cost or a client price first.', true);
+  btn.disabled = true;
+  try {
+    const x = await apiPost('invoice-manual', { action: 'test', days: $('#inv-days') ? Number($('#inv-days').value) : +(S.settings.invoice_days_due ?? 7), order: {
+      ref: $('#mo-no').value.trim() || ref || 'M-PREVIEW', customer_name: $('#mo-name').value.trim() || 'Customer', company: $('#mo-co').value.trim(), email: $('#mo-email').value.trim(),
+      description: $('#mo-what').value.trim() || 'Printing', quantity: $('#mo-qty').value, client_price: price, hst_pct: +(S.settings.hst_pct ?? 13) } });
+    if (x.error) throw new Error(x.error);
+    toast(`Test invoice sent to ${x.to}. Nothing was created in Stripe.`);
+  } catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+}
 function calcManual(v) {
   const mk = v.markup === '' || v.markup == null ? Number(S.settings.default_markup_pct) : Number(v.markup);
   const cost = (Number(v.sinalite) || 0) + (Number(v.other) || 0);
@@ -947,7 +972,9 @@ function calcManual(v) {
   const gross = round2(price - cost);
   const cashback = round2(Math.max(gross, 0) * Number(v.cb || 0) / 100);
   const rep = v.rep ? round2(Math.max(gross - cashback, 0) * Number(v.repPct || 0) / 100) : 0;
-  return { mk, cost, price, hst, total: round2(price + hst), gross, cashback, rep, net: round2(gross - cashback - rep) };
+  const total = round2(price + hst);
+  const fee = v.pay === 'offline' ? 0 : v.actualFee != null ? Number(v.actualFee) : stripeFeeEst(total, true);
+  return { mk, cost, price, hst, total, gross, cashback, rep, fee, net: round2(gross - cashback - rep - fee) };
 }
 function paintInvoice(r) {
   const el = $('#mo-inv'); if (!el) return;
@@ -956,7 +983,7 @@ function paintInvoice(r) {
   const days = +(S.settings.invoice_days_due ?? 7);
   if (!st || st === 'void') {
     el.innerHTML = `<h3>Invoice</h3><p class="small" style="margin:0 0 10px">${st === 'void' ? 'The last invoice was cancelled. ' : ''}Email ${r.email ? `<b>${esc(r.email)}</b>` : 'the customer'} an invoice for <b>${money(r.client_total)}</b> with HST. They pay online by card, Apple Pay or Google Pay, and the order is marked paid on its own.</p>
-      <div class="actions"><select id="inv-days" aria-label="Due">${[[0, 'Due on receipt'], [7, 'Due in 7 days'], [14, 'Due in 14 days'], [30, 'Due in 30 days']].map(([d, l]) => `<option value="${d}" ${d === days ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn small" type="button" id="inv-make" ${r.email && Number(r.client_price) > 0 ? '' : 'disabled'}>Email an invoice</button></div>${r.email ? '' : '<p class="small muted" style="margin:8px 0 0">Add an email above and save first.</p>'}`;
+      <div class="actions"><select id="inv-days" aria-label="Due">${[[0, 'Due on receipt'], [7, 'Due in 7 days'], [14, 'Due in 14 days'], [30, 'Due in 30 days']].map(([d, l]) => `<option value="${d}" ${d === days ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn small" type="button" id="inv-make" ${r.email && Number(r.client_price) > 0 ? '' : 'disabled'}>Email an invoice</button><button class="btn quiet small" type="button" id="inv-test">Send me a test first</button></div>${r.email ? '' : '<p class="small muted" style="margin:8px 0 0">Add an email above and save first.</p>'}`;
   } else if (st === 'open') {
     el.innerHTML = `<h3>Invoice ${esc(r.invoice_number || '')} ${pill('Waiting for payment', 'warn')}</h3>
       <p class="small" style="margin:0 0 10px">${money(r.invoice_amount)} · ${r.invoice_sent_at ? `emailed ${when(r.invoice_sent_at)}` : 'not emailed yet'}${r.invoice_due ? ` · due ${date(r.invoice_due + 'T12:00:00')}` : ''}</p>
@@ -970,6 +997,7 @@ function paintInvoice(r) {
     try { const x = await apiPost('invoice-manual', { id: r.id, ...body }); if (x.error) throw new Error(x.error); toast(typeof ok === 'function' ? ok(x) : ok); closeModal(); await refresh(); }
     catch (e) { btn.disabled = false; toast(e.message, true); }
   };
+  $('#inv-test')?.addEventListener('click', (e) => sendTestInvoice(e.target, r.ref));
   $('#inv-make')?.addEventListener('click', (e) => call(e.target, { action: 'create', days: Number($('#inv-days').value) }, (x) => x.sent ? `Invoice ${x.invoice_number} emailed to ${r.email}.` : `Invoice ${x.invoice_number} made, but the email could not be sent. Use "Copy pay link".`));
   $('#inv-resend')?.addEventListener('click', (e) => call(e.target, { action: 'resend' }, 'Reminder sent.'));
   $('#inv-copy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.invoice_url); toast('Pay link copied. Paste it in a text or email.'); } catch { window.prompt('Copy this pay link:', r.invoice_url); } });
@@ -994,18 +1022,19 @@ function openManual(id, preset = {}) {
       <div class="row"><div><label for="mo-ref">Referred by</label><select id="mo-ref"><option value="">Nobody in particular</option>${refs.map((x) => `<option ${r?.referred_by === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div><label for="mo-no">Order number</label><input id="mo-no" type="text" value="${v('ref')}" placeholder="Made for you if blank"></div></div>
       <div class="row"><div><label for="mo-sl">SinaLite cost ($)</label><input id="mo-sl" type="number" min="0" step="0.01" value="${v('sinalite_cost')}" inputmode="decimal"></div><div><label for="mo-oth">Shipping and other costs ($)</label><input id="mo-oth" type="number" min="0" step="0.01" value="${r ? v('other_cost') : ''}" inputmode="decimal"></div></div>
       <div class="row"><div><label for="mo-mk">Markup on cost (%)</label><input id="mo-mk" type="number" step="0.5" value="${r?.markup_pct ?? ''}" placeholder="${+S.settings.default_markup_pct} (default)"></div><div><label for="mo-price">Client price ($)</label><input id="mo-price" type="number" min="0" step="0.01" inputmode="decimal"><label class="check small" style="margin-top:6px"><input type="checkbox" id="mo-ovr" ${r?.price_override ? 'checked' : ''}> Set the price by hand</label></div></div>
-      <div class="row"><div><label for="mo-cb">Cashback</label><select id="mo-cb">${[[0, 'None'], [2, '2% of profit'], [5, '5% of profit']].map(([k, l]) => `<option value="${k}" ${Number(r?.cashback_pct || 0) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label for="mo-notes">Notes</label><input id="mo-notes" type="text" value="${v('notes')}"></div></div>
+      <div class="row"><div><label for="mo-cb">Cashback</label><select id="mo-cb">${[[0, 'None'], [2, '2% of profit'], [5, '5% of profit']].map(([k, l]) => `<option value="${k}" ${Number(r?.cashback_pct || 0) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label for="mo-pay">How they pay</label><select id="mo-pay"><option value="card" ${r?.pay_method !== 'offline' ? 'selected' : ''}>Card through Stripe (fees come off profit)</option><option value="offline" ${r?.pay_method === 'offline' ? 'selected' : ''}>e-Transfer, cheque or cash (no fees)</option></select></div></div>
+      <div><label for="mo-notes">Notes</label><input id="mo-notes" type="text" value="${v('notes')}"></div>
       <div class="row"><div><label for="mo-rep">Sales rep who gets a cut</label><select id="mo-rep"><option value="">No rep commission</option>${S.people.filter((p) => p.is_rep || p.id === r?.rep_id).map((p) => `<option value="${p.id}" data-pct="${+(p.rep_commission_pct ?? 25)}" ${r?.rep_id === p.id ? 'selected' : ''}>${esc(personName(p))} (${+(p.rep_commission_pct ?? 25)}%)</option>`).join('')}</select><div class="help">Their cut comes off the profit after cashback, before the partner split, and is added to their balance in Sales reps.</div></div><div><label for="mo-reppct">Their commission (% of profit)</label><input id="mo-reppct" type="number" min="0" max="100" step="0.5" value="${r?.rep_id ? +r.rep_pct : ''}" placeholder="Pick a rep first" ${r?.rep_id ? '' : 'disabled'}></div></div>
       <div class="row" id="mo-shiprow"><div><label for="mo-track">Tracking number</label><input id="mo-track" type="text" value="${v('tracking_number')}" placeholder="Paste it from the SinaLite email"><div class="help">Set the status to Shipped and the customer gets it by email.</div></div><div><label for="mo-turl">Tracking link (optional)</label><input id="mo-turl" type="text" inputmode="url" value="${v('tracking_url')}" placeholder="We pick the carrier for you if blank"></div></div>
       <label class="check" id="mo-mailrow" hidden><input type="checkbox" id="mo-mail"> <span id="mo-mailtxt"></span></label>
-      ${r ? `<div class="box" id="mo-inv"></div>` : `<label class="check"><input type="checkbox" id="mo-invnew"> <span>Email them an invoice to pay online <span class="muted">(card, Apple Pay or Google Pay, due in ${+(S.settings.invoice_days_due ?? 7)} days)</span></span></label>`}
+      ${r ? `<div class="box" id="mo-inv"></div>` : `<label class="check"><input type="checkbox" id="mo-invnew"> <span>Email them an invoice to pay online <span class="muted">(card, Apple Pay or Google Pay, due in ${+(S.settings.invoice_days_due ?? 7)} days)</span></span></label><p style="margin:-4px 0 0"><button class="btn quiet small" type="button" id="mo-invtest">Send me a test invoice first</button> <span class="small muted">Only you get it. Nothing is created in Stripe.</span></p>`}
       <div class="box" id="mo-sum" aria-live="polite"></div>
       <div class="actions"><button class="btn" id="mo-save" type="button">${r ? 'Save changes' : 'Add order'}</button>${r ? '<button class="btn quiet small" id="mo-del" type="button" style="margin-left:auto">Delete</button>' : ''}</div>
     </div>`);
   const price = $('#mo-price');
   if (!r && preset.agentId) { $('#mo-acct').value = preset.agentId; setTimeout(() => $('#mo-acct').dispatchEvent(new Event('change')), 0); }
   if (r) price.value = Number(r.client_price).toFixed(2);
-  const read = () => ({ sinalite: $('#mo-sl').value, other: $('#mo-oth').value, markup: $('#mo-mk').value, override: $('#mo-ovr').checked, price: price.value, cb: $('#mo-cb').value, rep: $('#mo-rep').value, repPct: $('#mo-reppct').value });
+  const read = () => ({ sinalite: $('#mo-sl').value, other: $('#mo-oth').value, markup: $('#mo-mk').value, override: $('#mo-ovr').checked, price: price.value, cb: $('#mo-cb').value, rep: $('#mo-rep').value, repPct: $('#mo-reppct').value, pay: $('#mo-pay').value, actualFee: r?.stripe_fee_actual && $('#mo-pay').value === 'card' ? r.stripe_fee : null });
   const paint = () => {
     const c = calcManual(read());
     price.readOnly = !$('#mo-ovr').checked;
@@ -1018,6 +1047,7 @@ function openManual(id, preset = {}) {
       <span>Gross profit</span><b>${money(c.gross)}${c.price ? ` (${Math.round((c.gross / c.price) * 100)}% margin)` : ''}</b>
       <span>Cashback</span><b>${money(c.cashback)}${c.cashback && !linked ? ' · not credited, no account picked' : ''}</b>
       ${c.rep ? `<span>Rep commission, ${esc($('#mo-rep').selectedOptions[0].text.replace(/ \(.*\)$/, ''))} ${+$('#mo-reppct').value || 0}%</span><b>${money(c.rep)}</b>` : ''}
+      <span>Stripe fees${c.fee ? (r?.stripe_fee_actual && $('#mo-pay').value === 'card' ? ', actual' : ', estimate') : ''}</span><b>${c.fee ? money(c.fee) : 'None'}</b>
       <span>Net profit</span><b style="color:var(--ok)">${money(c.net)}</b>
       ${partners().map((p) => `<span>${esc(p.name)} ${+p.pct}%</span><b>${money(shareOf(c.net, p))}</b>`).join('')}
     </div>${c.gross < 0 ? '<p class="small" style="color:var(--bad);margin:8px 0 0">This price is below cost.</p>' : ''}`;
@@ -1042,9 +1072,9 @@ function openManual(id, preset = {}) {
     ['#mo-email', '#mo-status'].forEach((x) => { $(x).addEventListener('input', invPaint); $(x).addEventListener('change', invPaint); }); invPaint();
     $('#mo-invnew').addEventListener('change', () => { if ($('#mo-invnew').checked && $('#mo-mailtxt').textContent.startsWith('Email them a copy')) $('#mo-mail').checked = false; });
   }
-  if (r) paintInvoice(r);
+  if (r) paintInvoice(r); else $('#mo-invtest').addEventListener('click', (e) => sendTestInvoice(e.target, null));
   setTimeout(mailPaint, 10);
-  ['#mo-sl', '#mo-oth', '#mo-mk', '#mo-price', '#mo-cb', '#mo-ovr', '#mo-acct', '#mo-reppct'].forEach((s) => { $(s).addEventListener('input', paint); $(s).addEventListener('change', paint); });
+  ['#mo-sl', '#mo-oth', '#mo-mk', '#mo-price', '#mo-cb', '#mo-ovr', '#mo-acct', '#mo-reppct', '#mo-pay'].forEach((s) => { $(s).addEventListener('input', paint); $(s).addEventListener('change', paint); });
   $('#mo-rep').addEventListener('change', () => {
     const o = $('#mo-rep').selectedOptions[0], on = !!$('#mo-rep').value;
     $('#mo-reppct').disabled = !on; $('#mo-reppct').placeholder = on ? '' : 'Pick a rep first';
@@ -1076,6 +1106,7 @@ function openManual(id, preset = {}) {
       markup_pct: $('#mo-mk').value === '' ? null : Number($('#mo-mk').value),
       price_override: $('#mo-ovr').checked, client_price: c.price, hst_pct: Number(S.settings.hst_pct ?? 13),
       cashback_pct: Number($('#mo-cb').value), notes: $('#mo-notes').value.trim() || null,
+      pay_method: $('#mo-pay').value,
       rep_id: $('#mo-rep').value || null, rep_pct: $('#mo-rep').value ? Math.min(100, Math.max(0, Number($('#mo-reppct').value) || 0)) : 0,
       tracking_number: $('#mo-track').value.trim() || null, tracking_url: $('#mo-turl').value.trim() || null,
     };

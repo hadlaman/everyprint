@@ -300,17 +300,18 @@ export function manualOrderEmail(event: 'received' | 'production' | 'shipped' | 
 // The invoice email for a manual order: Stripe hosts the invoice and the card payment page,
 // and the email itself comes from orders@everyprint.ca.
 // deno-lint-ignore no-explicit-any
-export function invoiceEmail(r: any, inv: { url: string; pdf?: string; number?: string; due?: string | null }, reminder = false): Mail {
+export function invoiceEmail(r: any, inv: { url: string; pdf?: string; number?: string; due?: string | null }, reminder = false, test = false): Mail {
   const f = first(r.customer_name);
   const n = esc(inv.number || r.ref);
   const due = inv.due ? new Date(inv.due + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
   const what = r.description ? `<b>${esc(r.description)}</b>${r.quantity ? `<br>Quantity: ${Number(r.quantity).toLocaleString('en-CA')}` : ''}<br>` : '';
   return {
-    subject: `${reminder ? 'Reminder: ' : ''}Invoice ${inv.number || r.ref} from EveryPrint, ${cad(r.client_total)}`,
+    subject: `${test ? '[Test] ' : ''}${reminder ? 'Reminder: ' : ''}Invoice ${inv.number || r.ref} from EveryPrint, ${cad(r.client_total)}`,
     html: shell({
       title: `Invoice ${n}`, preheader: `${cad(r.client_total)}${due ? ` due ${due}` : ''}. Pay securely online in a minute.`,
       heading: reminder ? `A friendly reminder, ${f}` : `Here is your invoice, ${f}`,
-      body: p(reminder ? `Just a quick reminder that invoice ${n} is still open. You can pay it online in a minute with a card, Apple Pay or Google Pay.` : `Thanks for your order! Here is your invoice for order ${esc(r.ref)}. You can pay it online in a minute with a card, Apple Pay or Google Pay.`) +
+      body: (test ? box(`<b>Test copy, only you got this.</b> This is exactly what ${esc(r.customer_name || 'your customer')} will get. Nothing was created in Stripe and the customer was not emailed. The button opens a preview of the invoice; the real one opens on Stripe's secure payment page.`) : '') +
+        p(reminder ? `Just a quick reminder that invoice ${n} is still open. You can pay it online in a minute with a card, Apple Pay or Google Pay.` : `Thanks for your order! Here is your invoice for order ${esc(r.ref)}. You can pay it online in a minute with a card, Apple Pay or Google Pay.`) +
         box(`${what}Total with HST: <b>${cad(r.client_total)}</b>${due ? `<br>Due: <b>${due}</b>` : ''}`) +
         button('View and pay invoice', inv.url) +
         (inv.pdf ? small(`Need a copy for your records? <a href="${inv.pdf}" style="color:${C.blue}">Download the PDF</a>.`) : '') +

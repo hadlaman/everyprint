@@ -531,6 +531,38 @@ UNSUB_JS = """<script>
     .catch(function (e) { say('<div class="notice bad">' + String(e.message).replace(/</g, '&lt;') + ' Reply to any of our emails with "unsubscribe" and we will take you off the list.</div>'); });
 })();
 </script>"""
+# Invoice preview for the admin's test email. The details ride in the link (#...), so nothing is stored or sent to a server.
+INVPREV_JS = """<script>
+(function () {
+  var box = document.getElementById('inv');
+  var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var cad = function (n) { return '$' + Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var day = function (d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' }) : ''; };
+  var d;
+  try { var h = location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/'); d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h), function (c) { return c.charCodeAt(0); }))); } catch (x) { d = null; }
+  if (!d) { box.innerHTML = '<div class="notice warn">This preview link is missing its details. Send yourself a new test invoice from the admin.</div>'; return; }
+  box.innerHTML =
+    '<div class="notice ok" style="margin-bottom:20px"><b>Test preview.</b> This is what the invoice will show. Nothing was created in Stripe. Your customer pays on Stripe\\'s secure page, which has these same details and a Pay button.</div>' +
+    '<div class="card inv-card">' +
+      '<div class="inv-top"><div><img src="/assets/ep-logo-horizontal.svg" alt="EveryPrint" class="inv-logo"><p class="small muted" style="margin:8px 0 0">EveryPrint Inc.<br>42 Carden Street, Guelph ON N1H 3A2<br>hello@everyprint.ca · (548) 325-8998' + (d.hstNo ? '<br>HST ' + e(d.hstNo) : '') + '</p></div>' +
+      '<div class="inv-meta"><h2 style="margin:0 0 6px">Invoice</h2><p class="small" style="margin:0">Number <b>' + e(d.n) + '</b><br>Order <b>' + e(d.ref) + '</b><br>Issued ' + day(d.issued) + (d.due ? '<br>Due <b>' + day(d.due) + '</b>' : '<br>Due on receipt') + '</p></div></div>' +
+      '<div class="inv-bill"><span class="small muted">Bill to</span><br><b>' + e(d.name) + '</b>' + (d.co ? '<br>' + e(d.co) : '') + (d.email ? '<br>' + e(d.email) : '') + '</div>' +
+      '<table class="inv-t"><thead><tr><th>Description</th><th class="num">Amount</th></tr></thead><tbody>' +
+        '<tr><td>' + e(d.what) + (d.qty ? ' (' + Number(d.qty).toLocaleString('en-CA') + ')' : '') + '</td><td class="num">' + cad(d.price) + '</td></tr>' +
+        '<tr class="sub"><td>Subtotal</td><td class="num">' + cad(d.price) + '</td></tr>' +
+        '<tr class="sub"><td>HST (' + e(d.pct) + '%)</td><td class="num">' + cad(d.hst) + '</td></tr>' +
+        '<tr class="tot"><td>Amount due</td><td class="num">' + cad(d.total) + '</td></tr>' +
+      '</tbody></table>' +
+      '<p style="margin:20px 0 0"><button class="btn" type="button" disabled title="This is a test">Pay ' + cad(d.total) + '</button></p>' +
+      '<p class="small muted" style="margin:14px 0 0">Thanks for your order! Order ' + e(d.ref) + '.</p>' +
+    '</div>' +
+    '<p style="margin-top:18px"><button class="btn secondary" type="button" onclick="window.print()">Print or save as PDF</button></p>';
+})();
+</script>"""
+write('/invoice-preview/', page('/invoice-preview/', 'Invoice preview', 'A test preview of an EveryPrint invoice.', head_block('Invoice preview', 'How your invoice looks before it goes to the customer.', [('Invoice preview', None)]) +
+  '<section class="section"><div class="container narrow"><div id="inv" role="region" aria-label="Invoice"><p class="muted">One moment…</p></div></div></section>',
+  noindex=True, scripts=INVPREV_JS, crumbs=[('Invoice preview', None)]), sitemap=False)
+
 write('/unsubscribe/', page('/unsubscribe/', 'Unsubscribe', 'Stop getting print tips and offers from EveryPrint.', head_block('Unsubscribe', 'Taking you off the print tips and offers list.', [('Unsubscribe', None)]) +
   '<section class="section"><div class="container narrow"><div id="unsub-msg" role="status" aria-live="polite"><p class="muted">One moment…</p></div><p style="margin-top:18px"><a class="btn secondary" href="/">Back to everyprint.ca</a></p></div></section>',
   noindex=True, scripts=UNSUB_JS, crumbs=[('Unsubscribe', None)]), sitemap=False)

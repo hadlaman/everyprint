@@ -1,6 +1,6 @@
 // Admin only: Stripe invoices for manual orders. Stripe hosts the invoice and the payment page;
 // the email goes out from orders@everyprint.ca. When it is paid, the Stripe webhook marks the order paid.
-import { admin, requireAdmin, json, preflight, stripe, notify, money, CONTACT_EMAIL } from './lib.ts';
+import { admin, requireAdmin, json, preflight, stripe, notify, money, CONTACT_EMAIL, SITE_URL } from './lib.ts';
 import { invoiceEmail } from './emails.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -32,8 +32,30 @@ async function hstRate(pct: number) {
 export default async (req: Request): Promise<Response> => {
   const pre = preflight(req); if (pre) return pre;
   const db = admin();
-  try { await requireAdmin(req, db); } catch (r) { return r as Response; }
+  let me: { email?: string } = {};
+  try { ({ user: me } = await requireAdmin(req, db)); } catch (r) { return r as Response; }
   const b = await req.json().catch(() => ({}));
+
+  // Test copy: emails the admin the invoice email and a preview of the invoice. Nothing is made in Stripe.
+  if (b.action === 'test') {
+    if (!me?.email) return json({ error: 'Your admin account has no email address.' }, 400);
+    const o = b.order || {};
+    const { data: s } = await db.from('settings').select('hst_pct, hst_number, invoice_days_due').eq('id', 1).single();
+    const price = money(Number(o.client_price) || 0);
+    if (!(price > 0)) return json({ error: 'Add a client price first.' }, 400);
+    const pct = Number(o.hst_pct ?? s?.hst_pct ?? 13);
+    const hst = money(price * pct / 100), total = money(price + hst);
+    const days = Math.max(0, Math.min(90, Number(b.days ?? s?.invoice_days_due ?? 7)));
+    const today = new Date(); const due = new Date(today.getTime() + days * 864e5).toISOString().slice(0, 10);
+    const row = { ref: String(o.ref || 'M-PREVIEW').slice(0, 40), customer_name: String(o.customer_name || 'Customer').slice(0, 120), company: String(o.company || '').slice(0, 120), email: String(o.email || '').slice(0, 200), description: String(o.description || 'Printing').slice(0, 300), quantity: Number(o.quantity) || null, client_price: price, hst_pct: pct, hst, client_total: total };
+    const data = { n: 'TEST', ref: row.ref, name: row.customer_name, co: row.company, email: row.email, what: row.description, qty: row.quantity, price, pct, hst, total, issued: today.toISOString().slice(0, 10), due: days ? due : null, hstNo: s?.hst_number || '' };
+    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const url = `${SITE_URL}/invoice-preview/#${b64}`;
+    const mail = invoiceEmail(row, { url, number: 'TEST', due: days ? due : null }, false, true);
+    const sent = await notify(mail.subject, mail.html, me.email, { replyTo: CONTACT_EMAIL });
+    return sent ? json({ ok: true, to: me.email, url }) : json({ error: 'The test email could not be sent.' }, 502);
+  }
+
   if (!b.id || !['create', 'resend', 'void', 'paid-offline'].includes(b.action)) return json({ error: 'Bad request' }, 400);
   if (!Deno.env.get('STRIPE_SECRET_KEY')) return json({ error: 'Stripe is not connected yet. Add the EveryPrint secret key in Supabase as STRIPE_SECRET_KEY.' }, 400);
 
@@ -67,7 +89,7 @@ export default async (req: Request): Promise<Response> => {
       if (!fin.ok) throw new Error(err(fin, 'Stripe could not finalize the invoice.'));
       const f = fin.data;
       const due = f.due_date ? new Date(f.due_date * 1000).toISOString().slice(0, 10) : null;
-      const patch = { stripe_invoice_id: f.id, invoice_number: f.number, invoice_url: f.hosted_invoice_url, invoice_pdf: f.invoice_pdf, invoice_status: 'open', invoice_amount: money(f.total / 100), invoice_due: due };
+      const patch = { pay_method: 'card', stripe_invoice_id: f.id, invoice_number: f.number, invoice_url: f.hosted_invoice_url, invoice_pdf: f.invoice_pdf, invoice_status: 'open', invoice_amount: money(f.total / 100), invoice_due: due };
       await db.from('manual_orders').update(patch).eq('id', r.id);
       const mail = invoiceEmail({ ...r, client_total: f.total / 100 }, { url: f.hosted_invoice_url, pdf: f.invoice_pdf, number: f.number, due });
       const sent = await notify(mail.subject, mail.html, r.email, { replyTo: CONTACT_EMAIL });
@@ -99,7 +121,7 @@ export default async (req: Request): Promise<Response> => {
     const pd = await stripe(`/invoices/${r.stripe_invoice_id}/pay`, { paid_out_of_band: 'true' });
     if (!pd.ok) throw new Error(err(pd, 'Stripe could not mark the invoice paid.'));
     const via = String(b.via || 'Other').slice(0, 40);
-    await db.from('manual_orders').update({ invoice_status: 'paid', paid_at: new Date().toISOString(), paid_via: via }).eq('id', r.id);
+    await db.from('manual_orders').update({ invoice_status: 'paid', paid_at: new Date().toISOString(), paid_via: via, pay_method: 'offline' }).eq('id', r.id);
     return json({ ok: true });
   } catch (e) {
     return json({ error: (e as Error).message }, 502);

@@ -960,3 +960,18 @@ html.zoe-lock, html.zoe-lock body { overflow: hidden; }
 .bk-thumb.round img { object-fit: cover; }
 .bk-up { cursor: pointer; }
 @media (max-width: 560px) { .bk-files { grid-template-columns: 1fr; } }
+
+/* Invoice preview (admin test emails) */
+.inv-card{padding:28px}
+.inv-top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.inv-logo{height:30px;width:auto}
+.inv-meta{text-align:right}
+.inv-bill{margin:24px 0 8px}
+.inv-t{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.inv-t th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:8px 0}
+.inv-t td{padding:10px 0;border-bottom:1px solid var(--line)}
+.inv-t .num{text-align:right}
+.inv-t tr.sub td{color:var(--muted);border-bottom:0;padding:4px 0}
+.inv-t tr.tot td{font-weight:800;font-size:17px;border-top:2px solid var(--ink);border-bottom:0;padding-top:12px}
+@media (max-width:560px){.inv-card{padding:20px}.inv-meta{text-align:left}}
+@media print{header,footer,.crumbs,.page-head,.notice,.btn{display:none!important}.inv-card{box-shadow:none;border:0}}

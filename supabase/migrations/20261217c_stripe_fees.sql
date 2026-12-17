@@ -1,0 +1,4 @@
+-- Applied as migration stripe_fees_in_profit (see Supabase migration history).
+-- settings: stripe_fee_pct 2.9, stripe_fee_fixed 0.30, stripe_invoice_pct 0.4
+-- manual_orders: pay_method (card/offline), stripe_fee, stripe_fee_actual; net_profit now takes off Stripe fees
+-- orders: stripe_fee (real fee saved when a website order is paid)

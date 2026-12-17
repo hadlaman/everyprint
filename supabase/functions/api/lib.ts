@@ -98,6 +98,25 @@ export async function stripe(path: string, body?: Record<string, unknown>, metho
   return { ok: res.ok, status: res.status, data };
 }
 
+// The fee Stripe actually took on a payment, in dollars, or null if Stripe has not reported it yet.
+export async function stripeFee(ref: { charge?: string | null; paymentIntent?: string | null }): Promise<number | null> {
+  try {
+    // deno-lint-ignore no-explicit-any
+    let bt: any = null;
+    if (ref.charge) bt = (await stripe(`/charges/${ref.charge}?expand[]=balance_transaction`, undefined, 'GET')).data?.balance_transaction;
+    else if (ref.paymentIntent) bt = (await stripe(`/payment_intents/${ref.paymentIntent}?expand[]=latest_charge.balance_transaction`, undefined, 'GET')).data?.latest_charge?.balance_transaction;
+    if (bt && typeof bt === 'object' && Number.isFinite(Number(bt.fee))) return Number(bt.fee) / 100;
+  } catch (e) { console.error('stripeFee', (e as Error).message); }
+  return null;
+}
+
+// Our estimate of Stripe's card fee: 2.9% + $0.30 (plus 0.4% on invoices), from settings
+export function estimateFee(total: number, s: { stripe_fee_pct?: number; stripe_fee_fixed?: number; stripe_invoice_pct?: number } | null, invoice = false) {
+  if (!(Number(total) > 0)) return 0;
+  const pct = Number(s?.stripe_fee_pct ?? 2.9) + (invoice ? Number(s?.stripe_invoice_pct ?? 0.4) : 0);
+  return money(Number(total) * pct / 100 + Number(s?.stripe_fee_fixed ?? 0.3));
+}
+
 async function hmacHex(secret: string, payload: string) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(payload));
@@ -193,7 +212,10 @@ export async function markPaid(db: SupabaseClient, session: any) {
     }
   }
 
-  const { data: settings } = await db.from('settings').select('admin_email').eq('id', 1).single();
+  const { data: settings } = await db.from('settings').select('admin_email, stripe_fee_pct, stripe_fee_fixed').eq('id', 1).single();
+  // Keep the real Stripe fee on the order so net profit is clean
+  const fee = Number(updated.total) > 0 ? (await stripeFee({ paymentIntent: session.payment_intent }) ?? estimateFee(Number(updated.total), settings)) : 0;
+  if (fee) await db.from('orders').update({ stripe_fee: fee }).eq('id', order.id);
   const { data: items } = await db.from('order_items').select('*').eq('order_id', order.id);
   const alert = adminNewOrderEmail({ ...updated, order_items: items || [] });
   await notify(alert.subject, alert.html, settings?.admin_email, { replyTo: updated.email || undefined });
