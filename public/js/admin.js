@@ -918,6 +918,7 @@ function drawSplit() {
       <div class="monthpick"><button class="btn quiet small" type="button" id="sp-prev" aria-label="Previous month">‹</button><b>${monthName(splitYm)}</b><button class="btn quiet small" type="button" id="sp-next" aria-label="Next month" ${isNow ? 'disabled' : ''}>›</button></div>
       <div class="grow"></div>
       <button class="btn quiet small" type="button" id="sp-csv">Export month</button>
+      <button class="btn quiet small" type="button" id="sp-pdf">Download PDF</button>
       <button class="btn small" type="button" id="sp-add">Add manual order</button>
     </div>
     ${pctSum !== 100 ? `<div class="notice bad" style="margin-bottom:16px">The partner shares add up to ${pctSum}%, not 100%. Fix them under Split settings below.</div>` : ''}
@@ -968,6 +969,12 @@ function drawSplit() {
   $('#sp-prev').addEventListener('click', () => { splitYm = shiftYm(splitYm, -1); drawSplit(); });
   $('#sp-next').addEventListener('click', () => { if (!isNow) { splitYm = shiftYm(splitYm, 1); drawSplit(); } });
   $('#sp-add').addEventListener('click', () => openManual(null));
+  $('#sp-pdf').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Making PDF…';
+    try { const { profitPdf } = await import('/js/profit-pdf.js'); await profitPdf({ label: monthName(splitYm), rows, t, prev, partners: P, settings: S.settings }); }
+    catch (err) { console.error(err); toast('The PDF could not be made. Please try again.', true); }
+    b.disabled = false; b.textContent = 'Download PDF';
+  });
   $('#sp-csv').addEventListener('click', () => csv(`everyprint-profit-${splitYm}`, [
     ['Order', 'Source', 'Date', 'Status', 'Customer', 'Company', 'What', 'Referred by', 'Cost', 'Client price', 'Gross profit', 'Cashback', 'Rep commission', 'Stripe fees', 'Net profit', ...P.map((p) => `${p.name} ${+p.pct}%`)],
     ...rows.map((r) => [r.ref, r.src === 'web' ? 'Website' : 'Manual', r.day.slice(0, 10), r.status, r.customer, r.company, r.what, r.referred, r.cost, r.price, r.gross, r.cashback, r.rep, r.fee || 0, r.net, ...P.map((p) => shareOf(r.net, p))]),
