@@ -106,7 +106,7 @@ const newMessages = () => S.messages.filter((x) => !x.handled_at && x.form !== '
 // ---------- Shell ----------
 let current = 'dash';
 function drawNav() {
-  const badge = { orders: S.orders.filter((o) => o.status === 'paid').length, messages: newMessages().length };
+  const badge = { orders: S.orders.filter((o) => o.status === 'paid').length + S.manual.filter((r) => r.status === 'ordered').length, messages: newMessages().length };
   $('#nav').innerHTML = NAV.map((n) => n ? `<button type="button" data-tab="${n[0]}" class="${current === n[0] ? 'active' : ''}" ${current === n[0] ? 'aria-current="page"' : ''}>${icon(n[0])}<span>${n[1]}</span>${badge[n[0]] ? `<span class="badge">${badge[n[0]]}</span>` : ''}</button>` : '<div class="sep"></div>').join('');
   $$('#nav [data-tab]').forEach((b) => b.addEventListener('click', () => { go(b.dataset.tab); menu(false); }));
 }
@@ -187,6 +187,7 @@ function drawDash() {
   const delta = pSales > 0 ? Math.round(((mSales - pSales) / pSales) * 100) : null;
   const mt = totals(ledger().filter((r) => r.ym === ymOf(now)));
   const toSend = S.orders.filter((o) => o.status === 'paid');
+  const mToSend = S.manual.filter((r) => r.status === 'ordered');
   const msgs = newMessages();
   const stuck = S.orders.filter((o) => o.status === 'sent_to_sinalite' && Date.now() - new Date(o.sent_at || o.paid_at || o.created_at) > 6 * 864e5);
   const abandoned = S.orders.filter((o) => o.status === 'pending_payment' && Date.now() - new Date(o.created_at) < 7 * 864e5);
@@ -203,6 +204,7 @@ function drawDash() {
 
   const todo = [
     toSend.length && `<button type="button" data-go="orders" data-f="paid"><span class="n m">${toSend.length}</span><span>Paid order${toSend.length === 1 ? '' : 's'} to check and send to SinaLite<small>Oldest ${ago(toSend[toSend.length - 1].paid_at || toSend[toSend.length - 1].created_at)}</small></span><span class="go">›</span></button>`,
+    mToSend.length && `<button type="button" data-go="orders" data-f="paid"><span class="n m">${mToSend.length}</span><span>Manual order${mToSend.length === 1 ? '' : 's'} to place on SinaLite<small>Oldest from ${date(mToSend[mToSend.length - 1].order_date + 'T12:00:00')}</small></span><span class="go">›</span></button>`,
     msgs.length && `<button type="button" data-go="messages"><span class="n m">${msgs.length}</span><span>New message${msgs.length === 1 ? '' : 's'} to answer<small>Latest from ${esc(msgs[0].name || msgs[0].email)}, ${ago(msgs[0].created_at)}</small></span><span class="go">›</span></button>`,
     stuck.length && `<button type="button" data-go="orders" data-f="sent_to_sinalite"><span class="n">${stuck.length}</span><span>In production for 6+ days with no tracking<small>Worth a check with SinaLite</small></span><span class="go">›</span></button>`,
     abandoned.length && `<button type="button" data-go="orders" data-f="pending_payment"><span class="n">${abandoned.length}</span><span>Checkout${abandoned.length === 1 ? '' : 's'} started but not paid this week<small>A friendly follow up can win these back</small></span><span class="go">›</span></button>`,
@@ -218,7 +220,7 @@ function drawDash() {
     <div class="kpis">
       <div class="kpi"><span class="l"><i class="dot"></i>Sales this month</span><span class="v">${money(mSales)}</span><span class="s">${delta == null ? `${month.length} order${month.length === 1 ? '' : 's'} · before tax and shipping` : `<span class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> vs same days last month`}</span></div>
       <button type="button" class="kpi" data-go="split"><span class="l"><i class="dot g"></i>Net profit this month</span><span class="v" style="color:var(--ok)">${money(mt.net)}</span><span class="s">${mt.n} order${mt.n === 1 ? '' : 's'}, website and manual · see the split</span></button>
-      <button type="button" class="kpi ${toSend.length ? 'alert' : ''}" data-go="orders" data-f="paid"><span class="l"><i class="dot m"></i>Orders to send</span><span class="v">${toSend.length}</span><span class="s">${toSend.length ? 'Paid and waiting for you' : 'All caught up'}</span></button>
+      <button type="button" class="kpi ${toSend.length + mToSend.length ? 'alert' : ''}" data-go="orders" data-f="paid"><span class="l"><i class="dot m"></i>Orders to send</span><span class="v">${toSend.length + mToSend.length}</span><span class="s">${toSend.length + mToSend.length ? `${toSend.length ? 'Paid and waiting for you' : ''}${toSend.length && mToSend.length ? ', plus ' : ''}${mToSend.length ? `${mToSend.length} manual` : ''}` : 'All caught up'}</span></button>
       <button type="button" class="kpi ${msgs.length ? 'alert' : ''}" data-go="messages"><span class="l"><i class="dot m"></i>New messages</span><span class="v">${msgs.length}</span><span class="s">${msgs.length ? 'Quotes, chats and contact forms' : 'Inbox zero'}</span></button>
     </div>
     <div class="cols-3-1">
@@ -258,42 +260,75 @@ function bindGo(root) {
 
 // ---------- Orders ----------
 let orderFilter = 'paid', orderQ = '';
+// Manual orders sit in the same status tabs as website orders
+const MGROUP = { ordered: 'paid', in_production: 'sent_to_sinalite', shipped: 'shipped', delivered: 'shipped', paid: 'shipped', cancelled: 'cancelled', quote: 'quote' };
+const manualEmail = (r) => r.email || S.people.find((p) => p.id === r.agent_id)?.email || '';
 function orderRows(list) {
   return `<div class="tw"><table class="t cards"><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
-    ${list.map((o) => `<tr class="click" data-o="${o.id}" tabindex="0">
+    ${list.map((x) => x.kind === 'manual' ? manualRow(x.r) : webRow(x.o ?? x)).join('')}</tbody></table></div>`;
+}
+const webRow = (o) => `<tr class="click" data-o="${o.id}" tabindex="0">
       <td class="lead"><b>#${o.order_number}</b><span class="sub">${o.order_items.length} item${o.order_items.length === 1 ? '' : 's'}${o.order_items[0] ? ' · ' + esc(o.order_items[0].product_name) : ''}</span></td>
       <td data-l="Customer"><span><b>${esc(o.ship_name || personName(custOf(o)))}</b>${isGuestOrder(o) ? ' ' + pill('Guest') : ''}<span class="sub">${esc(o.ship_company || o.email || '')}</span></span></td>
       <td data-l="Placed">${date(o.created_at)}</td>
       <td data-l="Status">${statusPill(o.status)}</td>
       <td data-l="Total" class="num"><b>${money(o.total)}</b></td>
-    </tr>`).join('')}</tbody></table></div>`;
-}
-function manualRows(list) {
-  return `<div class="tw"><table class="t cards"><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th class="num">Invoice total</th></tr></thead><tbody>
-    ${list.map((r) => `<tr class="click" data-mo="${r.id}" tabindex="0">
+    </tr>`;
+const manualRow = (r) => `<tr class="click" data-mo="${r.id}" tabindex="0">
       <td class="lead"><b>${esc(r.ref)}</b> ${pill('Manual', 'ok')}<span class="sub">${esc(r.description || '')}${r.quantity ? ' · ' + r.quantity : ''}</span></td>
       <td data-l="Customer"><span><b>${esc(r.customer_name)}</b><span class="sub">${esc(r.company || r.email || r.phone || '')}</span></span></td>
       <td data-l="Date">${date(r.order_date + 'T12:00:00')}</td>
-      <td data-l="Status">${pill(MANUAL_ST[r.status]?.[0] || r.status, MANUAL_ST[r.status]?.[1] || '')} ${r.invoice_status === 'paid' && r.status !== 'paid' ? pill('Paid', 'ok') : r.invoice_status === 'open' ? pill('Invoiced', 'warn') : ''}${r.tracking_number ? `<span class="sub mono">${esc(r.tracking_number)}</span>` : ''}</td>
-      <td data-l="Invoice total" class="num"><b>${money(r.client_total)}</b></td>
-    </tr>`).join('')}</tbody></table></div>`;
+      <td data-l="Status"><span class="qs-wrap"><select class="qs" data-qs="${r.id}" aria-label="Status of ${esc(r.ref)}">${Object.entries(MANUAL_ST).map(([k, [l]]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${r.invoice_status === 'paid' && r.status !== 'paid' ? pill('Paid', 'ok') : r.invoice_status === 'open' ? pill('Invoiced', 'warn') : ''}</span>${r.tracking_number ? `<span class="sub mono">${esc(r.tracking_number)}</span>` : ''}</td>
+      <td data-l="Total" class="num"><b>${money(r.client_total)}</b></td>
+    </tr>`;
+const manualRows = (list) => orderRows(list.map((r) => ({ kind: 'manual', r })));
+
+// Quick status change from the Orders list, with tracking and the customer email in one step
+function openQuickStatus(r, st) {
+  const EVQ = { ordered: 'received', in_production: 'production', shipped: 'shipped', cancelled: 'cancelled' };
+  const ev = EVQ[st], to = manualEmail(r), name = (r.customer_name || 'the customer').split(' ')[0];
+  const say = { received: `Email ${esc(name)} a copy of the order`, production: `Email ${esc(name)} that it is in production`, shipped: `Email ${esc(name)} that it shipped, with tracking`, cancelled: `Email ${esc(name)} that it was cancelled` }[ev];
+  openModal(`${head(`Move ${esc(r.ref)} to ${esc(MANUAL_ST[st]?.[0] || st)}`, `${esc(r.customer_name)}${r.company ? ' · ' + esc(r.company) : ''} · ${money(r.client_total)}`)}
+    <div class="form">
+      ${st === 'shipped' ? `<div class="row"><div><label for="qs-track">Tracking number</label><input id="qs-track" type="text" value="${esc(r.tracking_number || '')}" placeholder="Paste it from the SinaLite email"></div><div><label for="qs-turl">Tracking link (optional)</label><input id="qs-turl" type="url" value="${esc(r.tracking_url || '')}" placeholder="https://"></div></div>` : ''}
+      ${st === 'quote' || st === 'cancelled' ? '<p class="small muted" style="margin:0">Quotes and cancelled orders are not counted in profit, and any rep commission comes off.</p>' : ''}
+      ${ev ? `<label class="check"><input type="checkbox" id="qs-mail" ${to ? 'checked' : 'disabled'}> <span>${say} <span class="muted">(${to ? esc(to) : 'no email on this order'})</span></span></label>` : ''}
+      <div class="actions"><button class="btn" id="qs-save" type="button">Save</button><button class="btn quiet" id="qs-cancel" type="button">Cancel</button></div>
+    </div>`);
+  $('#qs-cancel').addEventListener('click', () => { closeModal(); drawOrders(); });
+  $('#qs-save').addEventListener('click', async (e) => {
+    const row = { status: st };
+    if (st === 'shipped') { row.tracking_number = $('#qs-track').value.trim() || null; row.tracking_url = $('#qs-turl').value.trim() || null; if (!r.shipped_at) row.shipped_at = new Date().toISOString(); }
+    e.target.disabled = true;
+    const { error } = await db.from('manual_orders').update(row).eq('id', r.id);
+    if (error) { e.target.disabled = false; return toast(error.message, true); }
+    let mailed = null;
+    if (ev && $('#qs-mail')?.checked) { try { mailed = (await apiPost('notify-manual', { id: r.id, event: ev })).ok; } catch { mailed = false; } }
+    toast(`${r.ref} is now ${MANUAL_ST[st]?.[0] || st}.${mailed ? ' The customer was emailed.' : mailed === false ? ' The email could not be sent.' : ''}`, mailed === false);
+    closeModal(); await refresh();
+  });
 }
 function drawOrders() {
-  const F = [['paid', 'To send'], ['sent_to_sinalite', 'In production'], ['shipped', 'Shipped'], ['manual', 'Manual'], ['pending_payment', 'Unpaid'], ['cancelled', 'Cancelled'], ['all', 'All']];
+  const quotes = S.manual.filter((r) => r.status === 'quote').length;
+  const F = [['paid', 'To send'], ['sent_to_sinalite', 'In production'], ['shipped', 'Shipped'], ...(quotes || orderFilter === 'quote' ? [['quote', 'Quotes']] : []), ['pending_payment', 'Unpaid'], ['cancelled', 'Cancelled'], ['manual', 'Manual only'], ['all', 'All']];
   const q = orderQ.toLowerCase();
-  const mlist = S.manual.filter((r) => !q || `${r.ref} ${r.customer_name} ${r.company} ${r.email} ${r.phone} ${r.description} ${r.referred_by}`.toLowerCase().includes(q));
+  const mlist = S.manual.filter((r) => !q || `${r.ref} ${r.customer_name} ${r.company} ${r.email} ${r.phone} ${r.description} ${r.referred_by} ${r.tracking_number || ''}`.toLowerCase().includes(q));
   const list = S.orders.filter((o) => (orderFilter === 'all' || o.status === orderFilter) &&
     (!q || `#${o.order_number} ${o.ship_name} ${o.ship_company} ${o.email} ${personName(custOf(o))} ${o.ship_city} ${o.sinalite_order_ref || ''} ${o.tracking_number || ''}`.toLowerCase().includes(q)));
+  const mIn = (k) => k === 'all' || k === 'manual' ? S.manual : S.manual.filter((r) => MGROUP[r.status] === k);
+  const count = (k) => (k === 'manual' ? 0 : k === 'all' ? S.orders.length : S.orders.filter((o) => o.status === k).length) + mIn(k).length;
+  // One list, newest first, website and manual together
+  const mixed = orderFilter === 'manual' ? [] : [...list.map((o) => ({ kind: 'web', o, d: o.created_at })), ...mlist.filter((r) => mIn(orderFilter).includes(r)).map((r) => ({ kind: 'manual', r, d: r.order_date + 'T12:00:00' }))].sort((a, b) => new Date(b.d) - new Date(a.d));
   V().innerHTML = `
     <section class="panel">
       <div class="toolbar" style="margin-bottom:14px">
-        <div class="chips">${F.map(([k, l]) => `<button type="button" data-f="${k}" class="${orderFilter === k ? 'active' : ''}">${l}<span>${k === 'all' ? S.orders.length : k === 'manual' ? S.manual.length : S.orders.filter((o) => o.status === k).length}</span></button>`).join('')}</div>
+        <div class="chips">${F.map(([k, l]) => `<button type="button" data-f="${k}" class="${orderFilter === k ? 'active' : ''}">${l}<span>${count(k)}</span></button>`).join('')}</div>
         <div class="grow"><input type="search" id="oq" placeholder="Order #, name, email, city or tracking" value="${esc(orderQ)}" aria-label="Search orders"></div>
         <button class="btn quiet small" id="oexp" type="button">Export CSV</button>
         <button class="btn small" id="onew" type="button">New manual order</button>
       </div>
-      ${orderFilter === 'paid' && list.length ? '<p class="small muted" style="margin:0 0 12px">These are paid. Check the files, place them on SinaLite, then mark them sent. The customer is emailed at each step.</p>' : ''}
-      ${orderFilter === 'manual' ? (mlist.length ? manualRows(mlist) : empty('No manual orders yet', '<br>Use "New manual order" for orders taken by phone, email or in person, and for past orders you want on the books.')) : list.length ? orderRows(list) : empty(orderFilter === 'paid' ? 'Nothing to send right now' : 'No orders here', orderFilter === 'paid' ? '<br>New paid orders show up here and in your inbox.' : '')}
+      ${orderFilter === 'paid' && mixed.length ? '<p class="small muted" style="margin:0 0 12px">Ready to place on SinaLite. Website orders are paid: check the files, place them, then mark them sent. For manual orders, change the status right in the list. The customer can be emailed at each step.</p>' : ''}
+      ${orderFilter === 'manual' ? (mlist.length ? manualRows(mlist) : empty('No manual orders yet', '<br>Use "New manual order" for orders taken by phone, email or in person, and for past orders you want on the books.')) : mixed.length ? orderRows(mixed) : empty(orderFilter === 'paid' ? 'Nothing to send right now' : 'No orders here', orderFilter === 'paid' ? '<br>New paid orders show up here and in your inbox.' : '')}
     </section>`;
   $$('.chips [data-f]', V()).forEach((b) => b.addEventListener('click', () => { orderFilter = b.dataset.f; drawOrders(); }));
   const inp = $('#oq');
@@ -305,6 +340,10 @@ function drawOrders() {
   $('#oexp').addEventListener('click', () => csv('everyprint-orders', [['Order', 'Date', 'Status', 'Customer', 'Email', 'Company', 'City', 'Province', 'Products', 'Credit used', 'Shipping', 'Tax', 'Total', 'Print cost', 'SinaLite ref', 'Tracking'],
     ...list.map((o) => [o.order_number, o.created_at?.slice(0, 10), STATUS[o.status]?.[0] || o.status, o.ship_name, o.email, o.ship_company, o.ship_city, o.ship_province, o.subtotal, o.credit_used, o.shipping, o.tax, o.total, round2(orderCost(o)), o.sinalite_order_ref, o.tracking_number])]));
   $$('tr[data-o]', V()).forEach((r) => { r.addEventListener('click', () => openOrder(r.dataset.o)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }); });
+  $$('select[data-qs]', V()).forEach((sel) => {
+    ['click', 'keydown'].forEach((t) => sel.addEventListener(t, (e) => e.stopPropagation()));
+    sel.addEventListener('change', () => { const r = S.manual.find((x) => x.id === sel.dataset.qs); if (r && sel.value !== r.status) openQuickStatus(r, sel.value); });
+  });
 }
 
 async function openOrder(id) {

@@ -249,3 +249,9 @@ input[readonly] { background: var(--mist); color: var(--ink); }
   .t.cards tr.tot td.lead:empty, .t.cards tr.tot td:not([data-l]):not(.lead) { display: none; }
 }
 .adm [hidden] { display: none !important; }
+
+/* Quick status picker on manual order rows (Orders list) */
+.qs-wrap { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.adm select.qs { width: auto; min-height: 34px; padding: 4px 28px 4px 10px; border: 1px solid var(--line); border-radius: 999px; background-color: #fff; font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); cursor: pointer; }
+@media (min-width: 900px) { .adm select.qs { font-size: 13px; min-height: 30px; } }
+.adm select.qs:focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
