@@ -269,7 +269,7 @@ function orderRows(list) {
 }
 const webRow = (o) => `<tr class="click" data-o="${o.id}" tabindex="0">
       <td class="lead"><b>#${o.order_number}</b><span class="sub">${o.order_items.length} item${o.order_items.length === 1 ? '' : 's'}${o.order_items[0] ? ' · ' + esc(o.order_items[0].product_name) : ''}</span></td>
-      <td data-l="Customer"><span><b>${esc(o.ship_name || personName(custOf(o)))}</b>${isGuestOrder(o) ? ' ' + pill('Guest') : ''}<span class="sub">${esc(o.ship_company || o.email || '')}</span></span></td>
+      <td data-l="Customer"><span><b>${esc(o.ship_name || personName(custOf(o)))}</b>${isGuestOrder(o) ? ' ' + pill('Guest') : ''}${o.via ? ' ' + pill(o.via, 'ok') : ''}<span class="sub">${esc(o.ship_company || o.email || '')}</span></span></td>
       <td data-l="Placed">${date(o.created_at)}</td>
       <td data-l="Status">${statusPill(o.status)}</td>
       <td data-l="Total" class="num"><b>${money(o.total)}</b></td>
@@ -314,7 +314,7 @@ function drawOrders() {
   const q = orderQ.toLowerCase();
   const mlist = S.manual.filter((r) => !q || `${r.ref} ${r.customer_name} ${r.company} ${r.email} ${r.phone} ${r.description} ${r.referred_by} ${r.tracking_number || ''}`.toLowerCase().includes(q));
   const list = S.orders.filter((o) => (orderFilter === 'all' || o.status === orderFilter) &&
-    (!q || `#${o.order_number} ${o.ship_name} ${o.ship_company} ${o.email} ${personName(custOf(o))} ${o.ship_city} ${o.sinalite_order_ref || ''} ${o.tracking_number || ''}`.toLowerCase().includes(q)));
+    (!q || `#${o.order_number} ${o.ship_name} ${o.ship_company} ${o.email} ${personName(custOf(o))} ${o.ship_city} ${o.sinalite_order_ref || ''} ${o.tracking_number || ''} ${o.via || ''}`.toLowerCase().includes(q)));
   const mIn = (k) => k === 'all' || k === 'manual' ? S.manual : S.manual.filter((r) => MGROUP[r.status] === k);
   const count = (k) => (k === 'manual' ? 0 : k === 'all' ? S.orders.length : S.orders.filter((o) => o.status === k).length) + mIn(k).length;
   // One list, newest first, website and manual together
@@ -337,8 +337,8 @@ function drawOrders() {
   bindGo(V());
   if (orderFilter === 'manual') { $('#oexp').addEventListener('click', () => csv('everyprint-manual-orders', [['Order', 'Date', 'Status', 'Customer', 'Company', 'Email', 'Phone', 'What', 'Qty', 'Referred by', 'SinaLite cost', 'Other costs', 'Client price', 'HST', 'Invoice total', 'Cashback', 'Sales rep', 'Rep commission', 'How they pay', 'Stripe fees', 'Net profit', 'Notes'],
     ...mlist.map((r) => [r.ref, r.order_date, MANUAL_ST[r.status]?.[0] || r.status, r.customer_name, r.company, r.email, r.phone, r.description, r.quantity, r.referred_by, r.sinalite_cost, r.other_cost, r.client_price, r.hst, r.client_total, r.cashback_amount, r.rep_id ? repName(r.rep_id) : '', r.rep_commission || 0, r.pay_method === 'offline' ? 'e-Transfer, cheque or cash' : 'Card (Stripe)', r.stripe_fee || 0, r.net_profit, r.notes])])); return; }
-  $('#oexp').addEventListener('click', () => csv('everyprint-orders', [['Order', 'Date', 'Status', 'Customer', 'Email', 'Company', 'City', 'Province', 'Products', 'Credit used', 'Shipping', 'Tax', 'Total', 'Print cost', 'SinaLite ref', 'Tracking'],
-    ...list.map((o) => [o.order_number, o.created_at?.slice(0, 10), STATUS[o.status]?.[0] || o.status, o.ship_name, o.email, o.ship_company, o.ship_city, o.ship_province, o.subtotal, o.credit_used, o.shipping, o.tax, o.total, round2(orderCost(o)), o.sinalite_order_ref, o.tracking_number])]));
+  $('#oexp').addEventListener('click', () => csv('everyprint-orders', [['Order', 'Date', 'Status', 'Customer', 'Email', 'Company', 'City', 'Province', 'Products', 'Credit used', 'Shipping', 'Tax', 'Total', 'Print cost', 'SinaLite ref', 'Tracking', 'Came from'],
+    ...list.map((o) => [o.order_number, o.created_at?.slice(0, 10), STATUS[o.status]?.[0] || o.status, o.ship_name, o.email, o.ship_company, o.ship_city, o.ship_province, o.subtotal, o.credit_used, o.shipping, o.tax, o.total, round2(orderCost(o)), o.sinalite_order_ref, o.tracking_number, o.via || 'EveryPrint website'])]));
   $$('tr[data-o]', V()).forEach((r) => { r.addEventListener('click', () => openOrder(r.dataset.o)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openOrder(r.dataset.o); }); });
   $$('select[data-qs]', V()).forEach((sel) => {
     ['click', 'keydown'].forEach((t) => sel.addEventListener(t, (e) => e.stopPropagation()));
@@ -403,7 +403,7 @@ async function openOrder(id) {
         </div>
         <div class="box"><h3>Customer</h3>
           <p style="margin:0;font-size:14.5px"><b>${esc(c?.full_name || o.ship_name || '')}</b> ${isGuestOrder(o) ? pill('Guest') : `<button class="btn quiet small" type="button" data-c="${c.id}" style="margin-left:4px">Profile</button>`}<br>
-          <a href="mailto:${esc(o.email || c?.email || '')}">${esc(o.email || c?.email || '')}</a>${o.ship_phone ? `<br><a href="tel:${esc(o.ship_phone)}">${esc(o.ship_phone)}</a>` : ''}</p></div>
+          <a href="mailto:${esc(o.email || c?.email || '')}">${esc(o.email || c?.email || '')}</a>${o.ship_phone ? `<br><a href="tel:${esc(o.ship_phone)}">${esc(o.ship_phone)}</a>` : ''}${o.via ? `<br><span class="muted">Came from ${esc(o.via)}</span>` : ''}</p></div>
         <div class="box"><h3>Ship to</h3><p style="margin:0 0 10px;white-space:pre-line;font-size:14.5px">${esc(shipTo)}</p><button class="btn quiet small" type="button" id="copy-ship">Copy address</button></div>
         <div class="box"><h3>Money</h3><dl class="kv">
           <dt>Products</dt><dd>${money(o.subtotal)}</dd>
@@ -912,7 +912,7 @@ function writeOffer(from) {
 // the net profit, and each partner's share so you know what to invoice each month.
 const MANUAL_ST = { quote: ['Quote', ''], ordered: ['Ordered', 'warn'], in_production: ['In production', 'warn'], shipped: ['Shipped', 'ok'], delivered: ['Delivered', 'ok'], paid: ['Paid', 'ok'], cancelled: ['Cancelled', 'bad'] };
 const MANUAL_LIVE = (r) => !['quote', 'cancelled'].includes(r.status);
-const REFERRERS = ['Bashar', 'Lori', 'Stephanie', 'EveryPrint website', 'Other'];
+const REFERRERS = ['Bashar', 'Lori', 'Stephanie', 'EveryPrint website', 'houseola', 'Other'];
 const partners = () => (Array.isArray(S.settings.partner_split) && S.settings.partner_split.length ? S.settings.partner_split : [{ name: 'EveryPrint Inc.', pct: 20 }, { name: 'Lori', pct: 20 }, { name: 'Stephanie', pct: 20 }, { name: 'Bashar / HADLAMAN Inc.', pct: 40 }]);
 const shareOf = (net, p) => round2(net * Number(p.pct) / 100);
 const ymOf = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
@@ -925,7 +925,7 @@ function ledger() {
   const web = S.orders.filter((o) => LIVE.includes(o.status)).map((o) => {
     const price = round2(sales(o)), cost = round2(orderCost(o)), cb = round2(Number(o.cashback_earned) || 0), rep = repCut(o.id), fee = round2(Number(o.stripe_fee) || 0);
     const c = custOf(o);
-    return { src: 'web', id: o.id, ym: ymOf(o.paid_at || o.created_at), day: (o.paid_at || o.created_at), ref: `#${o.order_number}`, customer: o.ship_name || personName(c), company: o.ship_company || '', what: o.order_items.map((i) => i.product_name).join(', '), referred: c?.referred_by ? repName(c.referred_by) : 'EveryPrint website', status: STATUS[o.status]?.[0] || o.status, cost, price, gross: round2(price - cost), cashback: cb, rep, fee, net: round2(price - cost - cb - rep - fee) };
+    return { src: 'web', via: o.via || '', id: o.id, ym: ymOf(o.paid_at || o.created_at), day: (o.paid_at || o.created_at), ref: `#${o.order_number}`, customer: o.ship_name || personName(c), company: o.ship_company || '', what: o.order_items.map((i) => i.product_name).join(', '), referred: [c?.referred_by ? repName(c.referred_by) : '', o.via || ''].filter(Boolean).join(', ') || 'EveryPrint website', status: STATUS[o.status]?.[0] || o.status, cost, price, gross: round2(price - cost), cashback: cb, rep, fee, net: round2(price - cost - cb - rep - fee) };
   });
   const man = S.manual.filter(MANUAL_LIVE).map((r) => ({ src: 'manual', id: r.id, ym: r.order_date.slice(0, 7), day: r.order_date + 'T12:00:00', ref: r.ref, customer: r.customer_name, company: r.company || '', what: r.description || '', referred: r.referred_by || '', status: MANUAL_ST[r.status]?.[0] || r.status, cost: round2(Number(r.sinalite_cost) + Number(r.other_cost)), price: Number(r.client_price), gross: Number(r.gross_profit), cashback: Number(r.cashback_amount), rep: Number(r.rep_commission) || 0, fee: Number(r.stripe_fee) || 0, net: Number(r.net_profit) }));
   return [...web, ...man].sort((a, b) => new Date(b.day) - new Date(a.day));
@@ -944,6 +944,7 @@ function drawSplit() {
   const t = totals(rows), prev = totals(all.filter((r) => r.ym === shiftYm(splitYm, -1)));
   const P = partners();
   const bashar = totals(rows.filter((r) => /bashar/i.test(r.referred)));
+  const fromHouseola = totals(rows.filter((r) => r.via === 'houseola' || /houseola/i.test(r.referred)));
   const quotes = S.manual.filter((r) => r.status === 'quote');
   const delta = prev.net > 0 ? Math.round(((t.net - prev.net) / prev.net) * 100) : null;
   const months = [...Array(12)].map((_, i) => shiftYm(ymOf(new Date()), -i));
@@ -970,7 +971,7 @@ function drawSplit() {
     <section class="panel">
       <div class="panel-h"><div><h2>Who gets what for ${monthName(splitYm)}</h2><p>Net profit split by partner. These are the amounts to invoice for the month.</p></div></div>
       <div class="kpis split-cards">${P.map((p) => `<div class="kpi"><span class="l">${esc(p.name)} · ${+p.pct}%</span><span class="v">${money(shareOf(t.net, p))}</span><span class="s">${money(t.net)} × ${+p.pct}%${p.charges_hst ? ` · invoices ${money(round2(shareOf(t.net, p) * (1 + Number(S.settings.hst_pct ?? 13) / 100)))} with HST` : p.paid_out === false ? ' · stays in the company' : ''}</span></div>`).join('')}</div>
-      <p class="small muted" style="margin:12px 0 0">Referred by Bashar this month: <b>${bashar.n} order${bashar.n === 1 ? '' : 's'}</b>, ${money(bashar.price)} in sales, ${money(bashar.net)} net profit.${quotes.length ? ` · ${quotes.length} open quote${quotes.length === 1 ? '' : 's'} not counted yet.` : ''}</p>
+      <p class="small muted" style="margin:12px 0 0">Referred by Bashar this month: <b>${bashar.n} order${bashar.n === 1 ? '' : 's'}</b>, ${money(bashar.price)} in sales, ${money(bashar.net)} net profit. From houseola: <b>${fromHouseola.n} order${fromHouseola.n === 1 ? '' : 's'}</b>, ${money(fromHouseola.price)} in sales, ${money(fromHouseola.net)} net profit.${quotes.length ? ` · ${quotes.length} open quote${quotes.length === 1 ? '' : 's'} not counted yet.` : ''}</p>
     </section>
     <section class="panel">
       <div class="panel-h"><div><h2>Orders in ${monthName(splitYm)}</h2><p>Website orders come in on their own. Add phone, email and walk in orders with "Add manual order".</p></div></div>

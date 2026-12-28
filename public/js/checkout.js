@@ -124,6 +124,15 @@ function validate() {
   return { s, email };
 }
 
+// If a partner sent this customer, note it on the order. Never holds up the payment.
+async function tagOrder(id) {
+  try {
+    const v = JSON.parse(localStorage.getItem('ep_via') || 'null');
+    if (!id || !v?.via || Date.now() - v.t > 30 * 864e5) return;
+    await Promise.race([db.rpc('tag_order', { p_order: id, p_via: v.via }), new Promise((r) => setTimeout(r, 2500))]);
+  } catch (e) { console.error(e); }
+}
+
 async function pay() {
   const v = validate(); if (!v) return;
   const btn = $('#pay');
@@ -136,6 +145,7 @@ async function pay() {
       shipping: v.s,
       notes: $('#notes').value.trim(),
     });
+    await tagOrder(r.orderId);
     if (r.paid) { cart.clear(); location.href = `/checkout/success/?order=${encodeURIComponent(r.orderNumber)}`; return; }
     location.href = r.url;
   } catch (e) {

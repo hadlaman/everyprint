@@ -7,7 +7,7 @@ Print shop for every business, by EveryPrint Inc. (formerly Realty Print Group).
 - **`src/build.py`** regenerates the marketing pages (home, categories, blog, legal, real estate) into `public/`. Run `python3 src/build.py` after editing anything in `src/`. Needs Python `markdown`, `rsvg-convert` and the Inter / Inter Tight fonts for the share images.
 - **`src/brand/overprint.py`** draws the EveryPrint logo, favicon and app icon files from Inter Tight ExtraBold.
 - **Supabase** (project `everyprint`) holds the database, logins, artwork storage and one Edge Function, `api`, at `supabase/functions/api/`. Its routes: `checkout` (Stripe Checkout), `confirm-order`, `stripe-webhook`, `chat`, `contact`, `notify-order`, `perks`, `delete-agent`.
-- Database changes live in `supabase/*.sql`, applied in order: `schema.sql`, `migration_reps.sql`, `migration_everyprint.sql`, `migration_everyprint_accounts.sql`.
+- Database changes live in `supabase/*.sql`, applied in order: `schema.sql`, `migration_reps.sql`, `migration_everyprint.sql`, `migration_everyprint_accounts.sql`, then `supabase/migrations/`. Partner links such as `everyprint.ca/?via=houseola` label the order (`orders.via`) for reporting only.
 
 ## Secrets (Supabase > Edge Functions > Secrets)
 | Name | What |

@@ -403,6 +403,14 @@ try {
   } catch (e) {}
 })();
 
+// A partner that sent the visitor (?via=houseola) is remembered for 30 days, so the order can say where it came from
+(function () {
+  try {
+    var q = new URLSearchParams(location.search), v = (q.get('via') || q.get('utm_source') || '').toLowerCase();
+    if (v === 'houseola') localStorage.setItem('ep_via', JSON.stringify({ via: v, t: Date.now() }));
+  } catch (e) {}
+})();
+
 // Hero video: plays muted on loop, respects reduced motion, has a pause button
 (function () {
   var v = document.querySelector('.vhero video');
